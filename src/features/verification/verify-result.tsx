@@ -30,7 +30,7 @@ export function VerifyResult({ reference }: { reference: string }) {
   const { guarantees } = useDemo();
   const [result, setResult] = useState<Guarantee | null>(null);
   const [loading, setLoading] = useState(true);
-  const [checkedAt, setCheckedAt] = useState("01 Sep 2026, 09:46:12 EAT");
+  const [checkedAt, setCheckedAt] = useState("—");
 
   useEffect(() => {
     let active = true;
@@ -40,7 +40,16 @@ export function VerifyResult({ reference }: { reference: string }) {
       .then((guarantee) => {
         if (active) {
           setResult(guarantee);
-          setCheckedAt("01 Sep 2026, " + new Date().toLocaleTimeString("en-GB") + " EAT");
+          setCheckedAt(
+            new Date().toLocaleString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            }) + " EAT",
+          );
         }
       })
       .finally(() => active && setLoading(false));
@@ -50,7 +59,7 @@ export function VerifyResult({ reference }: { reference: string }) {
   }, [guarantees, reference]);
 
   return (
-    <div className="min-h-screen bg-[#f4f6f8]">
+    <div className="min-h-screen bg-[#F3F6FA]">
       <PublicHeader />
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
         <Link
@@ -72,7 +81,7 @@ export function VerifyResult({ reference }: { reference: string }) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-700">
-                      Authentic EDGN registry record
+                      Authentic NGELP registry record
                     </p>
                     <h1 className="mt-1 text-xl font-semibold text-slate-950">
                       Guarantee verified successfully
@@ -132,7 +141,7 @@ export function VerifyResult({ reference }: { reference: string }) {
                 <div className="flex flex-col items-center justify-center border-t border-slate-200 bg-slate-50 p-6 text-center lg:border-l lg:border-t-0">
                   <QrMark size={170} />
                   <p className="mt-4 text-xs font-semibold text-slate-800">
-                    EDGN verification mark
+                    NGELP verification mark
                   </p>
                   <p className="mt-1 text-[11px] leading-5 text-slate-500">
                     Re-scan at any time to retrieve the current status.
@@ -149,7 +158,7 @@ export function VerifyResult({ reference }: { reference: string }) {
                 const IconComponent = Icon as typeof Landmark;
                 return (
                   <Card key={String(label)} className="p-4">
-                    <IconComponent className="size-4 text-[#0f6f68]" />
+                    <IconComponent className="size-4 text-[#103B63]" />
                     <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       {String(label)}
                     </p>

@@ -1,142 +1,138 @@
 "use client";
 
-/*
- * MOCK AUTHENTICATION — DEMO ONLY
- * Forgot password page for the EDGN presentation.
- */
-
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, LoaderCircle, Mail, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, LoaderCircle } from "lucide-react";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { useAuth } from "@/store/auth-store";
+import { cn } from "@/lib/utils";
 
 export function ForgotPasswordPage() {
   const { forgotPassword } = useAuth();
-  const [email, setEmail] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [identifier, setIdentifier] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
-    if (!email.trim()) {
-      setError("Email address is required.");
+    const trimmed = identifier.trim();
+    if (!trimmed) {
+      setError("Enter your registered work email address or phone number.");
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (trimmed.includes("@") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       setError("Please enter a valid email address.");
       return;
     }
-    setIsSubmitting(true);
+    setBusy(true);
     try {
-      await forgotPassword(email.trim());
-      setSubmitted(true);
-    } catch {
-      setError("Something went wrong. Please try again.");
+      const response = await forgotPassword(trimmed);
+      setConfirmation(response.message);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to process password recovery right now.",
+      );
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-6">
-      <div className="w-full max-w-[420px]">
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-[10px] bg-[#162f3d] text-[#62d2bd]">
-            <ShieldCheck className="size-5" />
-          </div>
-          <div>
-            <p className="text-lg font-bold tracking-[0.12em] text-slate-900">EDGN</p>
-            <p className="text-[9px] uppercase tracking-[0.14em] text-slate-500">
-              Digital Guarantee Network
-            </p>
-          </div>
+    <AuthShell maxWidth="max-w-[540px]">
+      <div className="rounded-xl border border-[#94A3B8] bg-white p-7 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.24)] sm:p-9">
+        <div className="mb-6">
+          <h1 className="text-[22px] font-semibold tracking-tight text-[#1E293B]">
+            Reset your password
+          </h1>
+          <p className="mt-1.5 text-[13px] leading-5 text-[#64748B]">
+            Enter your registered work email or phone number to request a credential reset.
+          </p>
         </div>
 
-        {submitted ? (
-          <div className="text-center">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-              <Mail className="size-8" />
+        {confirmation ? (
+          <div className="space-y-5 text-center">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#E7F5EC] text-[#15803D]">
+              <CheckCircle2 className="size-6" />
             </div>
-            <h1 className="mt-6 text-xl font-bold text-slate-950">Check your email</h1>
-            <p className="mt-3 text-sm leading-6 text-slate-500">
-              If an account exists for{" "}
-              <span className="font-semibold text-slate-700">{email}</span>, a password
-              reset link has been sent. Please check your inbox.
-            </p>
-            <div className="mt-6 flex items-center justify-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-              <CheckCircle2 className="size-4 shrink-0" />
-              Reset email sent successfully
-            </div>
+            <p className="text-sm leading-6 text-[#1E293B]">{confirmation}</p>
             <Link
               href="/login"
-              className="mt-6 inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0B4A7D] text-sm font-semibold text-white transition hover:bg-[#083861]"
             >
               <ArrowLeft className="size-4" />
-              Back to sign in
+              Back to Sign in
             </Link>
           </div>
         ) : (
           <>
-            <h1 className="text-xl font-bold text-slate-950">Reset your password</h1>
-            <p className="mt-2 text-sm text-slate-500">
-              Enter the email address associated with your EDGN account and we&apos;ll send
-              you a link to reset your password.
-            </p>
-
-            {error ? (
-              <div className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                {error}
-              </div>
-            ) : null}
-
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Email address <span className="ml-1 text-rose-600">*</span>
+                <label
+                  htmlFor="recovery-identifier"
+                  className={cn(
+                    "mb-1.5 block text-xs font-semibold",
+                    error ? "text-[#DC2626]" : "text-[#475569]",
+                  )}
+                >
+                  Work email or phone
                 </label>
                 <input
-                  type="email"
-                  value={email}
+                  id="recovery-identifier"
+                  type="text"
+                  value={identifier}
                   onChange={(e) => {
-                    setEmail(e.target.value);
+                    setIdentifier(e.target.value);
                     if (error) setError("");
                   }}
-                  placeholder="you@organization.et"
-                  autoComplete="email"
-                  disabled={isSubmitting}
-                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0f6f68] focus:ring-2 focus:ring-[#0f6f68]/10 disabled:bg-slate-50"
+                  placeholder="name@institution.et or +251911000006"
+                  aria-invalid={Boolean(error)}
+                  className={cn(
+                    "h-11 w-full rounded-full border bg-white px-5 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8]",
+                    error
+                      ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-3 focus:ring-[#DC2626]/10"
+                      : "border-[#94A3B8]/80 focus:border-[#0B4A7D] focus:ring-3 focus:ring-[#0B4A7D]/10",
+                  )}
                 />
+                {error ? (
+                  <p className="mt-1.5 flex items-center gap-1.5 pl-2 text-xs font-medium text-[#DC2626]">
+                    <AlertCircle className="size-3.5 shrink-0" />
+                    <span>{error}</span>
+                  </p>
+                ) : null}
               </div>
+
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-transparent bg-[#0f6f68] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b5f59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f6f68]/30 disabled:cursor-not-allowed disabled:opacity-55"
+                disabled={busy}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0B4A7D] text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861] disabled:opacity-60"
               >
-                {isSubmitting ? (
+                {busy ? (
                   <>
                     <LoaderCircle className="size-4 animate-spin" />
-                    Sending reset link...
+                    Submitting…
                   </>
                 ) : (
-                  "Send reset link"
+                  "Request password reset"
                 )}
               </button>
             </form>
 
-            <p className="mt-6 text-center text-sm text-slate-500">
+            <div className="mt-6 border-t border-[#F1F5F9] pt-5 text-center text-xs text-[#64748B]">
               Remember your password?{" "}
               <Link
                 href="/login"
-                className="font-semibold text-[#0f6f68] hover:text-[#0b5f59]"
+                className="font-semibold text-[#0B4A7D] underline underline-offset-2 hover:text-[#083861]"
               >
                 Sign in
               </Link>
-            </p>
+            </div>
           </>
         )}
       </div>
-    </div>
+    </AuthShell>
   );
 }

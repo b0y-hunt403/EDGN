@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 type BadgeVariant = "default" | "success" | "warning" | "danger" | "info" | "neutral" | "indigo" | "outline";
 
 const variants: Record<BadgeVariant, string> = {
-  default: "bg-[#173b53]/10 text-[#173b53]",
+  default: "bg-[#07182C]/10 text-[#07182C]",
   success: "bg-emerald-50 text-emerald-700",
   warning: "bg-amber-50 text-amber-700",
   danger: "bg-rose-50 text-rose-700",

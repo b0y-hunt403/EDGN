@@ -4,12 +4,12 @@ import { buttonStyles } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f4f6f8] p-6">
+    <main className="flex min-h-screen items-center justify-center bg-[#F3F6FA] p-6">
       <div className="max-w-md text-center">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f6f68] shadow-sm">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#103B63] shadow-sm">
           <Compass className="size-6" />
         </div>
-        <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0f6f68]">
+        <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#103B63]">
           Route not found
         </p>
         <h1 className="mt-2 text-2xl font-semibold text-slate-950">

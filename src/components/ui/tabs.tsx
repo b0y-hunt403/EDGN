@@ -20,7 +20,7 @@ export function Tabs({ value, onValueChange, tabs, className }: TabsProps) {
           className={cn(
             "relative px-3 py-2 text-sm font-medium transition-colors -mb-px border-b-2",
             value === tab.value
-              ? "border-[#0f6f68] text-[#0f6f68]"
+              ? "border-[#103B63] text-[#103B63]"
               : "border-transparent text-slate-500 hover:text-slate-900"
           )}
         >

@@ -42,8 +42,8 @@ const steps = [
 
 const initialDraft: NewGuaranteeDraft = {
   type: "Performance Guarantee",
-  applicant: "Meskel Construction PLC",
-  beneficiary: "Addis Ababa City Roads Authority",
+  applicant: "Example Construction Works PLC",
+  beneficiary: "Example Regional Procurement Authority",
   beneficiaryTin: "0000245612",
   beneficiaryContact: "contracts@aacra.demo",
   contractReference: "AACRA/URP/W-17/2026",
@@ -66,17 +66,20 @@ const initialDraft: NewGuaranteeDraft = {
 };
 
 export function NewGuaranteeWizard() {
-  const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<NewGuaranteeDraft>(initialDraft);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submittedReference, setSubmittedReference] = useState<string | null>(null);
   const {
     banks,
     busyAction,
+    currentUser,
     saveDraft,
     submitApplication,
-    setRole,
   } = useDemo();
+  const [step, setStep] = useState(0);
+  const [draft, setDraft] = useState<NewGuaranteeDraft>(() => ({
+    ...initialDraft,
+    applicant: currentUser.organization || initialDraft.applicant,
+  }));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submittedReference, setSubmittedReference] = useState<string | null>(null);
   const router = useRouter();
 
   const update = <K extends keyof NewGuaranteeDraft>(
@@ -145,26 +148,26 @@ export function NewGuaranteeWizard() {
     return (
       <div className="mx-auto max-w-2xl py-10">
         <Card className="overflow-hidden">
-          <div className="h-1.5 bg-[#0f6f68]" />
+          <div className="h-1.5 bg-[#103B63]" />
           <CardContent className="px-6 py-10 text-center sm:px-12">
             <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
               <CircleCheckBig className="size-8" />
             </div>
-            <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0f6f68]">
+            <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#103B63]">
               Request submitted
             </p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
               Your application is now in the bank work queue
             </h1>
             <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500">
-              Commercial Bank of Ethiopia will perform customer, document, eligibility,
-              collateral, and approval review. EDGN will keep all parties informed.
+              Development Bank of Example will perform customer, document, eligibility,
+              collateral, and approval review. NGELP will keep all parties informed.
             </p>
             <div className="mx-auto mt-6 max-w-sm rounded-lg border border-slate-200 bg-slate-50 p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Application reference
               </p>
-              <p className="mt-1.5 font-mono text-base font-bold text-[#173b53]">
+              <p className="mt-1.5 font-mono text-base font-bold text-[#07182C]">
                 {submittedReference}
               </p>
               <p className="mt-2 text-xs text-slate-500">
@@ -178,13 +181,8 @@ export function NewGuaranteeWizard() {
               >
                 View my portfolio
               </Button>
-              <Button
-                onClick={() => {
-                  setRole("bank-maker");
-                  router.push("/bank/work-queue");
-                }}
-              >
-                Continue demo as Bank Maker
+              <Button onClick={() => router.push("/applicant/applications")}>
+                Track my applications
                 <ArrowRight className="size-4" />
               </Button>
             </div>
@@ -241,7 +239,7 @@ export function NewGuaranteeWizard() {
                     className={cn(
                       "flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition",
                       active
-                        ? "bg-[#eaf5f2]"
+                        ? "bg-[#EFF6FC]"
                         : complete
                           ? "hover:bg-slate-50"
                           : "opacity-55",
@@ -251,9 +249,9 @@ export function NewGuaranteeWizard() {
                       className={cn(
                         "flex size-8 shrink-0 items-center justify-center rounded-lg border text-xs font-bold",
                         complete
-                          ? "border-[#0f6f68] bg-[#0f6f68] text-white"
+                          ? "border-[#103B63] bg-[#103B63] text-white"
                           : active
-                            ? "border-[#0f6f68] bg-white text-[#0f6f68]"
+                            ? "border-[#103B63] bg-white text-[#103B63]"
                             : "border-slate-200 bg-slate-50 text-slate-400",
                       )}
                     >

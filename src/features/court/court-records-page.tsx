@@ -36,7 +36,7 @@ const viewMeta: Record<CourtRecordsView, { eyebrow: string; title: string; descr
   evidence: { eyebrow: "Evidence integrity", title: "Evidence review", description: "Case-scoped evidence manifests, access policy, provenance, and cryptographic integrity." },
   "information-requests": { eyebrow: "Procedural communication", title: "Information requests", description: "Authorized requests, party responses, deadlines, and verification status." },
   hearings: { eyebrow: "Judicial calendar", title: "Hearing management", description: "Formal schedules, party notification state, courtroom allocation, and attendance records." },
-  decisions: { eyebrow: "Authorized judicial records", title: "Orders & decisions", description: "Draft, authenticated, and issued judicial records. EDGN does not independently make decisions." },
+  decisions: { eyebrow: "Authorized judicial records", title: "Orders & decisions", description: "Draft, authenticated, and issued judicial records. NGELP does not independently make decisions." },
   appeals: { eyebrow: "Appellate workflow", title: "Appeals", description: "Appeal periods, authenticated filings, record bundles, and authorized transfers." },
   instructions: { eyebrow: "Institutional communication", title: "Bank instructions", description: "Authenticated judicial instructions, bank acknowledgements, and transmission evidence." },
   execution: { eyebrow: "Post-decision oversight", title: "Execution tracking", description: "Operational acknowledgements and evidence recorded against authorized judicial actions." },
@@ -154,7 +154,7 @@ function RecordRow({ icon: Icon, tone, title, reference, detail, status, action,
       <div className={"flex size-11 shrink-0 items-center justify-center rounded-lg " + tones[tone]}><Icon className="size-5" /></div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-slate-900">{title}</p>
-        <p className="mt-1 font-mono text-[11px] font-semibold text-[#3d345b]">{reference}</p>
+        <p className="mt-1 font-mono text-[11px] font-semibold text-[#103B63]">{reference}</p>
         <p className="mt-1 text-xs leading-5 text-slate-500">{detail}</p>
       </div>
       <StatusBadge status={status} />

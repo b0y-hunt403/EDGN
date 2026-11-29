@@ -35,7 +35,8 @@ export function RequestContextStep({ draft, update, errors }: StepProps) {
             "Bid/Tender Guarantee",
             "Advance Payment Guarantee",
             "Retention Guarantee",
-            "Custom Guarantee",
+            "Payment Guarantee",
+            "Customs Guarantee",
           ].map((type) => (
             <button
               type="button"
@@ -44,14 +45,14 @@ export function RequestContextStep({ draft, update, errors }: StepProps) {
               className={
                 "flex min-h-20 flex-col items-start justify-between rounded-lg border p-3 text-left transition " +
                 (draft.type === type
-                  ? "border-[#0f6f68] bg-[#f2f9f7] ring-1 ring-[#0f6f68]/20"
+                  ? "border-[#103B63] bg-[#EFF6FC] ring-1 ring-[#103B63]/20"
                   : "border-slate-200 hover:border-slate-300 hover:bg-slate-50")
               }
             >
               <ShieldCheck
                 className={
                   "size-4 " +
-                  (draft.type === type ? "text-[#0f6f68]" : "text-slate-400")
+                  (draft.type === type ? "text-[#103B63]" : "text-slate-400")
                 }
               />
               <span className="mt-3 text-xs font-semibold text-slate-800">
@@ -74,7 +75,7 @@ export function RequestContextStep({ draft, update, errors }: StepProps) {
               value={draft.type}
               onChange={(event) => update("type", event.target.value)}
               placeholder="e.g. Customs Bond Guarantee"
-              className="mt-3 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#0f6f68]"
+              className="mt-3 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#103B63]"
             />
           </div>
         ) : null}
@@ -86,7 +87,7 @@ export function RequestContextStep({ draft, update, errors }: StepProps) {
         label="Authorized representative"
         hint="Submitting as Finance & Contracts Manager"
       >
-        <Input value="Sara Mekonnen" disabled />
+        <Input value="Dev Applicant" disabled />
       </Field>
       <div className="sm:col-span-2 rounded-lg border border-blue-200 bg-blue-50/60 p-4">
         <div className="flex items-start gap-3">
@@ -118,7 +119,7 @@ export function BeneficiaryStep({ draft, update, errors }: StepProps) {
           value={draft.beneficiary}
           onChange={(event) => update("beneficiary", event.target.value)}
         >
-          <option>Addis Ababa City Roads Authority</option>
+          <option>Example Regional Procurement Authority</option>
           <option>Ethiopian Electric Power</option>
           <option>Ministry of Trade and Regional Integration</option>
           <option>Ethiopian Shipping and Logistics</option>
@@ -145,7 +146,7 @@ export function BeneficiaryStep({ draft, update, errors }: StepProps) {
           </div>
           <div>
             <p className="text-xs font-semibold text-emerald-900">
-              Beneficiary found in the EDGN directory
+              Beneficiary found in the NGELP directory
             </p>
             <p className="mt-1 text-xs text-emerald-700">
               Verified government organization · 12 authorized representatives
@@ -189,7 +190,7 @@ export function ContractStep({ draft, update, errors }: StepProps) {
         <Input value="AACRA-eGP-2026-W017" onChange={() => undefined} />
       </Field>
       <div className="sm:col-span-2 flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <FileText className="size-5 shrink-0 text-[#0f6f68]" />
+        <FileText className="size-5 shrink-0 text-[#103B63]" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold text-slate-800">
             Akaki Kaliti Urban Road Package 17 — Contract.pdf
@@ -247,7 +248,7 @@ export function TermsStep({ draft, update, errors }: StepProps) {
           onChange={(event) => update("purpose", event.target.value)}
         />
       </Field>
-      <div className="sm:col-span-2 rounded-lg border border-[#0f6f68]/20 bg-[#f2f9f7] p-4">
+      <div className="sm:col-span-2 rounded-lg border border-[#103B63]/20 bg-[#EFF6FC] p-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold text-slate-900">
@@ -257,7 +258,7 @@ export function TermsStep({ draft, update, errors }: StepProps) {
               Required amount is 10% of the contract value. Your request matches the rule.
             </p>
           </div>
-          <span className="whitespace-nowrap font-mono text-xs font-bold text-[#0f6f68]">
+          <span className="whitespace-nowrap font-mono text-xs font-bold text-[#103B63]">
             {formatMoney(calculated)}
           </span>
         </div>
@@ -284,7 +285,7 @@ export function BankStep({
               className={
                 "flex items-center gap-3 rounded-lg border p-4 text-left transition " +
                 (draft.bankId === bank.id
-                  ? "border-[#0f6f68] bg-[#f2f9f7] ring-1 ring-[#0f6f68]/20"
+                  ? "border-[#103B63] bg-[#EFF6FC] ring-1 ring-[#103B63]/20"
                   : "border-slate-200 hover:border-slate-300 hover:bg-slate-50")
               }
             >
@@ -303,7 +304,7 @@ export function BankStep({
                 </p>
               </div>
               {draft.bankId === bank.id ? (
-                <Check className="size-4 text-[#0f6f68]" />
+                <Check className="size-4 text-[#103B63]" />
               ) : null}
             </button>
           ))}
@@ -322,7 +323,7 @@ export function BankStep({
           </Select>
         </Field>
         <Field label="Customer relationship reference">
-          <Input value="CBE-CUST-1182047" onChange={() => undefined} />
+          <Input value="Bank-CUST-1182047" onChange={() => undefined} />
         </Field>
       </div>
       <div className="mt-5 rounded-lg border border-blue-200 bg-blue-50/60 p-4">
@@ -333,7 +334,7 @@ export function BankStep({
               Bank retains decision authority
             </p>
             <p className="mt-1 text-xs leading-5 text-blue-700">
-              EDGN routes this request. The selected bank performs credit, collateral, approval, and issuance decisions.
+              NGELP routes this request. The selected bank performs credit, collateral, approval, and issuance decisions.
             </p>
           </div>
         </div>
@@ -463,7 +464,7 @@ export function ReviewStep({ draft, update, errors }: StepProps) {
           checked={draft.declaration}
           onChange={(value) => update("declaration", value)}
           label="I confirm this request is complete and accurate"
-          description="I am authorized to submit on behalf of Meskel Construction PLC. The bank retains all approval and issuance authority."
+          description="I am authorized to submit on behalf of Example Construction Works PLC. The bank retains all approval and issuance authority."
         />
         {errors.declaration ? (
           <p className="mt-2 text-xs text-rose-600">{errors.declaration}</p>

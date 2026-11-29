@@ -1,10 +1,11 @@
 "use client";
 
-/*
- * MOCK AUTHENTICATION STORE — DEMO ONLY
+/**
+ * Authentication state.
  *
- * This authentication store manages frontend-only mock authentication state.
- * Production implementation must replace this with real EDGN auth infrastructure.
+ * Production sessions come from the approved identity provider through the OIDC
+ * authorization-code + PKCE flow. The local stakeholder demo sends credentials to the NestJS API,
+ * which verifies them against Neon Postgres and issues the signed access token stored here.
  */
 
 import {
@@ -16,11 +17,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
+
 import { authService } from "@/services/auth.service";
-import { roleHome } from "@/config/roles";
-import type { DemoRoleId } from "@/types";
-import type { User, Session, LoginRequest, RegistrationRequest } from "@/types/auth";
+import type {
+  DevIdentity,
+  RegistrationRequest,
+  Session,
+  User,
+} from "@/types/auth";
 
 interface AuthContextValue {
   user: User | null;
@@ -29,16 +33,34 @@ interface AuthContextValue {
   isLoading: boolean;
   error: string | null;
 
-  login: (request: LoginRequest) => Promise<void>;
+  /** True when the identity provider redirect flow is in use. */
+  usesIdentityProvider: boolean;
+  /** Redirect URI to pass back to the identity provider. */
+  redirectUri: string;
+
+  beginLogin: () => Promise<void>;
+  completeCallback: (code: string, state: string) => Promise<User>;
+  loginWithCredentials: (
+    email: string,
+    password: string,
+    rememberMe?: boolean,
+  ) => Promise<User>;
+  loginForDevelopment: (subject: string) => Promise<void>;
+  listDevelopmentIdentities: () => Promise<DevIdentity[]>;
   logout: () => Promise<void>;
   register: (request: RegistrationRequest) => Promise<{ reference: string; message: string }>;
-  forgotPassword: (email: string) => Promise<string>;
-  resetPassword: (token: string, newPassword: string) => Promise<string>;
-  switchUserRole: (roleId: DemoRoleId) => void;
+  forgotPassword: (identifier: string) => Promise<{ acknowledged: boolean; message: string }>;
+  updateProfile: (patch: { fullName?: string; jobTitle?: string; phone?: string }) => Promise<User>;
   clearError: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+function computeRedirectUri(): string {
+  if (typeof window === "undefined") return "";
+  const url = new URL("/auth/callback", window.location.origin);
+  return url.toString();
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -46,32 +68,108 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const restored = authService.restoreSession();
-    restored.then((s) => {
-      setSession(s);
+    let active = true;
+    authService.restoreSession().then((restored) => {
+      if (!active) return;
+      setSession(restored);
       setIsLoading(false);
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const login = useCallback(async (request: LoginRequest) => {
+  // Proactively refresh an expiring access token so an in-flight request is never rejected.
+  useEffect(() => {
+    if (!session) return;
+    const remaining = session.expiresAt - Date.now();
+    if (remaining > 60_000) return;
+    let active = true;
+    authService
+      .refresh(session)
+      .then((next) => {
+        if (active) setSession(next);
+      })
+      .catch(() => {
+        if (active) setSession(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [session]);
+
+  const beginLogin = useCallback(async () => {
+    setError(null);
+    try {
+      const url = await authService.beginLogin(computeRedirectUri());
+      window.location.assign(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Sign-in could not be started.");
+      setIsLoading(false);
+    }
+  }, []);
+
+  const completeCallback = useCallback(async (code: string, state: string) => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await authService.login(request);
+      const response = await authService.completeCallback(code, state, computeRedirectUri());
       setSession(response.session);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Login failed. Please try again.";
+      return response.user;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Sign-in could not be completed.";
       setError(message);
-      throw err;
+      throw new Error(message);
     } finally {
       setIsLoading(false);
     }
   }, []);
 
-  const logout = useCallback(async () => {
-    await authService.logout();
-    setSession(null);
+  const loginWithCredentials = useCallback(
+    async (email: string, password: string, rememberMe = false) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const response = await authService.loginWithCredentials(
+          email,
+          password,
+          rememberMe,
+        );
+        setSession(response.session);
+        return response.user;
+      } catch (cause) {
+        const message =
+          cause instanceof Error ? cause.message : "Sign-in failed. Please try again.";
+        setError(message);
+        throw new Error(message);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [],
+  );
+
+  const loginForDevelopment = useCallback(async (subject: string) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await authService.loginForDevelopment(subject);
+      setSession(response.session);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Sign-in failed.";
+      setError(message);
+      throw new Error(message);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  const listDevelopmentIdentities = useCallback(() => authService.listDevelopmentIdentities(), []);
+
+  const logout = useCallback(async () => {
+    await authService.logout(session);
+    setSession(null);
+  }, [session]);
 
   const register = useCallback(async (request: RegistrationRequest) => {
     setIsLoading(true);
@@ -79,51 +177,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const response = await authService.register(request);
       return { reference: response.reference, message: response.message };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Registration failed. Please try again.";
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Registration could not be submitted.";
       setError(message);
-      throw err;
+      throw new Error(message);
     } finally {
       setIsLoading(false);
     }
   }, []);
 
-  const forgotPassword = useCallback(async (email: string) => {
-    setIsLoading(true);
+  const forgotPassword = useCallback(async (identifier: string) => {
     setError(null);
-    try {
-      const response = await authService.forgotPassword({ email });
-      return response.message;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Request failed. Please try again.";
-      setError(message);
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
+    return authService.forgotPassword(identifier);
   }, []);
 
-  const resetPassword = useCallback(async (token: string, newPassword: string) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const response = await authService.resetPassword({ token, newPassword });
-      return response.message;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Reset failed. Please try again.";
-      setError(message);
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  const switchUserRole = useCallback((roleId: DemoRoleId) => {
-    const updated = authService.switchUserRole(roleId);
-    if (updated) {
-      setSession(updated);
-    }
-  }, []);
+  const updateProfile = useCallback(
+    async (patch: { fullName?: string; jobTitle?: string; phone?: string }) => {
+      const updated = await authService.updateProfile(patch);
+      setSession((current) => (current ? { ...current, user: updated } : current));
+      return updated;
+    },
+    [],
+  );
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -134,15 +209,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: !!session,
       isLoading,
       error,
-      login,
+      usesIdentityProvider: authService.usesIdentityProvider(),
+      redirectUri: computeRedirectUri(),
+      beginLogin,
+      completeCallback,
+      loginWithCredentials,
+      loginForDevelopment,
+      listDevelopmentIdentities,
       logout,
       register,
       forgotPassword,
-      resetPassword,
-      switchUserRole,
+      updateProfile,
       clearError,
     }),
-    [session, isLoading, error, login, logout, register, forgotPassword, resetPassword, switchUserRole, clearError],
+    [
+      session,
+      isLoading,
+      error,
+      beginLogin,
+      completeCallback,
+      loginWithCredentials,
+      loginForDevelopment,
+      listDevelopmentIdentities,
+      logout,
+      register,
+      forgotPassword,
+      updateProfile,
+      clearError,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -3,8 +3,8 @@ import type { Organization } from "@/types";
 export const organizations: Organization[] = [
   {
     id: "org-001",
-    name: "Meskel Construction PLC",
-    shortName: "Meskel Construction",
+    name: "Example Construction Works PLC",
+    shortName: "Example Construction Works PLC",
     type: "Applicant",
     tin: "0012847395",
     location: "Bole, Addis Ababa",
@@ -53,7 +53,7 @@ export const organizations: Organization[] = [
   },
   {
     id: "org-101",
-    name: "Addis Ababa City Roads Authority",
+    name: "Example Regional Procurement Authority",
     shortName: "AACRA",
     type: "Beneficiary",
     tin: "0000245612",

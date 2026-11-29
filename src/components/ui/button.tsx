@@ -15,9 +15,9 @@ export function buttonStyles(
 ): string {
   const variants: Record<ButtonVariant, string> = {
     primary:
-      "border-transparent bg-[#0f6f68] text-white shadow-sm hover:bg-[#0b5f59]",
+      "border-transparent bg-[#103B63] text-white shadow-sm hover:bg-[#164B78]",
     secondary:
-      "border-transparent bg-[#173b53] text-white shadow-sm hover:bg-[#102f44]",
+      "border-transparent bg-[#07182C] text-white shadow-sm hover:bg-[#164B78]",
     outline: "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50",
     ghost: "border-transparent bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900",
     danger: "border-transparent bg-rose-700 text-white shadow-sm hover:bg-rose-800",
@@ -28,7 +28,7 @@ export function buttonStyles(
     lg: "h-11 px-5 text-sm",
   };
   return cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f6f68]/30 disabled:cursor-not-allowed disabled:opacity-55",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#103B63]/30 disabled:cursor-not-allowed disabled:opacity-55",
     variants[variant],
     sizes[size],
   );

@@ -34,7 +34,7 @@ export function AuditPage() {
       header: "Event",
       render: (item) => (
         <div>
-          <p className="font-mono text-xs font-bold text-[#173b53]">{item.id}</p>
+          <p className="font-mono text-xs font-bold text-[#07182C]">{item.id}</p>
           <p className="mt-0.5 text-[11px] font-medium text-slate-600">{item.action}</p>
         </div>
       ),

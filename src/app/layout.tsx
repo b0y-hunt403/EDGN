@@ -1,24 +1,27 @@
-/*
- * MOCK AUTHENTICATION — DEMO ONLY
- * This frontend authentication layer is designed for presentation and UI testing.
- * Production implementation must replace mock authentication with the real EDGN
- * authentication and identity infrastructure.
- */
-
 import type { Metadata } from "next";
+import { Poppins } from "next/font/google";
 import "@/app/globals.css";
-import { DemoProvider } from "@/store/demo-store";
 import { AuthProvider } from "@/store/auth-store";
+import { DemoProvider } from "@/store/demo-store";
+import { NgelpApiProvider } from "@/lib/ngelp-api-context";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { ToastStack } from "@/components/shared/toast-stack";
 
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-poppins",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: {
-    default: "EDGN · Digital Guarantee Network",
-    template: "%s · EDGN",
+    default: "NGELP · National Guarantee Exchange and Lifecycle Platform",
+    template: "%s · NGELP",
   },
   description:
-    "Presentation demonstration of the Ethiopian Digital Guarantee Network.",
+    "National Guarantee Exchange and Lifecycle Platform: multi-institution guarantee applications, " +
+    "registry, verification and lifecycle.",
 };
 
 export default function RootLayout({
@@ -27,15 +30,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={poppins.variable}>
       <body>
         <AuthProvider>
-          <DemoProvider>
-            <AuthGuard>
-              {children}
-            </AuthGuard>
-            <ToastStack />
-          </DemoProvider>
+          <NgelpApiProvider>
+            <DemoProvider>
+              <AuthGuard>{children}</AuthGuard>
+              <ToastStack />
+            </DemoProvider>
+          </NgelpApiProvider>
         </AuthProvider>
       </body>
     </html>

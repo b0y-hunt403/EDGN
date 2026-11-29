@@ -53,7 +53,7 @@ export function ClaimsTable({
             header: "Claim",
             render: (c) => (
               <div>
-                <p className="font-mono text-xs font-bold text-[#173b53]">{c.id}</p>
+                <p className="font-mono text-xs font-bold text-[#07182C]">{c.id}</p>
                 <p className="mt-0.5 text-[11px] text-slate-400">{c.guaranteeReference}</p>
               </div>
             ),
@@ -136,7 +136,7 @@ export function DisputesTable({
               <div className="flex items-center gap-2">
                 <Scale className="size-4 text-slate-400" />
                 <div>
-                  <p className="font-mono text-xs font-bold text-[#173b53]">{d.caseNumber}</p>
+                  <p className="font-mono text-xs font-bold text-[#07182C]">{d.caseNumber}</p>
                   <p className="mt-0.5 text-[11px] text-slate-400">{d.guaranteeReference}</p>
                 </div>
               </div>

@@ -13,9 +13,9 @@ export function QrMark({ size = 156 }: { size?: number }) {
   ];
   const finder = (x: number, y: number) => (
     <g key={x + "-" + y}>
-      <rect x={x} y={y} width="6" height="6" fill="#173b53" />
+      <rect x={x} y={y} width="6" height="6" fill="#07182C" />
       <rect x={x + 1} y={y + 1} width="4" height="4" fill="white" />
-      <rect x={x + 2} y={y + 2} width="2" height="2" fill="#173b53" />
+      <rect x={x + 2} y={y + 2} width="2" height="2" fill="#07182C" />
     </g>
   );
   return (
@@ -32,7 +32,7 @@ export function QrMark({ size = 156 }: { size?: number }) {
       {finder(10, 1)}
       {finder(1, 10)}
       {cells.map(([x, y], index) => (
-        <rect key={index} x={x} y={y} width="1" height="1" fill="#173b53" />
+        <rect key={index} x={x} y={y} width="1" height="1" fill="#07182C" />
       ))}
     </svg>
   );

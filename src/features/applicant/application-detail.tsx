@@ -118,10 +118,10 @@ export function ApplicantApplicationDetail({
         </div>
 
         <div className="space-y-5">
-          <Card className="border-[#173b53] bg-[#173b53] text-white">
+          <Card className="border-[#07182C] bg-[#07182C] text-white">
             <CardContent className="space-y-3">
               <div className="flex items-center gap-2 text-[13px] font-semibold">
-                <ShieldCheck className="size-4 text-[#62d2bd]" />
+                <ShieldCheck className="size-4 text-[#8FB7DD]" />
                 SLA {application.priority}
               </div>
               <p className="text-xs leading-5 text-slate-300">
@@ -151,7 +151,7 @@ export function ApplicantApplicationDetail({
                     key={observation}
                     className="flex gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600"
                   >
-                    <FileCheck2 className="mt-0.5 size-3.5 shrink-0 text-[#0f6f68]" />
+                    <FileCheck2 className="mt-0.5 size-3.5 shrink-0 text-[#103B63]" />
                     {observation}
                   </li>
                 ))}

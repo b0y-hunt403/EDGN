@@ -19,7 +19,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { CodeBlock } from "@/features/developer/code-block";
 import { apiClients, apiProducts, webhookDeliveries } from "@/mocks/developer";
 
-const quickstart = "curl --request GET \\\n+  --url https://sandbox.api.edgn.gov.et/api/v1/verify/EDGN-V-2026-004871 \\\n+  --header 'Authorization: Bearer $EDGN_ACCESS_TOKEN' \\\n+  --header 'Accept: application/json'";
+const quickstart = "curl --request GET \\\n+  --url https://sandbox.api.edgn.gov.et/api/v1/verify/EDGN-V-2026-004871 \\\n+  --header 'Authorization: Bearer $NGELP_ACCESS_TOKEN' \\\n+  --header 'Accept: application/json'";
 
 export function DeveloperDashboard() {
   return (
@@ -49,11 +49,11 @@ export function DeveloperDashboard() {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,.8fr)]">
         <Card>
-          <CardHeader title="Make your first verification request" description="OAuth 2.0 client credentials · sandbox base URL" action={<Link href="/developer/docs" className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f6f68]">Read documentation <ArrowRight className="size-3" /></Link>} />
+          <CardHeader title="Make your first verification request" description="OAuth 2.0 client credentials · sandbox base URL" action={<Link href="/developer/docs" className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63]">Read documentation <ArrowRight className="size-3" /></Link>} />
           <CardContent><CodeBlock code={quickstart} /></CardContent>
         </Card>
         <Card className="overflow-hidden">
-          <CardHeader title="Recent webhook deliveries" action={<Link href="/developer/webhooks" className="text-xs font-semibold text-[#0f6f68]">View all</Link>} />
+          <CardHeader title="Recent webhook deliveries" action={<Link href="/developer/webhooks" className="text-xs font-semibold text-[#103B63]">View all</Link>} />
           <div className="divide-y divide-slate-100">
             {webhookDeliveries.slice(0, 4).map((item) => (
               <div key={item.id} className="flex items-center gap-3 px-5 py-3.5">
@@ -71,7 +71,7 @@ export function DeveloperDashboard() {
         <div className="grid divide-y divide-slate-100 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
           {apiProducts.map((product) => (
             <div key={product.name} className="p-5">
-              <div className="flex items-center justify-between gap-3"><div className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-[#173b53]"><ServerCog className="size-4" /></div><StatusBadge status={product.status} /></div>
+              <div className="flex items-center justify-between gap-3"><div className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-[#07182C]"><ServerCog className="size-4" /></div><StatusBadge status={product.status} /></div>
               <h3 className="mt-4 text-sm font-semibold text-slate-900">{product.name}</h3>
               <p className="mt-2 text-xs leading-5 text-slate-500">{product.description}</p>
               <div className="mt-4 flex items-center justify-between text-[11px] text-slate-500"><span>Version {product.version}</span><span>{product.availability} availability</span></div>

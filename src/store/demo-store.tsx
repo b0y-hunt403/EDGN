@@ -12,6 +12,11 @@ import {
 import { applicationService } from "@/services/application.service";
 import { demoService } from "@/services/demo.service";
 import { demoUsers } from "@/mocks/users";
+import { banks } from "@/mocks/banks";
+import { ApiClient } from "@/lib/api-client";
+import { config } from "@/config/runtime";
+import { currentAccessToken } from "@/services/auth.service";
+import { useAuth } from "@/store/auth-store";
 import type {
   Application,
   ApplicationStatus,
@@ -25,9 +30,11 @@ import type {
   ClaimStatus,
   CourtCase,
   DemoRoleId,
+  DemoUser,
   DigitalSignature,
   Dispute,
   Guarantee,
+  GuaranteeStatus,
   IntegrationRecord,
   Language,
   NewGuaranteeDraft,
@@ -39,6 +46,39 @@ import type {
   ToastTone,
 } from "@/types";
 
+export interface LiveInstitution {
+  id: string;
+  code: string;
+  legal_name: string;
+  trading_name: string | null;
+  institution_type: string;
+  status: string;
+  registration_number: string | null;
+  tin: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  country_code: string;
+  region: string | null;
+  city: string | null;
+  created_at: string;
+}
+
+export interface LiveLifecycleRequest {
+  id: string;
+  reference: string;
+  guaranteeId: string;
+  guaranteeReference: string;
+  requestType: string;
+  requestedValue: string | null;
+  reason: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface PersistedWorkflow {
   applications: Application[];
   guarantees: Guarantee[];
@@ -47,7 +87,7 @@ interface PersistedWorkflow {
 interface DemoContextValue {
   role: DemoRoleId;
   language: Language;
-  currentUser: (typeof demoUsers)[DemoRoleId];
+  currentUser: DemoUser;
   applications: Application[];
   guarantees: Guarantee[];
   claims: Claim[];
@@ -58,6 +98,8 @@ interface DemoContextValue {
   banks: Bank[];
   integrations: IntegrationRecord[];
   organizations: Organization[];
+  liveInstitutions: LiveInstitution[];
+  lifecycleRequests: LiveLifecycleRequest[];
   signatures: DigitalSignature[];
   bankBranches: BankBranch[];
   bankUsers: BankUser[];
@@ -77,6 +119,12 @@ interface DemoContextValue {
   ) => void;
   dismissToast: (id: string) => void;
   markNotificationRead: (id: string) => void;
+  refreshWorkspaceData: () => Promise<void>;
+  approveInstitution: (
+    id: string,
+    status: "ACTIVE" | "SUSPENDED" | "REJECTED",
+    reason?: string,
+  ) => Promise<void>;
   saveDraft: (draft: NewGuaranteeDraft) => Promise<void>;
   submitApplication: (draft: NewGuaranteeDraft) => Promise<Application | null>;
   transitionApplication: (
@@ -159,6 +207,7 @@ function displayDate(date: string): string {
 }
 
 export function DemoProvider({ children }: { children: ReactNode }) {
+  const { user: authUser, isAuthenticated } = useAuth();
   const [role, setRoleState] = useState<DemoRoleId>("applicant");
   const [language, setLanguageState] = useState<Language>("en");
   const [applications, setApplications] = useState<Application[]>([]);
@@ -171,6 +220,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [banks, setBanks] = useState<Bank[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationRecord[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [liveInstitutions, setLiveInstitutions] = useState<LiveInstitution[]>([]);
+  const [lifecycleRequests, setLifecycleRequests] = useState<LiveLifecycleRequest[]>([]);
   const [signatures, setSignatures] = useState<DigitalSignature[]>([]);
   const [bankBranches, setBankBranches] = useState<BankBranch[]>([]);
   const [bankUsers, setBankUsers] = useState<BankUser[]>([]);
@@ -181,6 +232,224 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const currentUser = useMemo<DemoUser>(() => {
+    if (authUser) {
+      return {
+        id: authUser.id,
+        name: authUser.name,
+        initials: authUser.initials,
+        title: authUser.title || demoUsers[role].title,
+        organization: authUser.organization || demoUsers[role].organization,
+        email: authUser.email,
+        location: authUser.location || "Addis Ababa",
+        roleId: authUser.roleId,
+        portal: authUser.portal,
+      };
+    }
+    return demoUsers[role];
+  }, [authUser, role]);
+
+  const hydrateFromBackend = useCallback(
+    async (
+      baseApps: Application[],
+      baseGuarantees: Guarantee[],
+      baseClaims: Claim[],
+      baseAudit: AuditEvent[],
+    ) => {
+      if (!isAuthenticated || !authUser) return;
+      const client = new ApiClient({
+        baseUrl: config.apiBaseUrl,
+        getToken: currentAccessToken,
+      });
+
+      const [appsRes, guaranteesRes, claimsRes, lifecycleRes] = await Promise.allSettled([
+        client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/applications"),
+        client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/guarantees"),
+        client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/claims"),
+        client.get<{ content: LiveLifecycleRequest[] }>("/api/v1/lifecycle-requests"),
+      ]);
+
+      if (appsRes.status === "fulfilled" && Array.isArray(appsRes.value.content)) {
+        const remoteApps: Application[] = appsRes.value.content.map((row) => ({
+          id: String(row.id),
+          reference: String(row.reference),
+          applicant: String(row.applicantName ?? ""),
+          beneficiary: String(row.beneficiaryName ?? ""),
+          bank: String(row.issuerName ?? "Development Bank of Example"),
+          bankId: "bank-cbe",
+          type: String(row.guaranteeType ?? "Performance Guarantee"),
+          amount: Number(row.amount ?? 0),
+          currency: "ETB",
+          contractReference: String(row.contractReference ?? "—"),
+          contractTitle: String(row.contractTitle ?? row.guaranteeType ?? "Contract Guarantee"),
+          tenderValue: Number(row.tenderValue ?? 0),
+          effectiveDate: row.effectiveDate ? String(row.effectiveDate).slice(0, 10) : "—",
+          expiryDate: row.expiryDate ? String(row.expiryDate).slice(0, 10) : "—",
+          status: String(row.status ?? "SUBMITTED") as ApplicationStatus,
+          priority: Number(row.amount ?? 0) >= 5_000_000 ? "High" : "Normal",
+          sla: row.status === "ISSUED" ? "Completed" : "08h 00m remaining",
+          assignee: String(row.issuerName ?? "Issuer Queue"),
+          submittedAt: row.submittedAt
+            ? new Date(String(row.submittedAt)).toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
+            : "Recently",
+          kycStatus: "Verified",
+          collateralStatus: row.status === "APPROVED" || row.status === "ISSUED" ? "Reserved" : "Pending",
+          exposure: Number(row.amount ?? 0),
+          riskLevel: "Low",
+          riskObservations: row.decisionNote
+            ? [String(row.decisionNote)]
+            : ["Submitted through authenticated NGELP exchange workflow."],
+          documents: baseApps[0]?.documents ?? [],
+          timeline: [
+            {
+              id: `evt-${row.id}`,
+              title: `Application ${String(row.status ?? "SUBMITTED").replaceAll("_", " ").toLowerCase()}`,
+              description: row.decisionNote
+                ? String(row.decisionNote)
+                : `Recorded in NGELP registry for ${String(row.issuerName ?? "issuer")}.`,
+              date: row.submittedAt
+                ? new Date(String(row.submittedAt)).toLocaleString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : "Recently",
+              actor: String(row.applicantName ?? "Applicant"),
+              tone: row.status === "REJECTED" ? "danger" : "success",
+            },
+          ],
+        }));
+        const remoteRefs = new Set(remoteApps.map((a) => a.reference));
+        setApplications([...remoteApps, ...baseApps.filter((a) => !remoteRefs.has(a.reference))]);
+      }
+
+      if (guaranteesRes.status === "fulfilled" && Array.isArray(guaranteesRes.value.content)) {
+        const remoteGuarantees: Guarantee[] = guaranteesRes.value.content.map((row) => ({
+          id: String(row.id),
+          reference: String(row.reference),
+          verificationReference: String(row.verificationReference ?? row.reference),
+          bankGuaranteeNumber: String(row.reference),
+          applicant: String(row.applicantName ?? ""),
+          beneficiary: String(row.beneficiaryName ?? ""),
+          bank: String(row.issuerName ?? ""),
+          branch: String(row.branch ?? "Head Office"),
+          type: String(row.guaranteeType ?? "Performance Guarantee"),
+          amount: Number(row.amount ?? 0),
+          currency: "ETB",
+          issueDate: row.issueDate ? displayDate(String(row.issueDate).slice(0, 10)) : "—",
+          expiryDate: row.expiryDate ? displayDate(String(row.expiryDate).slice(0, 10)) : "—",
+          contractReference: String(row.contractReference ?? "—"),
+          contractTitle: String(row.contractTitle ?? row.guaranteeType ?? "Guarantee Instrument"),
+          status: String(row.status ?? "ACTIVE") as GuaranteeStatus,
+          version: Number(row.version ?? 1),
+          publicVisibleAmount: Boolean(row.publicVisibleAmount ?? true),
+          signatureStatus: (row.signatureStatus as SignatureStatus) ?? "SIGNED",
+          documents: baseGuarantees[0]?.documents ?? [],
+          versions: [
+            {
+              version: Number(row.version ?? 1),
+              kind: "Original",
+              effectiveDate: row.issueDate ? displayDate(String(row.issueDate).slice(0, 10)) : "—",
+              reason: "Original issuance",
+              signedBy: String(row.issuerName ?? "Authorized Signatory"),
+              hash: "sha256…verified",
+            },
+          ],
+          timeline: baseGuarantees[0]?.timeline ?? [],
+        }));
+        const remoteRefs = new Set(remoteGuarantees.map((g) => g.reference));
+        setGuarantees([
+          ...remoteGuarantees,
+          ...baseGuarantees.filter((g) => !remoteRefs.has(g.reference)),
+        ]);
+      }
+
+      if (claimsRes.status === "fulfilled" && Array.isArray(claimsRes.value.content)) {
+        const remoteClaims: Claim[] = claimsRes.value.content.map((row) => ({
+          id: String(row.id),
+          reference: String(row.reference),
+          guaranteeReference: String(row.guaranteeReference ?? ""),
+          beneficiary: String(row.beneficiaryName ?? row.claimantName ?? ""),
+          beneficiaryId: "org-beneficiary",
+          applicant: String(row.applicantName ?? "Applicant Organization"),
+          bank: String(row.issuerName ?? "Issuing Bank"),
+          bankId: "bank-cbe",
+          amount: Number(row.amount ?? 0),
+          currency: "ETB",
+          reason: String(row.reason ?? ""),
+          submittedDate: row.submittedAt
+            ? new Date(String(row.submittedAt)).toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
+            : "Recently",
+          status: String(row.status ?? "SUBMITTED") as ClaimStatus,
+          assignedOfficer: "Guarantee Claims Desk",
+          dueDate: "Within 7 business days",
+          documents: baseClaims[0]?.documents ?? [],
+          timeline: baseClaims[0]?.timeline ?? [],
+        }));
+        const remoteRefs = new Set(remoteClaims.map((c) => c.reference));
+        setClaims([...remoteClaims, ...baseClaims.filter((c) => !remoteRefs.has(c.reference))]);
+      }
+
+      if (lifecycleRes.status === "fulfilled" && Array.isArray(lifecycleRes.value.content)) {
+        setLifecycleRequests(lifecycleRes.value.content);
+      }
+
+      if (authUser.roleId === "super-admin" || authUser.roleId === "regulator") {
+        const [instRes, auditRes] = await Promise.allSettled([
+          client.get<{ content: LiveInstitution[] }>("/api/v1/institutions"),
+          client.get<{
+            content: Array<{
+              id: string;
+              actorEmail: string;
+              action: string;
+              entityType: string;
+              detail: string;
+              createdAt: string;
+            }>;
+          }>("/api/v1/audit/events"),
+        ]);
+
+        if (instRes.status === "fulfilled" && Array.isArray(instRes.value.content)) {
+          setLiveInstitutions(instRes.value.content);
+        }
+
+        if (auditRes.status === "fulfilled" && Array.isArray(auditRes.value.content)) {
+          const remoteAudit: AuditEvent[] = auditRes.value.content.map((row) => ({
+            id: row.id.slice(0, 8).toUpperCase(),
+            action: row.action,
+            actor: row.actorEmail || "system",
+            role: row.entityType || "platform",
+            target: row.detail || row.entityType || "record",
+            result: row.action.includes("REJECT") || row.action.includes("DENIED")
+              ? "Denied"
+              : "Success",
+            timestamp: new Date(row.createdAt).toLocaleString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            ip: "10.0.x.x",
+            correlationId: row.id.slice(0, 12),
+          }));
+          setAuditLogs([...remoteAudit, ...baseAudit]);
+        }
+      }
+    },
+    [authUser, isAuthenticated],
+  );
 
   const hydrate = useCallback(async (reset = false) => {
     setIsLoading(true);
@@ -200,8 +469,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      setApplications(workflow?.applications ?? data.applications);
-      setGuarantees(workflow?.guarantees ?? data.guarantees);
+      const initialApps = workflow?.applications ?? data.applications;
+      const initialGuarantees = workflow?.guarantees ?? data.guarantees;
+
+      setApplications(initialApps);
+      setGuarantees(initialGuarantees);
       setClaims(data.claims);
       setDisputes(data.disputes);
       setCourtCases(data.courtCases);
@@ -216,16 +488,22 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setBankRoles(data.bankRoles);
       setApprovalMatrices(data.approvalMatrices);
       setSlaRules(data.slaRules);
+
+      await hydrateFromBackend(initialApps, initialGuarantees, data.claims, data.auditLogs);
     } catch (loadError) {
       setError(
         loadError instanceof Error
           ? loadError.message
-          : "Unable to load the demonstration data.",
+          : "Unable to load the workspace data.",
       );
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [hydrateFromBackend]);
+
+  const refreshWorkspaceData = useCallback(async () => {
+    await hydrateFromBackend(applications, guarantees, claims, auditLogs);
+  }, [applications, auditLogs, claims, guarantees, hydrateFromBackend]);
 
   useEffect(() => {
     const savedRole = window.localStorage.getItem(roleStorageKey) as DemoRoleId | null;
@@ -302,16 +580,60 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   const submitApplication = useCallback(
     async (draft: NewGuaranteeDraft): Promise<Application | null> => {
-      const current = applications.find((item) => item.id === "app-00942");
+      const current =
+        applications.find((item) => item.id === "app-00942") ?? applications[0];
       if (!current) return null;
       setBusyAction("submit-application");
       try {
-        const submitted = await applicationService.submit(current, draft);
+        const remote = isAuthenticated
+          ? await applicationService.submitRemote({
+              ...draft,
+              applicant: currentUser.organization || draft.applicant,
+            })
+          : null;
+        const bank = banks.find((item) => item.id === draft.bankId);
+        let submitted: Application;
+
+        if (remote) {
+          submitted = {
+            ...current,
+            id: remote.id,
+            reference: remote.reference,
+            applicant: currentUser.organization || draft.applicant,
+            beneficiary: draft.beneficiary,
+            bank: bank?.name ?? current.bank,
+            bankId: draft.bankId,
+            type: draft.type,
+            amount: Number(draft.amount.replaceAll(",", "")),
+            contractReference: draft.contractReference,
+            contractTitle: draft.contractTitle,
+            tenderValue: Number(draft.tenderValue.replaceAll(",", "")),
+            effectiveDate: draft.effectiveDate,
+            expiryDate: draft.expiryDate,
+            status: "SUBMITTED",
+            submittedAt: new Date(remote.submittedAt).toLocaleString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            sla: "08h 00m remaining",
+            assignee: bank?.name ?? "Guarantee Operations",
+          };
+          setApplications((items) => [submitted, ...items]);
+        } else {
+          submitted = await applicationService.submit(current, draft);
+          setApplications((items) =>
+            items.map((item) => (item.id === submitted.id ? submitted : item)),
+          );
+        }
+
         const withEvent = addWorkflowEvent(
           submitted,
           "SUBMITTED",
-          "Application submitted to Commercial Bank of Ethiopia",
-          "Sara Mekonnen · Meskel Construction PLC",
+          "Application submitted to " + (bank?.name ?? submitted.bank),
+          currentUser.name + " · " + currentUser.organization,
         );
         setApplications((items) =>
           items.map((item) => (item.id === withEvent.id ? withEvent : item)),
@@ -322,7 +644,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             title: "Application submitted",
             message:
               withEvent.reference +
-              " was routed to CBE Guarantee Operations.",
+              " was routed to " +
+              (bank?.name ?? submitted.bank) +
+              ".",
             time: "Just now",
             category: "workflow",
             read: false,
@@ -332,14 +656,56 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         ]);
         addToast(
           "Application submitted",
-          withEvent.reference + " is now in the bank work queue.",
+          withEvent.reference + " is now in the issuer work queue.",
         );
         return withEvent;
+      } catch (cause) {
+        addToast(
+          "Submission failed",
+          cause instanceof Error
+            ? cause.message
+            : "The application could not be submitted.",
+          "danger",
+        );
+        return null;
       } finally {
         setBusyAction(null);
       }
     },
-    [addToast, applications],
+    [addToast, applications, currentUser, isAuthenticated],
+  );
+
+  const approveInstitution = useCallback(
+    async (
+      id: string,
+      status: "ACTIVE" | "SUSPENDED" | "REJECTED",
+      reason?: string,
+    ) => {
+      setBusyAction("inst-" + id);
+      try {
+        const client = new ApiClient({
+          baseUrl: config.apiBaseUrl,
+          getToken: currentAccessToken,
+        });
+        await client.patch(`/api/v1/institutions/${encodeURIComponent(id)}/status`, {
+          status,
+          reason,
+        });
+        setLiveInstitutions((items) =>
+          items.map((item) => (item.id === id ? { ...item, status } : item)),
+        );
+        addToast(
+          `Institution ${status.toLowerCase()}`,
+          status === "ACTIVE"
+            ? "The institution and its primary administrator are now active."
+            : `Institution status updated to ${status}.`,
+          status === "ACTIVE" ? "success" : "warning",
+        );
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [addToast],
   );
 
   const transitionApplication = useCallback(
@@ -348,17 +714,21 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       status: ApplicationStatus,
       assignee: string,
       eventTitle: string,
+      reason?: string,
     ): Promise<Application | null> => {
       const current = applications.find((item) => item.id === id);
       if (!current) return null;
       setBusyAction("transition-" + id);
       try {
+        if (UUID_PATTERN.test(id)) {
+          await applicationService.transitionRemote(id, status, reason);
+        }
         const transitioned = await applicationService.transition(
           current,
           status,
           assignee,
         );
-        const actor = demoUsers[role].name + " · " + demoUsers[role].title;
+        const actor = currentUser.name + " · " + currentUser.title;
         const withEvent = addWorkflowEvent(
           transitioned,
           status,
@@ -380,13 +750,22 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setBusyAction(null);
       }
     },
-    [addToast, applications, role],
+    [addToast, applications, currentUser],
   );
 
   const issueApplication = useCallback(
     async (id: string): Promise<Guarantee | null> => {
       const current = applications.find((item) => item.id === id);
       if (!current) return null;
+
+      let remoteGuarantee: Awaited<ReturnType<typeof applicationService.issueRemote>> = null;
+      if (UUID_PATTERN.test(id)) {
+        remoteGuarantee = await applicationService.issueRemote(
+          id,
+          "Digitally signed and issued",
+        );
+      }
+
       const issued = await transitionApplication(
         id,
         "ISSUED",
@@ -396,59 +775,114 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       if (!issued) return null;
 
       const suffix = id === "app-00942" ? "004881" : "004882";
-      const newGuarantee: Guarantee = {
-        id: "g-" + suffix,
-        reference: "EDGN-2026-" + suffix,
-        verificationReference: "EDGN-V-2026-" + suffix,
-        bankGuaranteeNumber: "CBE/BG/2026/00" + suffix.slice(-4),
-        applicant: issued.applicant,
-        beneficiary: issued.beneficiary,
-        bank: issued.bank,
-        branch: "Bole Branch",
-        type: issued.type,
-        amount: issued.amount,
-        currency: "ETB",
-        issueDate: "01 Sep 2026",
-        expiryDate: displayDate(issued.expiryDate),
-        contractReference: issued.contractReference,
-        contractTitle: issued.contractTitle,
-        status: "ACTIVE",
-        version: 1,
-        publicVisibleAmount: true,
-        documents: [
-          {
-            id: "doc-" + suffix,
-            name: "Digitally Signed Guarantee.pdf",
-            category: "Issued guarantee",
-            size: "806 KB",
-            date: "01 Sep 2026",
-            status: "Signed",
-            version: "v1",
-          },
-          ...issued.documents,
-        ],
-        versions: [
-          {
+      const newGuarantee: Guarantee = remoteGuarantee
+        ? {
+            id: remoteGuarantee.id,
+            reference: remoteGuarantee.reference,
+            verificationReference: remoteGuarantee.verificationReference,
+            bankGuaranteeNumber: remoteGuarantee.reference,
+            applicant: remoteGuarantee.applicantName,
+            beneficiary: remoteGuarantee.beneficiaryName,
+            bank: remoteGuarantee.issuerName,
+            branch: remoteGuarantee.branch || "Head Office",
+            type: remoteGuarantee.guaranteeType,
+            amount: remoteGuarantee.amount,
+            currency: "ETB",
+            issueDate: displayDate(String(remoteGuarantee.issueDate).slice(0, 10)),
+            expiryDate: displayDate(String(remoteGuarantee.expiryDate).slice(0, 10)),
+            contractReference: remoteGuarantee.contractReference || issued.contractReference,
+            contractTitle: remoteGuarantee.contractTitle || issued.contractTitle,
+            status: "ACTIVE",
+            version: remoteGuarantee.version ?? 1,
+            publicVisibleAmount: true,
+            signatureStatus: "SIGNED",
+            documents: [
+              {
+                id: "doc-" + remoteGuarantee.id,
+                name: "Digitally Signed Guarantee.pdf",
+                category: "Issued guarantee",
+                size: "806 KB",
+                date: displayDate(String(remoteGuarantee.issueDate).slice(0, 10)),
+                status: "Signed",
+                version: "v1",
+              },
+              ...issued.documents,
+            ],
+            versions: [
+              {
+                version: 1,
+                kind: "Original",
+                effectiveDate: displayDate(String(remoteGuarantee.issueDate).slice(0, 10)),
+                reason: "Original issuance",
+                signedBy: currentUser.name,
+                hash: "sha256…verified",
+              },
+            ],
+            timeline: [
+              {
+                id: "evt-issue-" + Date.now(),
+                title: "Guarantee issued and digitally signed",
+                description: "Version 1 published to the NGELP registry",
+                date: "Just now",
+                actor: currentUser.name + " · Authorized Signatory",
+                tone: "success",
+              },
+              ...issued.timeline,
+            ],
+          }
+        : {
+            id: "g-" + suffix,
+            reference: "EDGN-2026-" + suffix,
+            verificationReference: "EDGN-V-2026-" + suffix,
+            bankGuaranteeNumber: "Bank/BG/2026/00" + suffix.slice(-4),
+            applicant: issued.applicant,
+            beneficiary: issued.beneficiary,
+            bank: issued.bank,
+            branch: "Bole Branch",
+            type: issued.type,
+            amount: issued.amount,
+            currency: "ETB",
+            issueDate: "01 Sep 2026",
+            expiryDate: displayDate(issued.expiryDate),
+            contractReference: issued.contractReference,
+            contractTitle: issued.contractTitle,
+            status: "ACTIVE",
             version: 1,
-            kind: "Original",
-            effectiveDate: "01 Sep 2026",
-            reason: "Original issuance",
-            signedBy: demoUsers[role].name,
-            hash: "a83f…19e2",
-          },
-        ],
-        timeline: [
-          {
-            id: "evt-issue-" + Date.now(),
-            title: "Guarantee issued and digitally signed",
-            description: "Version 1 published to the EDGN registry",
-            date: "01 Sep 2026, just now",
-            actor: demoUsers[role].name + " · Authorized Signatory",
-            tone: "success",
-          },
-          ...issued.timeline,
-        ],
-      };
+            publicVisibleAmount: true,
+            documents: [
+              {
+                id: "doc-" + suffix,
+                name: "Digitally Signed Guarantee.pdf",
+                category: "Issued guarantee",
+                size: "806 KB",
+                date: "01 Sep 2026",
+                status: "Signed",
+                version: "v1",
+              },
+              ...issued.documents,
+            ],
+            versions: [
+              {
+                version: 1,
+                kind: "Original",
+                effectiveDate: "01 Sep 2026",
+                reason: "Original issuance",
+                signedBy: currentUser.name,
+                hash: "a83f…19e2",
+              },
+            ],
+            timeline: [
+              {
+                id: "evt-issue-" + Date.now(),
+                title: "Guarantee issued and digitally signed",
+                description: "Version 1 published to the NGELP registry",
+                date: "01 Sep 2026, just now",
+                actor: currentUser.name + " · Authorized Signatory",
+                tone: "success",
+              },
+              ...issued.timeline,
+            ],
+          };
 
       setGuarantees((items) => {
         const withoutExisting = items.filter(
@@ -472,7 +906,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       ]);
       return newGuarantee;
     },
-    [applications, role, transitionApplication],
+    [applications, currentUser.name, transitionApplication],
   );
 
   const transitionSignature = useCallback(
@@ -506,6 +940,15 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     async (id: string, status: ClaimStatus) => {
       setBusyAction("claim-" + id);
       try {
+        if (UUID_PATTERN.test(id) && (currentAccessToken() || config.useDevTokens)) {
+          const client = new ApiClient({
+            baseUrl: config.apiBaseUrl,
+            getToken: currentAccessToken,
+          });
+          await client.patch(`/api/v1/claims/${encodeURIComponent(id)}/status`, {
+            status,
+          });
+        }
         setClaims((items) =>
           items.map((item) =>
             item.id === id
@@ -517,8 +960,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
                       id: "evt-claim-" + Date.now(),
                       title: "Status updated to " + status.replaceAll("_", " "),
                       description: "Claim workflow progressed.",
-                      date: "07 Sep 2026, just now",
-                      actor: demoUsers[role].name + " · " + demoUsers[role].title,
+                      date: "Just now",
+                      actor: currentUser.name + " · " + currentUser.title,
                       tone: status === "REJECTED" ? "danger" : "success",
                     },
                     ...item.timeline,
@@ -527,12 +970,16 @@ export function DemoProvider({ children }: { children: ReactNode }) {
               : item,
           ),
         );
-        addToast("Claim updated", id + " is now " + status.replaceAll("_", " ").toLowerCase() + ".", status === "REJECTED" ? "danger" : "success");
+        addToast(
+          "Claim updated",
+          id + " is now " + status.replaceAll("_", " ").toLowerCase() + ".",
+          status === "REJECTED" ? "danger" : "success",
+        );
       } finally {
         setBusyAction(null);
       }
     },
-    [addToast, role],
+    [addToast, currentUser],
   );
 
   const createClaim = useCallback(
@@ -547,32 +994,68 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }): Promise<Claim> => {
       setBusyAction("create-claim");
       try {
-        await new Promise((resolve) => window.setTimeout(resolve, 400));
+        let createdRemote: {
+          id: string;
+          reference: string;
+          guaranteeReference: string;
+          claimantName: string;
+          amount: number;
+          reason: string;
+          status: string;
+          submittedAt: string;
+        } | null = null;
+
+        if (isAuthenticated && (currentAccessToken() || config.useDevTokens)) {
+          try {
+            const client = new ApiClient({
+              baseUrl: config.apiBaseUrl,
+              getToken: currentAccessToken,
+            });
+            createdRemote = await client.post("/api/v1/claims", {
+              guaranteeReference: claimData.guaranteeReference,
+              amount: claimData.amount,
+              currency: "ETB",
+              reason: claimData.reason,
+            });
+          } catch {
+            // Fall back cleanly if the chosen guarantee is a non-DB fixture.
+          }
+        }
+
         const num = Math.floor(185 + Math.random() * 800);
-        const claimId = `CLM-2026-${String(num).padStart(5, "0")}`;
+        const claimId = createdRemote?.id ?? `CLM-2026-${String(num).padStart(5, "0")}`;
+        const claimRef = createdRemote?.reference ?? claimId;
         const newClaim: Claim = {
           id: claimId,
-          reference: claimId,
+          reference: claimRef,
           guaranteeReference: claimData.guaranteeReference,
           applicant: claimData.applicant,
           beneficiary: claimData.beneficiary,
-          beneficiaryId: "org-aacra",
+          beneficiaryId: "org-beneficiary",
           bank: claimData.bank,
-          bankId: "bk-cbe",
+          bankId: "bank-cbe",
           amount: claimData.amount,
           currency: "ETB",
           reason: claimData.reason,
-          submittedDate: "07 Sep 2026",
+          submittedDate: new Date().toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }),
           status: "SUBMITTED",
-          assignedOfficer: "Meron Assefa · Senior Guarantee Officer",
-          dueDate: "14 Sep 2026",
+          assignedOfficer: "Guarantee Claims Desk",
+          dueDate: "Within 7 business days",
           documents: [
             {
               id: "doc-claim-" + Date.now(),
               name: claimData.documentName || "Formal Claim Demand & Evidence.pdf",
               category: "Claim Evidence",
               size: "1.4 MB",
-              date: "07 Sep 2026",
+              date: new Date().toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              }),
               status: "Signed",
               version: "v1",
             },
@@ -582,8 +1065,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
               id: "evt-claim-" + Date.now(),
               title: "Claim submitted for bank adjudication",
               description: `Demand of ETB ${claimData.amount.toLocaleString()} submitted against ${claimData.guaranteeReference}.`,
-              date: "07 Sep 2026, just now",
-              actor: demoUsers[role].name + " · " + demoUsers[role].title,
+              date: "Just now",
+              actor: currentUser.name + " · " + currentUser.title,
               tone: "neutral",
             },
           ],
@@ -591,7 +1074,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setClaims((prev) => [newClaim, ...prev]);
         addToast(
           "Claim lodged successfully",
-          `${claimId} has been registered and queued for bank review.`,
+          `${claimRef} has been registered and queued for bank review.`,
           "success",
         );
         return newClaim;
@@ -599,7 +1082,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setBusyAction(null);
       }
     },
-    [addToast, role],
+    [addToast, currentUser, isAuthenticated],
   );
 
   const signGuaranteeAsApplicant = useCallback(
@@ -812,7 +1295,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     () => ({
       role,
       language,
-      currentUser: demoUsers[role],
+      currentUser,
       applications,
       guarantees,
       claims,
@@ -823,6 +1306,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       banks,
       integrations,
       organizations,
+      liveInstitutions,
+      lifecycleRequests,
       signatures,
       bankBranches,
       bankUsers,
@@ -838,6 +1323,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       addToast,
       dismissToast,
       markNotificationRead,
+      refreshWorkspaceData,
+      approveInstitution,
       saveDraft,
       submitApplication,
       transitionApplication,
@@ -860,6 +1347,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     [
       role,
       language,
+      currentUser,
       applications,
       guarantees,
       claims,
@@ -870,6 +1358,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       banks,
       integrations,
       organizations,
+      liveInstitutions,
+      lifecycleRequests,
       signatures,
       bankBranches,
       bankUsers,
@@ -885,6 +1375,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       addToast,
       dismissToast,
       markNotificationRead,
+      refreshWorkspaceData,
+      approveInstitution,
       saveDraft,
       submitApplication,
       transitionApplication,

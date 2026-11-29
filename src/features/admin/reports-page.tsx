@@ -21,7 +21,7 @@ export function AdminReportsPage() {
         title="Reports & analytics"
         description="Operational, institutional, audit, and regulatory-ready reporting."
         actions={
-          <Button onClick={() => addToast("Report generated", "EDGN Network Overview · September 2026 is ready.")}>
+          <Button onClick={() => addToast("Report generated", "NGELP Network Overview · September 2026 is ready.")}>
             <Download className="size-4" />
             Generate report
           </Button>
@@ -36,7 +36,7 @@ export function AdminReportsPage() {
           const IconComponent = Icon as typeof FileBarChart;
           return (
             <Card key={String(title)} className="p-5">
-              <IconComponent className="size-5 text-[#0f6f68]" />
+              <IconComponent className="size-5 text-[#103B63]" />
               <p className="mt-4 text-sm font-semibold text-slate-900">{String(title)}</p>
               <p className="mt-1 text-xs text-slate-500">{String(description)}</p>
               <Button variant="outline" size="sm" className="mt-4">Configure</Button>

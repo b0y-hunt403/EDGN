@@ -2,7 +2,7 @@ export const courtInformationRequests = [
   {
     id: "CIR-2026-00419",
     caseNumber: "FFIC-CIV-2026-01842",
-    recipient: "Meskel Construction PLC",
+    recipient: "Example Construction Works PLC",
     subject: "Updated construction progress certificate",
     issued: "01 Sep 2026, 09:05",
     due: "04 Sep 2026, 17:00",
@@ -86,7 +86,7 @@ export const courtBankInstructions = [
   {
     id: "JIN-2026-00071",
     caseNumber: "FFIC-CIV-2026-01788",
-    bank: "Commercial Bank of Ethiopia",
+    bank: "Development Bank of Example",
     instruction: "Preserve settlement position pending expiry of the appeal period",
     issued: "29 Aug 2026, 16:12",
     acknowledgement: "29 Aug 2026, 16:19",
@@ -107,7 +107,7 @@ export const courtExecutionRecords = [
   {
     id: "EXE-2026-00052",
     caseNumber: "FFIC-CIV-2026-01788",
-    responsibleParty: "Commercial Bank of Ethiopia",
+    responsibleParty: "Development Bank of Example",
     requiredAction: "Maintain protected settlement position",
     due: "15 Sep 2026",
     evidence: "Bank acknowledgement received",

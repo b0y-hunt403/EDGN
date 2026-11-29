@@ -66,7 +66,7 @@ export function DocumentCenter() {
           const IconComponent = Icon as typeof Archive;
           return (
             <Card key={String(label)} className="flex items-center gap-4 p-4">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-slate-100 text-[#0f6f68]">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-slate-100 text-[#103B63]">
                 <IconComponent className="size-5" />
               </div>
               <div>

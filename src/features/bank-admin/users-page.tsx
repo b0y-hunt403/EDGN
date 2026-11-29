@@ -148,7 +148,7 @@ export function BankUsersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Bank of Ethiopia · User management"
+        eyebrow="Development Bank of Example · User management"
         title="Bank users"
         description="Manage guarantee operations staff, roles, access, and branch assignment."
         actions={

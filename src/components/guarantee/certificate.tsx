@@ -16,10 +16,10 @@ export function GuaranteeCertificate({ guarantee }: { guarantee: Guarantee }) {
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <div className="flex items-center justify-between gap-4 bg-[#173b53] px-6 py-4">
+      <div className="flex items-center justify-between gap-4 bg-[#07182C] px-6 py-4">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-200/70">
-            EDGN · Central Guarantee Registry
+            NGELP · Central Guarantee Registry
           </p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight text-white">
             Digital Guarantee Certificate
@@ -37,11 +37,11 @@ export function GuaranteeCertificate({ guarantee }: { guarantee: Guarantee }) {
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Bank guarantee number
               </p>
-              <p className="mt-1 font-mono text-lg font-bold text-[#173b53]">
+              <p className="mt-1 font-mono text-lg font-bold text-[#07182C]">
                 {guarantee.bankGuaranteeNumber}
               </p>
               <p className="mt-1 font-mono text-xs text-slate-500">
-                EDGN reference · {guarantee.reference}
+                NGELP reference · {guarantee.reference}
               </p>
             </div>
             <StatusBadge status={guarantee.status} />
@@ -51,7 +51,7 @@ export function GuaranteeCertificate({ guarantee }: { guarantee: Guarantee }) {
             <div className="flex items-center gap-3">
               <div
                 className="flex size-10 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
-                style={{ backgroundColor: "#0f6f68" }}
+                style={{ backgroundColor: "#103B63" }}
               >
                 {guarantee.bank.slice(0, 3).toUpperCase()}
               </div>
@@ -123,11 +123,11 @@ export function GuaranteeCertificate({ guarantee }: { guarantee: Guarantee }) {
             </div>
             <div className="mt-3 grid gap-3 border-t border-emerald-100 pt-3 text-[11px] sm:grid-cols-2">
               <p className="flex items-center gap-2 text-slate-600">
-                <Stamp className="size-3.5 text-[#0f6f68]" />
+                <Stamp className="size-3.5 text-[#103B63]" />
                 Digital signature attached · SHA-256 {currentVersion?.hash ?? "—"}
               </p>
               <p className="flex items-center gap-2 text-slate-600">
-                <BadgeCheck className="size-3.5 text-[#0f6f68]" />
+                <BadgeCheck className="size-3.5 text-[#103B63]" />
                 Registry version v{guarantee.version}
               </p>
             </div>
@@ -151,8 +151,8 @@ export function GuaranteeCertificate({ guarantee }: { guarantee: Guarantee }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-6 py-3 text-[11px] text-slate-500">
         <p className="flex items-center gap-1.5">
-          <ShieldCheck className="size-3.5 text-[#0f6f68]" />
-          This certificate authenticates a digitally issued guarantee on the EDGN
+          <ShieldCheck className="size-3.5 text-[#103B63]" />
+          This certificate authenticates a digitally issued guarantee on the NGELP
           registry.
         </p>
         <p>

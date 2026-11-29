@@ -46,7 +46,7 @@ export function NotificationsPage() {
                 onClick={() => markNotificationRead(item.id)}
                 className={cn(
                   "flex w-full gap-4 px-5 py-4 text-left transition hover:bg-slate-50",
-                  !item.read && "bg-[#f2f9f7]/70",
+                  !item.read && "bg-[#EFF6FC]/70",
                 )}
               >
                 <div
@@ -67,7 +67,7 @@ export function NotificationsPage() {
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-semibold text-slate-900">{item.title}</p>
                     {!item.read ? (
-                      <span className="rounded bg-[#0f6f68]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0f6f68]">
+                      <span className="rounded bg-[#103B63]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#103B63]">
                         Unread
                       </span>
                     ) : null}

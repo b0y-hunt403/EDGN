@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   CalendarPlus,
   CheckCircle2,
@@ -9,11 +10,12 @@ import {
   Plus,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Modal } from "@/components/ui/modal";
 import { Field, Select, Textarea } from "@/components/ui/form-controls";
+import { guaranteeService } from "@/services/guarantee.service";
 import { useDemo } from "@/store/demo-store";
 
 const requestRecords = [
@@ -63,17 +65,43 @@ export function LifecycleRequests({
 }: {
   mode?: "all" | "extensions" | "releases";
 }) {
+  const { guarantees, lifecycleRequests, currentUser, refreshWorkspaceData, addToast } = useDemo();
   const [open, setOpen] = useState(false);
   const [requestType, setRequestType] = useState(
     mode === "extensions" ? "Extension" : mode === "releases" ? "Release" : "Extension",
   );
-  const { addToast } = useDemo();
-  const records = requestRecords.filter(
+  const [selectedGuarantee, setSelectedGuarantee] = useState(
+    guarantees[0]?.reference ?? "EDGN-2026-004871",
+  );
+  const [reason, setReason] = useState(
+    "Contract schedule or authorized lifecycle requirement.",
+  );
+  const [busy, setBusy] = useState(false);
+
+  const liveMapped = lifecycleRequests.map((lr) => ({
+    reference: lr.reference,
+    guarantee: lr.guaranteeReference,
+    type: lr.requestType,
+    requested: lr.requestedValue || lr.reason,
+    status: lr.status,
+    updated: new Date(lr.updatedAt).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }),
+  }));
+  const liveRefs = new Set(liveMapped.map((item) => item.reference));
+  const combined = [...liveMapped, ...requestRecords.filter((r) => !liveRefs.has(r.reference))];
+
+  const records = combined.filter(
     (item) =>
       mode === "all" ||
       (mode === "extensions" && item.type === "Extension") ||
       (mode === "releases" && item.type === "Release"),
   );
+
+  const portalPrefix = currentUser.portal === "beneficiary" ? "/beneficiary" : "/applicant";
+
   return (
     <>
       <PageHeader
@@ -95,16 +123,16 @@ export function LifecycleRequests({
       />
       <div className="grid gap-4">
         {records.map((item) => {
-          const Icon = icons[item.type as keyof typeof icons];
+          const Icon = icons[item.type as keyof typeof icons] ?? FilePenLine;
           return (
             <Card key={item.reference}>
               <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#0f6f68]">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#103B63]">
                   <Icon className="size-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-mono text-xs font-bold text-[#173b53]">
+                    <p className="font-mono text-xs font-bold text-[#07182C]">
                       {item.reference}
                     </p>
                     <StatusBadge status={item.status} />
@@ -116,9 +144,12 @@ export function LifecycleRequests({
                     Requested: {item.requested} · Updated {item.updated}
                   </p>
                 </div>
-                <Button variant="outline" size="sm">
+                <Link
+                  href={`${portalPrefix}/guarantees/${encodeURIComponent(item.guarantee)}`}
+                  className={buttonStyles("outline", "sm")}
+                >
                   View details
-                </Button>
+                </Link>
               </CardContent>
             </Card>
           );
@@ -135,12 +166,25 @@ export function LifecycleRequests({
               Cancel
             </Button>
             <Button
-              onClick={() => {
-                setOpen(false);
-                addToast(
-                  requestType + " request created",
-                  "A new auditable draft was added.",
-                );
+              loading={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const res = await guaranteeService.saveLifecycleRequest(
+                    requestType,
+                    selectedGuarantee,
+                    undefined,
+                    reason,
+                  );
+                  await refreshWorkspaceData();
+                  setOpen(false);
+                  addToast(
+                    requestType + " request created",
+                    res.reference + " was recorded in the audit workflow.",
+                  );
+                } finally {
+                  setBusy(false);
+                }
               }}
             >
               Create request
@@ -161,13 +205,22 @@ export function LifecycleRequests({
             </Select>
           </Field>
           <Field label="Guarantee">
-            <Select>
-              <option>EDGN-2026-004871 · Performance Guarantee</option>
-              <option>EDGN-2026-004864 · Performance Guarantee</option>
+            <Select
+              value={selectedGuarantee}
+              onChange={(event) => setSelectedGuarantee(event.target.value)}
+            >
+              {guarantees.slice(0, 10).map((g) => (
+                <option key={g.reference} value={g.reference}>
+                  {g.reference} · {g.type}
+                </option>
+              ))}
             </Select>
           </Field>
           <Field label="Reason">
-            <Textarea defaultValue="Contract schedule or authorized lifecycle requirement." />
+            <Textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
           </Field>
         </div>
       </Modal>

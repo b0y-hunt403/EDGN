@@ -32,7 +32,12 @@ export function LifecycleDialog({
   const submit = async () => {
     setLoading(true);
     try {
-      const result = await guaranteeService.saveLifecycleRequest(kind);
+      const result = await guaranteeService.saveLifecycleRequest(
+        kind,
+        guarantee.reference,
+        kind === "Extension" ? date : undefined,
+        reason,
+      );
       addToast(
         kind + " request submitted",
         result.reference + " was added to the authorized workflow.",
@@ -96,9 +101,9 @@ export function LifecycleDialog({
         </Field>
         <button
           type="button"
-          className="flex w-full items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-left hover:border-[#0f6f68]/50 hover:bg-[#f2f9f7]"
+          className="flex w-full items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-left hover:border-[#103B63]/50 hover:bg-[#EFF6FC]"
         >
-          <div className="flex size-9 items-center justify-center rounded-lg bg-white text-[#0f6f68] shadow-sm">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-white text-[#103B63] shadow-sm">
             <FileUp className="size-4" />
           </div>
           <div>

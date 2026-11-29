@@ -1,8 +1,9 @@
 /*
- * MOCK AUTHENTICATION — DEMO ONLY
+ * Local demo account reference.
  *
- * Demo account credentials for presentation purposes.
- * These are frontend-only mock accounts.
+ * These are the identities seeded into Neon by `api/scripts/seed.ts`. Sign-in is still verified by
+ * the NestJS API against the stored BCrypt hashes; this list only documents the credentials for
+ * presenters.
  */
 
 import type { DemoRoleId } from "@/types";
@@ -15,84 +16,68 @@ export interface DemoAccount {
   description: string;
 }
 
-export const DEMO_PASSWORD = "Demo@123";
+export const DEMO_PASSWORD = "Demo#2026";
 
 export const demoAccounts: DemoAccount[] = [
   {
     roleId: "applicant",
-    email: "demo.applicant@edgn.gov.et",
+    email: "applicant@ecwexample.test",
     password: DEMO_PASSWORD,
     label: "Applicant",
-    description: "Meskel Construction PLC",
+    description: "Example Construction Works PLC",
   },
   {
     roleId: "beneficiary",
-    email: "demo.beneficiary@edgn.gov.et",
+    email: "beneficiary@erpaexample.test",
     password: DEMO_PASSWORD,
     label: "Beneficiary",
-    description: "Addis Ababa City Roads Authority",
-  },
-  {
-    roleId: "bank-admin",
-    email: "demo.bankadmin@bank.edgn.gov.et",
-    password: DEMO_PASSWORD,
-    label: "Bank Admin",
-    description: "Commercial Bank of Ethiopia (Admin)",
+    description: "Example Regional Procurement Authority",
   },
   {
     roleId: "bank-maker",
-    email: "demo.maker@bank.edgn.gov.et",
+    email: "maker@dbexample.test",
     password: DEMO_PASSWORD,
-    label: "Bank Maker",
-    description: "Commercial Bank of Ethiopia",
+    label: "Issuer Maker",
+    description: "Development Bank of Example",
   },
   {
     roleId: "bank-checker",
-    email: "demo.checker@bank.edgn.gov.et",
+    email: "checker@dbexample.test",
     password: DEMO_PASSWORD,
-    label: "Bank Checker",
-    description: "Commercial Bank of Ethiopia",
+    label: "Issuer Checker",
+    description: "Development Bank of Example",
   },
   {
     roleId: "bank-approver",
-    email: "demo.approver@bank.edgn.gov.et",
+    email: "approver@dbexample.test",
     password: DEMO_PASSWORD,
-    label: "Bank Approver",
-    description: "Commercial Bank of Ethiopia",
+    label: "Issuer Approver",
+    description: "Development Bank of Example",
   },
   {
     roleId: "bank-approver",
-    email: "demo.signatory@bank.edgn.gov.et",
+    email: "signatory@dbexample.test",
     password: DEMO_PASSWORD,
-    label: "Bank Signatory",
-    description: "Commercial Bank of Ethiopia",
+    label: "Issuer Signatory",
+    description: "Development Bank of Example",
   },
   {
     roleId: "super-admin",
-    email: "demo.admin@edgn.gov.et",
+    email: "operator@ngelp.local",
     password: DEMO_PASSWORD,
-    label: "EDGN Administrator",
-    description: "EDGN Authority (Super Admin)",
+    label: "Platform Operator",
+    description: "NEXT-LEVEL TECHNOLOGIES PLC",
   },
   {
-    roleId: "super-admin",
-    email: "demo.court@edgn.gov.et",
+    roleId: "regulator",
+    email: "regulator@eraexample.test",
     password: DEMO_PASSWORD,
-    label: "Court Officer",
-    description: "Federal First Instance Court",
-  },
-  {
-    roleId: "super-admin",
-    email: "demo.developer@edgn.gov.et",
-    password: DEMO_PASSWORD,
-    label: "API Developer",
-    description: "TechPartner Integrations",
+    label: "Regulator",
+    description: "Example Regulatory Authority",
   },
 ];
 
 export function findDemoAccountByEmail(email: string): DemoAccount | undefined {
   const clean = email.trim().toLowerCase();
-  return demoAccounts.find(
-    (account) => account.email.toLowerCase() === clean,
-  );
+  return demoAccounts.find((account) => account.email.toLowerCase() === clean);
 }

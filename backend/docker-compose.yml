@@ -1,0 +1,94 @@
+# NGELP - local development stack
+#
+# Brings up PostgreSQL, Keycloak, the NGELP backend and an Nginx reverse proxy.
+# This file is for LOCAL DEVELOPMENT ONLY. Production values come from the
+# deployment pipeline, not from this file.
+
+name: ngelp-local
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ngelp-postgres
+    environment:
+      POSTGRES_DB: ${NGELP_DB_NAME:-ngelp}
+      POSTGRES_USER: ${NGELP_DB_USERNAME:-ngelp}
+      POSTGRES_PASSWORD: ${NGELP_DB_PASSWORD:?set NGELP_DB_PASSWORD in .env}
+    ports:
+      - "${NGELP_DB_PORT:-5432}:5432"
+    volumes:
+      - ngelp-postgres-data:/var/lib/postgresql/data
+      - ./ops/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${NGELP_DB_USERNAME:-ngelp} -d ${NGELP_DB_NAME:-ngelp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: ngelp-keycloak
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_HEALTH_ENABLED: "true"
+      # Local-only: allows the CLI/admin console to create users via the dev profile.
+      KC_PROXY_HEADERS: xforwarded
+    ports:
+      - "${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./ops/keycloak/realm:/opt/keycloak/data/import:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000; echo -e 'GET /health/ready HTTP/1.1\\r\\nhost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; cat <&3 | grep -q '\"status\": \"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ngelp-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      NGELP_DB_URL: jdbc:postgresql://postgres:5432/${NGELP_DB_NAME:-ngelp}
+      NGELP_DB_USERNAME: ${NGELP_DB_USERNAME:-ngelp}
+      NGELP_DB_PASSWORD: ${NGELP_DB_PASSWORD:?set NGELP_DB_PASSWORD in .env}
+      NGELP_DEV_TOKEN_SECRET: ${NGELP_DEV_TOKEN_SECRET:?set NGELP_DEV_TOKEN_SECRET in .env}
+      NGELP_CORS_ORIGINS: ${NGELP_CORS_ORIGINS:-http://localhost:3000}
+      NGELP_DOCUMENT_STORAGE: /var/lib/ngelp/documents
+      NGELP_KEYCLOAK_JWKS: http://keycloak:8080/realms/ngelp/protocol/openid-connect/certs
+    ports:
+      - "${NGELP_BACKEND_PORT:-8080}:8080"
+    volumes:
+      - ngelp-documents:/var/lib/ngelp/documents
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: ngelp-nginx
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${NGELP_HTTP_PORT:-80}:80"
+    volumes:
+      - ./ops/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ops/nginx/conf.d:/etc/nginx/conf.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/nginx-health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ngelp-postgres-data:
+  ngelp-documents:

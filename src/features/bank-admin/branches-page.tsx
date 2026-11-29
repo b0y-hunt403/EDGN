@@ -137,7 +137,7 @@ export function BankBranchesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Bank of Ethiopia · Configuration"
+        eyebrow="Development Bank of Example · Configuration"
         title="Bank branches"
         description="Branch network for guarantee origination, collateral custody, and SLA routing."
         actions={
@@ -150,7 +150,7 @@ export function BankBranchesPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Total branches" value={String(bankBranches.length)} icon={Network} tone="navy" />
         <StatCard label="Active" value={String(bankBranches.filter((b) => b.status === "Active").length)} icon={Landmark} tone="teal" />
-        <StatCard label="Bank" value={banks[0]?.name ?? "Commercial Bank of Ethiopia"} icon={Building2} tone="amber" helper="Connected demo institution" />
+        <StatCard label="Bank" value={banks[0]?.name ?? "Development Bank of Example"} icon={Building2} tone="amber" helper="Connected demo institution" />
       </div>
       <Card className="mt-6 overflow-hidden">
         <SearchAndFilterBar

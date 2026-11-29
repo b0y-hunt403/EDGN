@@ -16,14 +16,14 @@ export const adminDatasets: Record<string, ManagementDataset> = {
     ],
     rows: [
       {
-        name: "Meskel Construction PLC",
+        name: "Example Construction Works PLC",
         type: "Applicant",
         location: "Addis Ababa",
         status: "Verified",
         users: 4,
       },
       {
-        name: "Addis Ababa City Roads Authority",
+        name: "Example Regional Procurement Authority",
         type: "Beneficiary",
         location: "Addis Ababa",
         status: "Verified",
@@ -60,15 +60,15 @@ export const adminDatasets: Record<string, ManagementDataset> = {
     ],
     rows: [
       {
-        name: "Sara Mekonnen",
-        organization: "Meskel Construction PLC",
+        name: "Dev Applicant",
+        organization: "Example Construction Works PLC",
         role: "Applicant Manager",
         mfa: "Enabled",
         status: "Active",
       },
       {
-        name: "Tigist Alemu",
-        organization: "Commercial Bank of Ethiopia",
+        name: "Dev Institution Admin",
+        organization: "Development Bank of Example",
         role: "Bank Maker",
         mfa: "Enabled",
         status: "Active",
@@ -148,8 +148,8 @@ export const adminDatasets: Record<string, ManagementDataset> = {
     ],
     rows: [
       {
-        name: "Commercial Bank of Ethiopia",
-        code: "CBE",
+        name: "Development Bank of Example",
+        code: "DBE",
         branches: 1948,
         capabilities: "Full lifecycle",
         status: "Healthy",
@@ -191,7 +191,7 @@ export const adminDatasets: Record<string, ManagementDataset> = {
       { key: "status", label: "Status" },
     ],
     rows: [
-      { name: "Bole", bank: "CBE", city: "Addis Ababa", queue: 17, status: "Active" },
+      { name: "Bole", bank: "DBE", city: "Addis Ababa", queue: 17, status: "Active" },
       { name: "Piassa", bank: "Awash", city: "Addis Ababa", queue: 9, status: "Active" },
       { name: "Hawassa", bank: "Dashen", city: "Hawassa", queue: 6, status: "Active" },
       { name: "Dukem", bank: "Coopbank", city: "Dukem", queue: 4, status: "Active" },
@@ -231,8 +231,8 @@ export const adminDatasets: Record<string, ManagementDataset> = {
       { key: "status", label: "Status" },
     ],
     rows: [
-      { name: "CBE Performance Standard", bank: "CBE", version: "v4.2", language: "English", status: "Published" },
-      { name: "CBE Bid Bond Standard", bank: "CBE", version: "v3.8", language: "English", status: "Published" },
+      { name: "Bank Performance Standard", bank: "DBE", version: "v4.2", language: "English", status: "Published" },
+      { name: "Bank Bid Bond Standard", bank: "DBE", version: "v3.8", language: "English", status: "Published" },
       { name: "Awash Advance Payment", bank: "Awash", version: "v2.4", language: "English", status: "Published" },
       { name: "Performance Standard — Amharic", bank: "Network", version: "v1.1", language: "አማርኛ", status: "Review" },
     ],
@@ -271,8 +271,8 @@ export const adminDatasets: Record<string, ManagementDataset> = {
       { key: "status", label: "Status" },
     ],
     rows: [
-      { name: "CBE Standard Guarantees", bank: "CBE", range: "Up to ETB 5M", levels: 2, status: "Active" },
-      { name: "CBE High Value", bank: "CBE", range: "ETB 5M–25M", levels: 3, status: "Active" },
+      { name: "Bank Standard Guarantees", bank: "DBE", range: "Up to ETB 5M", levels: 2, status: "Active" },
+      { name: "Bank High Value", bank: "DBE", range: "ETB 5M–25M", levels: 3, status: "Active" },
       { name: "Awash Standard", bank: "Awash", range: "Up to ETB 10M", levels: 2, status: "Active" },
       { name: "Network Court Instruction", bank: "All banks", range: "Any", levels: 2, status: "Controlled" },
     ],
@@ -372,7 +372,7 @@ export const adminDatasets: Record<string, ManagementDataset> = {
     rows: [
       { key: "judicial_portal", scope: "Federal First Instance Court", environment: "Demo", updated: "31 Aug", status: "Enabled" },
       { key: "amharic_ui_preview", scope: "All demo users", environment: "Demo", updated: "29 Aug", status: "Enabled" },
-      { key: "additional_guarantees", scope: "CBE · Dashen", environment: "Pilot", updated: "27 Aug", status: "Enabled" },
+      { key: "additional_guarantees", scope: "Bank · Dashen", environment: "Pilot", updated: "27 Aug", status: "Enabled" },
       { key: "automated_payment", scope: "None", environment: "Production", updated: "18 Aug", status: "Disabled" },
     ],
   },

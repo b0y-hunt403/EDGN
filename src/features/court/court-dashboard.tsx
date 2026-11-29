@@ -26,7 +26,7 @@ export function CourtDashboard() {
       header: "Court case",
       render: (item) => (
         <div>
-          <p className="font-mono text-xs font-bold text-[#3d345b]">{item.courtCaseNumber}</p>
+          <p className="font-mono text-xs font-bold text-[#103B63]">{item.courtCaseNumber}</p>
           <p className="mt-0.5 text-[11px] text-slate-400">{item.edgnDisputeId}</p>
         </div>
       ),
@@ -122,7 +122,7 @@ export function CourtDashboard() {
                 ["14:00", "Judicial hearing", "FFIC-CIV-2026-01819"],
               ].map(([time, title, caseNumber]) => (
                 <div key={time} className="flex gap-3 rounded-lg border border-slate-200 p-3">
-                  <div className="w-12 shrink-0 font-mono text-xs font-bold text-[#3d345b]">{time}</div>
+                  <div className="w-12 shrink-0 font-mono text-xs font-bold text-[#103B63]">{time}</div>
                   <div>
                     <p className="text-xs font-semibold text-slate-900">{title}</p>
                     <p className="mt-1 text-[11px] text-slate-500">{caseNumber}</p>

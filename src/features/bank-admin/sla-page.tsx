@@ -133,7 +133,7 @@ export function SlaRulesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Bank of Ethiopia · Configuration"
+        eyebrow="Development Bank of Example · Configuration"
         title="SLA rules"
         description="Service-level commitments per workflow stage with escalation thresholds."
         actions={

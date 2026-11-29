@@ -38,7 +38,6 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
     guarantees,
     issueApplication,
     busyAction,
-    setRole,
   } = useDemo();
   const application = applications.find((item) => item.id === applicationId);
   const existingGuarantee = guarantees.find(
@@ -130,13 +129,8 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
                 <QrCode className="size-4" />
                 Public verification
               </Button>
-              <Button
-                onClick={() => {
-                  setRole("applicant");
-                  router.push("/applicant/guarantees/" + issuedGuarantee.id);
-                }}
-              >
-                View as Applicant
+              <Button onClick={() => router.push("/bank/registry")}>
+                Open guarantee registry
                 <ArrowRight className="size-4" />
               </Button>
             </div>
@@ -158,7 +152,7 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
                     (complete
                       ? "border-emerald-200 bg-emerald-50"
                       : active
-                        ? "border-[#0f6f68] bg-[#f2f9f7]"
+                        ? "border-[#103B63] bg-[#EFF6FC]"
                         : "border-slate-200 bg-slate-50")
                   }
                 >
@@ -168,7 +162,7 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
                       (complete
                         ? "bg-emerald-600 text-white"
                         : active
-                          ? "bg-[#0f6f68] text-white"
+                          ? "bg-[#103B63] text-white"
                           : "bg-slate-200 text-slate-500")
                     }
                   >
@@ -199,16 +193,16 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
           />
           <div className="bg-slate-100 p-4 sm:p-8">
             <div className="mx-auto min-h-[720px] max-w-[720px] bg-white px-8 py-10 shadow-lg sm:px-14">
-              <div className="flex items-start justify-between border-b-2 border-[#173b53] pb-5">
+              <div className="flex items-start justify-between border-b-2 border-[#07182C] pb-5">
                 <div>
-                  <p className="text-lg font-bold tracking-wide text-[#173b53]">
-                    COMMERCIAL BANK OF ETHIOPIA
+                  <p className="text-lg font-bold tracking-wide text-[#07182C]">
+                    {application.bank.toUpperCase()}
                   </p>
                   <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-slate-500">
-                    Bole Branch · Addis Ababa
+                    Guarantee Operations · Authorized Issuance
                   </p>
                 </div>
-                <div className="flex size-12 items-center justify-center rounded-full border-2 border-[#173b53] text-[#173b53]">
+                <div className="flex size-12 items-center justify-center rounded-full border-2 border-[#07182C] text-[#07182C]">
                   <ShieldCheck className="size-6" />
                 </div>
               </div>
@@ -253,7 +247,7 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
               </div>
               <div className="mt-14 grid gap-8 sm:grid-cols-2">
                 <div className="border-t border-slate-300 pt-3">
-                  <p className="text-xs font-semibold text-slate-800">Marta Kebede</p>
+                  <p className="text-xs font-semibold text-slate-800">Dev Issuer Approver</p>
                   <p className="mt-1 text-[10px] text-slate-500">
                     Authorized Signatory
                   </p>
@@ -266,7 +260,7 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
                 </div>
               </div>
               <div className="mt-14 rounded-lg bg-slate-50 p-4 text-[10px] leading-5 text-slate-500">
-                EDGN Demo Environment · Document hash preview a83f…19e2 · This
+                NGELP Demo Environment · Document hash preview a83f…19e2 · This
                 presentation record is not a production guarantee.
               </div>
             </div>
@@ -293,11 +287,11 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
             <CardHeader title="Approval chain" />
             <CardContent className="space-y-4">
               {[
-                ["Applicant submitted", "Sara Mekonnen", CheckCircle2],
-                ["Maker prepared", "Tigist Alemu", CheckCircle2],
-                ["Checker approved", "Henok Getachew", CheckCircle2],
-                ["Collateral reserved", "CBE Core Service", CheckCircle2],
-                ["Authorized signature", "Marta Kebede", Stamp],
+                ["Applicant submitted", "Dev Applicant", CheckCircle2],
+                ["Maker prepared", "Dev Institution Admin", CheckCircle2],
+                ["Checker approved", "Dev Issuer Checker", CheckCircle2],
+                ["Collateral reserved", "Bank Core Service", CheckCircle2],
+                ["Authorized signature", "Dev Issuer Approver", Stamp],
               ].map(([label, actor, Icon], index) => {
                 const IconComponent = Icon as typeof CheckCircle2;
                 return (
@@ -321,18 +315,18 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
               })}
             </CardContent>
           </Card>
-          <Card className="border-[#173b53]/20">
+          <Card className="border-[#07182C]/20">
             <CardHeader title="Digital signature" />
             <CardContent>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-3">
-                  <Fingerprint className="size-5 text-[#0f6f68]" />
+                  <Fingerprint className="size-5 text-[#103B63]" />
                   <div>
                     <p className="text-xs font-semibold text-slate-900">
                       Step-up authentication ready
                     </p>
                     <p className="mt-1 text-[11px] text-slate-500">
-                      Demo certificate CBE-SIGN-2026-MK
+                      Demo certificate Bank-SIGN-2026-MK
                     </p>
                   </div>
                 </div>

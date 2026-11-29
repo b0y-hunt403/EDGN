@@ -47,7 +47,7 @@ export const Input = forwardRef<
     <input
       ref={ref}
       className={cn(
-        "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0f6f68] focus:ring-2 focus:ring-[#0f6f68]/10 disabled:bg-slate-50 disabled:text-slate-500",
+        "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#103B63] focus:ring-2 focus:ring-[#103B63]/10 disabled:bg-slate-50 disabled:text-slate-500",
         className,
       )}
       {...props}
@@ -63,7 +63,7 @@ export const Select = forwardRef<
     <select
       ref={ref}
       className={cn(
-        "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[#0f6f68] focus:ring-2 focus:ring-[#0f6f68]/10 disabled:bg-slate-50",
+        "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[#103B63] focus:ring-2 focus:ring-[#103B63]/10 disabled:bg-slate-50",
         className,
       )}
       {...props}
@@ -79,7 +79,7 @@ export const Textarea = forwardRef<
     <textarea
       ref={ref}
       className={cn(
-        "min-h-24 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0f6f68] focus:ring-2 focus:ring-[#0f6f68]/10",
+        "min-h-24 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#103B63] focus:ring-2 focus:ring-[#103B63]/10",
         className,
       )}
       {...props}
@@ -104,7 +104,7 @@ export function Checkbox({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 size-4 rounded border-slate-300 accent-[#0f6f68]"
+        className="mt-0.5 size-4 rounded border-slate-300 accent-[#103B63]"
       />
       <span>
         <span className="block text-sm font-medium text-slate-800">{label}</span>

@@ -47,8 +47,8 @@ export default function ApplicantClaimsPage() {
     await createClaim({
       guaranteeReference: selectedGuaranteeRef,
       applicant: currentUser.organization,
-      beneficiary: selectedG?.beneficiary || "Addis Ababa City Roads Authority",
-      bank: selectedG?.bank || "Commercial Bank of Ethiopia",
+      beneficiary: selectedG?.beneficiary || "Example Regional Procurement Authority",
+      bank: selectedG?.bank || "Development Bank of Example",
       amount: numAmount,
       reason,
       documentName: "Formal Demand Notice & Contractual Default Certificate.pdf",
@@ -62,7 +62,7 @@ export default function ApplicantClaimsPage() {
       <PageHeader
         eyebrow="Claims & disputes"
         title="Claims and disputes"
-        description="Monitor beneficiary demands, decisions, and any escalated disputes handled by the EDGN desk or courts."
+        description="Monitor beneficiary demands, decisions, and any escalated disputes handled by the NGELP desk or courts."
         actions={
           <Button
             onClick={() => {
@@ -195,7 +195,7 @@ export default function ApplicantClaimsPage() {
         ) : step === 1 ? (
           <div>
             <div className="flex w-full flex-col items-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-6 py-8 text-center">
-              <FileUp className="size-6 text-[#0f6f68]" />
+              <FileUp className="size-6 text-[#103B63]" />
               <span className="mt-3 text-sm font-semibold text-slate-800">
                 Claim notice & supporting evidence
               </span>
@@ -221,7 +221,7 @@ export default function ApplicantClaimsPage() {
                 <p><span className="text-slate-400">Guarantee:</span> <strong className="text-slate-800">{selectedGuaranteeRef}</strong></p>
                 <p><span className="text-slate-400">Demand Amount:</span> <strong className="font-mono text-slate-800">ETB {amount}</strong></p>
                 <p><span className="text-slate-400">Applicant:</span> <strong className="text-slate-800">{currentUser.organization}</strong></p>
-                <p><span className="text-slate-400">Issuing Bank:</span> <strong className="text-slate-800">Commercial Bank of Ethiopia</strong></p>
+                <p><span className="text-slate-400">Issuing Bank:</span> <strong className="text-slate-800">Development Bank of Example</strong></p>
               </div>
             </div>
             <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 text-xs leading-5 text-blue-800">

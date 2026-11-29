@@ -27,10 +27,10 @@ export function GuaranteeMonitoring() {
     .reduce((sum, g) => sum + g.amount, 0);
 
   const donutData = [
-    { label: "Active", value: Math.round((byStatus.ACTIVE / total) * 100), color: "#0f6f68" },
-    { label: "Pending approval", value: Math.round((byStatus.PENDING_APPROVAL / total) * 100), color: "#f59e0b" },
-    { label: "Pending signature", value: Math.round((byStatus.PENDING_SIGNATURE / total) * 100), color: "#173b53" },
-    { label: "Expiring soon", value: Math.round((byStatus.EXPIRING_SOON / total) * 100), color: "#e11d48" },
+    { label: "Active", value: Math.round((byStatus.ACTIVE / total) * 100), color: "#103B63" },
+    { label: "Pending approval", value: Math.round((byStatus.PENDING_APPROVAL / total) * 100), color: "#D97706" },
+    { label: "Pending signature", value: Math.round((byStatus.PENDING_SIGNATURE / total) * 100), color: "#07182C" },
+    { label: "Expiring soon", value: Math.round((byStatus.EXPIRING_SOON / total) * 100), color: "#DC2626" },
   ].filter((item) => item.value > 0);
 
   const byType = useMemo(() => {
@@ -46,7 +46,7 @@ export function GuaranteeMonitoring() {
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Bank of Ethiopia · Monitoring"
+        eyebrow="Development Bank of Example · Monitoring"
         title="Guarantee monitoring"
         description="Live portfolio state and issuance pipeline for the connected demo bank."
         actions={
@@ -91,7 +91,7 @@ export function GuaranteeMonitoring() {
                 className="flex flex-wrap items-center gap-3 px-4 py-3.5 transition hover:bg-slate-50"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+                  <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
                   <p className="mt-0.5 truncate text-xs text-slate-500">
                     {item.applicant} · {item.beneficiary}
                   </p>

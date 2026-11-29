@@ -70,7 +70,7 @@ export function ClaimsWorking({ monitoring = false }: { monitoring?: boolean }) 
       render: (item) => (
         <div>
           <div className="flex items-center gap-2">
-            <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+            <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
             <StatusBadge status={item.status} />
           </div>
           <p className="mt-0.5 text-[11px] text-slate-400">{item.guaranteeReference}</p>
@@ -136,7 +136,7 @@ export function ClaimsWorking({ monitoring = false }: { monitoring?: boolean }) 
       <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#0f6f68]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#103B63]">
               Standardized Enterprise Claim Lifecycle
             </p>
             <p className="text-xs text-slate-500">
@@ -152,7 +152,7 @@ export function ClaimsWorking({ monitoring = false }: { monitoring?: boolean }) 
             <span className="text-slate-400">→</span>
             <span className="rounded bg-slate-100 px-2 py-1 font-semibold text-slate-700">Approval / Rejection</span>
             <span className="text-slate-400">→</span>
-            <span className="rounded bg-[#0f6f68]/10 px-2 py-1 font-semibold text-[#0f6f68]">Settlement</span>
+            <span className="rounded bg-[#103B63]/10 px-2 py-1 font-semibold text-[#103B63]">Settlement</span>
           </div>
         </div>
       </div>

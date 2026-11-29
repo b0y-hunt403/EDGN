@@ -4,7 +4,7 @@ export const apiClients: ApiClient[] = [
   {
     id: "cli_aacra_sbx_81k3",
     name: "AACRA Procurement Sandbox",
-    organization: "Addis Ababa City Roads Authority",
+    organization: "Example Regional Procurement Authority",
     environment: "Sandbox",
     status: "Active",
     requests: "18,429 this month",

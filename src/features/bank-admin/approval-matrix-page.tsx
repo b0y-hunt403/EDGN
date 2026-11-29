@@ -112,7 +112,7 @@ export function ApprovalMatrixPage() {
           <span className="text-slate-400">→</span>
           <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">{item.checkerRole}</span>
           <span className="text-slate-400">→</span>
-          <span className="rounded-md bg-[#0f6f68]/10 px-2 py-0.5 text-[#0f6f68]">{item.approverRole}</span>
+          <span className="rounded-md bg-[#103B63]/10 px-2 py-0.5 text-[#103B63]">{item.approverRole}</span>
         </div>
       ),
     },
@@ -130,7 +130,7 @@ export function ApprovalMatrixPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Bank of Ethiopia · Configuration"
+        eyebrow="Development Bank of Example · Configuration"
         title="Approval matrix"
         description="Maker → checker → approver routing rules by guarantee type and amount band."
         actions={

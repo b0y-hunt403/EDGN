@@ -34,7 +34,7 @@ export function PendingActionsPage() {
       className="flex flex-wrap items-center gap-3 px-4 py-3.5 transition hover:bg-slate-50"
     >
       <div className="min-w-0 flex-1">
-        <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+        <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
         <p className="mt-0.5 truncate text-xs text-slate-500">
           {item.applicant} · {item.beneficiary}
         </p>
@@ -58,7 +58,7 @@ export function PendingActionsPage() {
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+          <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
           <PriorityBadge priority={item.priority} />
         </div>
         <p className="mt-0.5 truncate text-xs text-slate-500">
@@ -73,7 +73,7 @@ export function PendingActionsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Bank of Ethiopia · Bank admin"
+        eyebrow="Development Bank of Example · Bank admin"
         title="Pending actions"
         description="Records across the bank that require a decision or review from guarantee operations."
       />

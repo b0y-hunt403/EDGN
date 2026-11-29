@@ -1,219 +1,218 @@
-# EDGN — Ethiopian Digital Guarantee Network
+# NGELP — National Guarantee Exchange and Lifecycle Platform
 
-Interactive presentation demo of the **Ethiopian Digital Guarantee Network (EDGN)** — a multi-bank, multi-organization digital infrastructure for the complete bank-guarantee lifecycle.
+NGELP is a national, multi-institution guarantee exchange and lifecycle platform. It coordinates
+guarantee applications, issuer decision exchange, signed guarantee registration, verification,
+amendments, claims, payment-status exchange, expiry and release, reporting and authorised
+integrations.
 
-> **Note:** This is a frontend demonstration with mock data. It is not connected to a production backend.
+> **Authority boundary.** NGELP facilitates and records **authorised issuer decisions**. It does not
+> underwrite, issue guarantees, decide issuer claims, execute settlement or hold issuer funds.
+> Issuer core systems remain authoritative for underwriting, issued instruments and financial
+> settlement.
 
----
-
-## Tech Stack
-
-| Layer       | Technology                        |
-| ----------- | --------------------------------- |
-| Framework   | Next.js 16 (App Router)           |
-| UI          | React 19                          |
-| Language    | TypeScript (strict)               |
-| Styling     | Tailwind CSS v4                   |
-| Icons       | lucide-react                      |
-| Charts      | recharts                          |
+**Status: implementation baseline — not production ready.** Security assessment, restore drill,
+performance testing, signed UAT and the partner integrations remain outstanding. See
+[`docs/implementation-plan.md`](./docs/implementation-plan.md) §7.
 
 ---
 
-## Getting Started
+## Repository layout
 
-### Prerequisites
+```
+.
+├── src/                     Next.js 16 portals (applicant, beneficiary, issuer, operator)
+│   ├── app/                 Routes and layouts (existing routes preserved)
+│   ├── components/          Reusable UI, layout, auth guards
+│   ├── config/              Navigation, roles, permissions, runtime configuration
+│   ├── features/            Feature modules per portal
+│   ├── lib/                 API client, OIDC client, hooks, utilities
+│   ├── services/            Typed service modules (one per backend module)
+│   ├── store/               Auth and demo-fixture state
+│   └── types/               Wire DTOs and domain types
+├── backend/                 Spring Boot 3.5 / Java 21 modular monolith
+│   ├── src/main/java/et/nlt/ngelp/
+│   │   ├── common/          API contract, security, persistence, error handling
+│   │   ├── config/          Security, OpenAPI, Jackson, correlation id
+│   │   ├── dev/             Local development token issuer (dev profile only)
+│   │   └── modules/         Business modules
+│   ├── src/main/resources/db/migration/   Flyway migrations
+│   ├── src/main/resources/db/seed/        Development seed data (dev profile only)
+│   ├── src/test/java/       JUnit 5 + Mockito + Testcontainers
+│   └── ops/                 Nginx, Keycloak realm, PostgreSQL init
+└── docs/                    Architecture, ERD, security model, traceability, runbooks
+```
 
-- [Node.js](https://nodejs.org/) **18+**
-- [npm](https://www.npmjs.com/) (or yarn / pnpm)
+---
 
-### Install
+## Technology
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4 |
+| Demo backend | NestJS 11, TypeScript, `pg`, BCrypt password hashes, signed JWTs |
+| Baseline backend | Java 21 LTS, Spring Boot 3.5, Spring Security (OIDC resource server), Spring Data JPA |
+| Demo database | Neon Postgres (`api/.env`, gitignored) |
+| Baseline database | PostgreSQL 16 with Flyway migrations |
+| Identity | Keycloak OIDC for production; API-verified credential sign-in for the local demo only |
+| Infrastructure | Docker, Docker Compose, Nginx (Spring Boot baseline topology) |
+
+No Redis, Kafka, or microservices are used. Adding them requires a demonstrated requirement.
+
+---
+
+## Quick start — stakeholder demo
+
+The demo uses the Next.js frontend and a focused NestJS API backed by Neon Postgres. The Spring Boot
+stack in `backend/` is preserved as the implementation baseline but is **not used** by this demo.
+
+### 1. NestJS API
 
 ```bash
-git clone https://github.com/b0y-hunt403/EDGN.git
-cd EDGN
+cd api
+cp .env.example .env          # set DATABASE_URL (Neon) and a JWT_SECRET
 npm install
+npm run seed                  # idempotent: schema + demo users/institutions/records
+npm run dev                   # http://localhost:3001
 ```
 
-### Run
+`api/.env` is gitignored. The connection string is never compiled into the frontend bundle.
+
+### 2. Frontend
 
 ```bash
-npm run dev
+cd ..
+cp .env.local.example .env.local
+npm install
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+`.env.local` points the browser at `http://localhost:3001` and enables the demo sign-in form. Set
+`NEXT_PUBLIC_NGELP_USE_DEV_TOKENS=false` to switch back to the OIDC redirect path.
 
-### Other commands
+### 3. Sign in
 
-| Command              | Description                     |
-| -------------------- | ------------------------------- |
-| `npm run build`      | Production build                |
-| `npm start`          | Start production server         |
-| `npm run typecheck`  | TypeScript type-check (no emit) |
+The password for every seeded identity is **`Demo#2026`**. The API verifies it against a BCrypt
+hash in Neon; the browser never accepts an arbitrary credential.
 
----
+| Email | Portal | Persona |
+|---|---|---|
+| `operator@ngelp.local` | Admin | Platform operator, cross-tenant read |
+| `regulator@eraexample.test` | Admin | Regulator, cross-tenant read |
+| `maker@dbexample.test` | Bank | Issuer maker |
+| `checker@dbexample.test` | Bank | Issuer checker |
+| `approver@dbexample.test` | Bank | Issuer approver |
+| `signatory@dbexample.test` | Bank | Issuer signatory |
+| `applicant@ecwexample.test` | Applicant | Example Construction Works PLC |
+| `beneficiary@erpaexample.test` | Beneficiary | Example Regional Procurement Authority |
 
-## Project Structure
+A pending onboarding account is also retained to demonstrate the approval gate:
+`onboarding@pending.example.test` / `Demo#2026` returns **403 Awaiting approval** until an operator
+activates the institution and assigns a role.
 
-```
-src/
-├── app/                  # Next.js App Router pages
-│   ├── (auth)/           #   Authentication pages (login, signup, etc.)
-│   ├── verify/           #   Public guarantee verification
-│   ├── help/             #   Demo help & guidance
-│   └── [portal]/         #   Catch-all portal route
-│
-├── components/           # Shared UI components
-│   ├── auth/             #   Auth guard & role guard
-│   ├── layout/           #   AppShell, Sidebar, Topbar, Brand, RoleSwitcher
-│   ├── ui/               #   Button, Card, Modal, Form controls, Badge, Tabs
-│   └── shared/           #   Charts, DataTable, States, Toasts, etc.
-│
-├── config/               # Navigation & role-home mappings
-├── features/             # Feature modules per portal
-│   ├── applicant/        #   Applicant portal
-│   ├── beneficiary/      #   Beneficiary portal
-│   ├── bank/             #   Bank portal (Maker / Checker / Approver)
-│   ├── bank-admin/       #   Bank Admin configuration (users, branches, matrix, SLA)
-│   ├── signatures/       #   Digital signature workflow
-│   ├── claims/           #   Claims working queue & detail
-│   ├── admin/            #   EDGN Super Admin oversight portal
-│   ├── verification/     #   Public guarantee verification
-│   ├── auth/             #   Login, Signup, Forgot Password, Unauthorized
-│   ├── guarantees/       #   Shared guarantee list & detail views
-│   └── common/           #   Shared pages (Profile, Security, Claims, etc.)
-│
-├── mocks/                # Mock data (applications, guarantees, users, etc.)
-├── services/             # Mock API service layer
-├── store/                # React Context stores (DemoStore, AuthStore)
-├── types/                # TypeScript type definitions
-└── lib/                  # Utilities, formatters, i18n, mock-api helpers
-```
+### 4. Demo API endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | API and database health |
+| `POST` | `/api/v1/auth/login` | Verify credentials and issue a JWT |
+| `GET` | `/api/v1/auth/me` | Return the authenticated profile |
+| `POST` | `/api/v1/institutions` | Create a pending institution and pending primary contact |
+| `GET` | `/api/v1/institutions` | Operator/regulator institution list |
+| `POST` | `/api/v1/applications` | Persist a guarantee application from the wizard |
+| `GET` | `/api/v1/applications` | Institution-scoped application list |
+| `GET` | `/api/v1/applications/:id` | Institution-scoped application detail |
+| `GET` | `/api/v1/guarantees` | Institution-scoped guarantee list |
+| `GET` | `/api/v1/claims` | Institution-scoped claim list |
+| `GET` | `/api/v1/dashboard/summary` | Institution-scoped counts |
 
 ---
 
-## Authentication
+## Commands
 
-The app uses a **mock authentication layer** for presentation purposes.
+| Command | Description |
+|---|---|
+| `cd api && npm install` | Install NestJS API dependencies |
+| `cd api && npm run seed` | Apply schema and idempotent demo seed to Neon |
+| `cd api && npm run dev` | API on http://localhost:3001 |
+| `cd api && npm run build && npm run start` | Build and run compiled API |
+| `cd api && npm run typecheck` | API TypeScript type-check |
+| `npm install && npm run dev` | Frontend on http://localhost:3000 |
+| `npm run build` | Frontend production build |
+| `npm run typecheck` | Frontend TypeScript type-check |
+| `cd backend && mvn -B test` | Baseline Spring Boot tests (not part of this demo) |
+| `cd backend && ./scripts/smoke-test.sh http://localhost:8080` | Baseline Spring Boot smoke test |
 
-### Demo Accounts
-
-Enter the credentials in the email and password fields on the login page (`/login`).
-
-| Role | Email | Organization / Perspective |
-| :--- | :--- | :--- |
-| **Applicant** | `demo.applicant@edgn.gov.et` | Meskel Construction PLC |
-| **Beneficiary** | `demo.beneficiary@edgn.gov.et` | Addis Ababa City Roads Authority (AACRA) |
-| **Bank Admin** | `demo.bankadmin@bank.edgn.gov.et` | Commercial Bank of Ethiopia (Admin Desk) |
-| **Bank Maker** | `demo.maker@bank.edgn.gov.et` | Commercial Bank of Ethiopia (Guarantee Operations) |
-| **Bank Checker** | `demo.checker@bank.edgn.gov.et` | Commercial Bank of Ethiopia (Credit Review Desk) |
-| **Bank Approver** | `demo.approver@bank.edgn.gov.et` | Commercial Bank of Ethiopia (Approval Desk) |
-| **Bank Signatory** *(Alias)* | `demo.signatory@bank.edgn.gov.et` | Commercial Bank of Ethiopia (Signing Authority) |
-| **EDGN Administrator** *(Super Admin)* | `demo.admin@edgn.gov.et` | EDGN Authority |
-| **Court Officer** | `demo.court@edgn.gov.et` | Federal First Instance Court |
-| **API Developer** | `demo.developer@edgn.gov.et` | TechPartner Integrations |
-
-**Password for all demo accounts:** `Demo@123`
-
-### Routes
-
-| Route              | Description                          |
-| ------------------ | ------------------------------------ |
-| `/login`           | Sign in                              |
-| `/signup`          | Multi-step registration              |
-| `/forgot-password` | Password reset request               |
-| `/unauthorized`    | Access denied                        |
-| `/verify`          | Public guarantee verification        |
-
-After login, users are redirected to their role-specific dashboard (e.g. `/applicant`, `/bank`, `/admin`).
-
-### Quick Role Switching
-
-Once logged in, use the **Role Switcher** in the top-right corner to instantly switch between demo perspectives without logging out.
+**Demo verification actually run:** frontend typecheck clean; frontend production build succeeded;
+API typecheck clean; API build clean; ad-hoc API smoke checks **33 passed, 0 failed** covering all
+eight logins, bad credentials, missing token, institution-role RBAC, cross-tenant access,
+application persistence, pending registration and self-assigned-regulator rejection. Baseline Spring
+Boot tests were not re-run because that stack is unchanged and unused by this demo; prior baseline
+evidence is in [`docs/test-evidence.md`](./docs/test-evidence.md).
 
 ---
 
-## Portals
+## Documentation
 
-| Portal       | URL prefix   | Description                                   |
-| ------------ | ------------ | --------------------------------------------- |
-| Applicant    | `/applicant` | Request and manage guarantees                 |
-| Beneficiary  | `/beneficiary`| Receive, verify, and claim guarantees        |
-| Bank         | `/bank`      | Maker / Checker / Approver guarantees workflow|
-| Admin        | `/admin`     | Super Admin platform oversight                |
-
----
-
-## Role-Based Navigation
-
-Navigation sections are configured per role in `src/config/navigation.ts`:
-
-| Role           | Primary sections                                                     |
-| -------------- | -------------------------------------------------------------------- |
-| Super Admin    | Platform, Bank Configuration (read-only), Oversight                  |
-| Bank Admin     | Guarantee Management, Claims, User Management, Bank Configuration    |
-| Bank Maker     | Workspace (My Guarantees, Create, Drafts)                            |
-| Bank Checker   | Review Desk (Pending Reviews, Registry)                              |
-| Bank Approver  | Approval Desk (Pending Approvals, Digital Signatures, Registry)      |
-| Applicant      | Workspace, Lifecycle, Account                                        |
-| Beneficiary    | Workspace (My Guarantees, Claims, Documents), Account                |
-
-Permissions are centralized in `src/config/permissions.ts` and enforced via `hasPermission`.
+| Document | Purpose |
+|---|---|
+| [`docs/implementation-audit.md`](./docs/implementation-audit.md) | Phase A assessment of the existing frontend |
+| [`docs/requirements-traceability.md`](./docs/requirements-traceability.md) | SRS → backend → endpoint → entity → test matrix with status |
+| [`docs/implementation-plan.md`](./docs/implementation-plan.md) | Document precedence, conflict resolution, phase mapping, blockers |
+| [`docs/architecture.md`](./docs/architecture.md) | Container and module architecture, design decisions |
+| [`docs/erd.md`](./docs/erd.md) | Data model, ERD, constraints, migrations |
+| [`docs/security-model.md`](./docs/security-model.md) | Authorization, separation of duties, audit integrity |
+| [`docs/api-reference.md`](./docs/api-reference.md) | Endpoint reference and a worked end-to-end example |
+| [`docs/operations.md`](./docs/operations.md) | Deployment, backup/restore, runbooks, readiness checklist |
+| [`docs/test-evidence.md`](./docs/test-evidence.md) | Tests actually executed, their real results, and what was **not** executed |
 
 ---
 
-## Connected Demo Workflow
+## Implemented today
 
-The mock data supports an end-to-end presentation workflow:
+**Demo API (NestJS + Neon):** credential sign-in verified against BCrypt hashes and account/institution
+status · signed JWT access tokens with guarded routes · institution-scoped application, guarantee,
+claim and dashboard reads with operator/regulator cross-tenant access · public pending registration
+that cannot self-assign issuer, regulator or operator roles · application persistence from the
+wizard with audit events · idempotent seed and schema script.
 
-```
-1. Login as Applicant
-   → Create Guarantee Application
-   → Submit Application
+**Frontend:** professional email/password sign-in with validation, loading and API error states ·
+role-correct routing for Applicant, Issuer, Beneficiary, Platform Operator and Regulator · pending
+registration confirmation · guarantee wizard submissions persisted through the API · brand-aligned
+navy/blue design · existing portal screens and demo workflow data preserved.
 
-2. Switch to Bank Maker
-   → Application appears in Work Queue
-   → Review and forward to Checker
-
-3. Switch to Bank Checker
-   → Approve Application
-
-4. Switch to Bank Approver
-   → Approve, then Sign and Issue the Guarantee
-   → Digital signature recorded in the signature ledger
-
-5. Switch to Beneficiary
-   → View Issued Guarantee
-   → Verify via Public Verification
-```
-
-Workflow state persists across page refreshes via `localStorage`.
+**Preserved baseline:** the Spring Boot implementation and its tests remain in `backend/` for the
+production-target architecture. They are not used by this local stakeholder demo.
 
 ---
 
-## Mock Data
+## Known limitations
 
-All data is mock and stored in `src/mocks/`. The following are persisted to `localStorage` during the session:
+The following are **not** implemented and must not be treated as delivered:
 
-- Application workflow state (`edgn-demo-workflow-v1`)
-- Selected role (`edgn-demo-role-v1`)
-- Auth session (`edgn-auth-session-v1`)
-- Language preference (`edgn-demo-language-v1`)
+For the local stakeholder demo specifically, most dashboard and issuer-workflow screens still use
+the existing in-browser demo store. Only authentication, institution registration, and guarantee
+application submission are backed by the NestJS API.
 
-Use the **Reset connected demo workflow** button (in the Role Switcher) to restore original data.
+1. **Partner integrations** — bank, e-GP, customs, payment and signature adapters. Blocked on
+   sandbox access, API contracts and credentials (45-day plan risks R01, R02, R03).
+2. **Digital signature verification** — evidence is recorded and integrity-checked, but no trust
+   service is called.
+3. **Supplier debarment synchronisation** — the registry schema and sources exist; no authoritative
+   feed is configured.
+4. **Court / judicial portal** — not in SRS v6.1; the frontend's court screens are fixture-only.
+5. **Document upload endpoints** — the storage, checksum and authorization service is implemented;
+   the multipart controller is not yet exposed.
+6. **Outbox publisher, retry/circuit-breaker policy, webhook delivery** — schema exists, runtime
+   components pending.
+7. **Keycloak MFA enforcement, SAST/DAST, penetration test, restore drill, load test, UAT.**
+8. **Product legal parameters** — no amounts, fees, validity rules or issuer eligibility lists are
+   hard-coded. Institutions must publish approved rule versions.
 
 ---
 
-## Production Boundary
+## Source documents
 
-> **This is a frontend demonstration only.**
->
-> The mock authentication, role-based access, and all data are client-side. A production implementation must replace:
-> - Mock authentication → real identity provider
-> - Client-side route guards → server-side authorization
-> - Mock data → real API endpoints
-
----
-
-## License
-
-Proprietary — EDGN Authority. All rights reserved.
+* `NGELP_Final_SRS_v6_1_.docx` — stakeholder-approved requirements baseline (authoritative)
+* `NDGP TECHNOLOGY STACK REVIEW.docx` — approved technology decisions
+* `NDGP_Detailed_45_Day_Delivery_Plan_2027.xlsx` — delivery plan, work packages, acceptance criteria
+* `implementation.md` — earlier implementation blueprint (advisory; superseded where it conflicts)

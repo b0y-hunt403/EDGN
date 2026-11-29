@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 
 export type DemoRoleId =
   | "super-admin"
+  | "regulator"
   | "bank-admin"
   | "bank-maker"
   | "bank-checker"

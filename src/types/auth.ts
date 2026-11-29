@@ -1,14 +1,20 @@
-/*
- * MOCK AUTHENTICATION TYPES — DEMO ONLY
- *
- * This frontend authentication layer is designed for presentation and UI testing.
- * Production implementation must replace mock authentication with the real EDGN
- * authentication and identity infrastructure.
+/**
+ * Session type. `token` is either an OIDC access token from the approved identity provider or, in
+ * the local demo only, a signed access token issued by the NestJS API after server-side credential
+ * verification. Passwords are never stored in browser state.
  */
 
-import type { DemoRoleId, PortalId } from "@/types";
+export type UserRole =
+  | "super-admin"
+  | "regulator"
+  | "bank-admin"
+  | "bank-maker"
+  | "bank-checker"
+  | "bank-approver"
+  | "applicant"
+  | "beneficiary";
 
-export type UserRole = DemoRoleId;
+export type PortalId = "admin" | "bank" | "applicant" | "beneficiary";
 
 export interface User {
   id: string;
@@ -17,19 +23,29 @@ export interface User {
   initials: string;
   title: string;
   organization: string;
+  location: string;
   roleId: UserRole;
   portal: PortalId;
-  location: string;
   phone?: string;
-  avatar?: string;
   emailVerified: boolean;
   createdAt: string;
+  /** Authoritative backend role code, e.g. ISSUER_MAKER. */
+  roleCode?: string;
+  /** All backend role codes granted to the identity. */
+  roles?: string[];
+  /** Permission codes granted to the identity (module:action). */
+  permissions?: string[];
+  institutionId?: string;
+  institutionType?: string;
+  status?: string;
 }
 
 export interface Session {
   id: string;
   user: User;
+  /** OIDC access token. */
   token: string;
+  refreshToken?: string;
   expiresAt: number;
   createdAt: number;
 }
@@ -46,7 +62,7 @@ export interface LoginResponse {
 }
 
 export interface RegistrationRequest {
-  accountType: "applicant" | "beneficiary" | "bank" | "developer";
+  accountType: string;
   organization: {
     name: string;
     type: string;
@@ -58,6 +74,8 @@ export interface RegistrationRequest {
     address: string;
   };
   administrator: {
+    firstName?: string;
+    lastName?: string;
     fullName: string;
     position: string;
     email: string;
@@ -81,9 +99,10 @@ export interface ResetPasswordRequest {
   newPassword: string;
 }
 
-export interface AuthError {
-  code: string;
-  message: string;
+export interface DevIdentity {
+  subject: string;
+  institutionId?: string;
+  roles: string[];
 }
 
 export type AuthLoadingState = "idle" | "loading" | "error" | "success";

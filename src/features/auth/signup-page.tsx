@@ -1,76 +1,112 @@
 "use client";
 
-/*
- * MOCK AUTHENTICATION — DEMO ONLY
- * Multi-step registration page for the EDGN presentation.
- */
-
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
+  AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Building2,
-  Banknote,
-  Landmark,
-  Code2,
-  LoaderCircle,
-  CheckCircle2,
   Check,
-  ShieldCheck,
+  CheckCircle2,
   Eye,
   EyeOff,
+  FileCheck2,
+  Landmark,
+  LoaderCircle,
+  ShieldCheck,
 } from "lucide-react";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { useAuth } from "@/store/auth-store";
 import { cn } from "@/lib/utils";
 
-type AccountType = "applicant" | "beneficiary" | "bank" | "developer";
+type AccountType = "applicant" | "beneficiary" | "bank";
+type Step = 1 | 2 | 3 | 4;
 
-const ACCOUNT_TYPES: {
+const ACCOUNT_CATEGORIES: {
   value: AccountType;
   label: string;
-  icon: typeof Building2;
   description: string;
+  icon: typeof Building2;
 }[] = [
   {
     value: "applicant",
-    label: "Applicant Organization",
+    label: "Applicant organization",
+    description: "Request and manage guarantees from NGELP-registered issuers.",
     icon: Building2,
-    description: "Request and manage bank guarantees through EDGN-registered banks.",
   },
   {
     value: "beneficiary",
-    label: "Beneficiary Organization",
-    icon: Banknote,
-    description: "Receive, verify, and claim on bank guarantees issued via EDGN.",
+    label: "Beneficiary organization",
+    description: "Receive, verify and claim guarantees issued through NGELP.",
+    icon: FileCheck2,
   },
   {
     value: "bank",
-    label: "Bank Institution",
+    label: "Issuer institution",
+    description: "Process, approve and issue guarantees on the NGELP platform.",
     icon: Landmark,
-    description: "Process, approve, and issue bank guarantees on the EDGN platform.",
-  },
-  {
-    value: "developer",
-    label: "API Developer / Integration Partner",
-    icon: Code2,
-    description: "Integrate your institutional systems with the EDGN API platform.",
   },
 ];
 
+const STEP_META: Record<Step, { title: string; subtitle: string }> = {
+  1: {
+    title: "Select Account Type",
+    subtitle: "Choose the type of organization you represent.",
+  },
+  2: {
+    title: "Account Information",
+    subtitle: "Provide authorized representative details and sign-in credentials.",
+  },
+  3: {
+    title: "Organization Details",
+    subtitle: "Enter your legal registration and institutional address information.",
+  },
+  4: {
+    title: "Verification & Consent",
+    subtitle: "Review your onboarding details and confirm authorization.",
+  },
+};
+
+const DIAL_CODES = [
+  { code: "+251", label: "ET +251" },
+  { code: "+254", label: "KE +254" },
+  { code: "+234", label: "NG +234" },
+] as const;
+
 const COUNTRIES = ["Ethiopia", "Kenya", "Nigeria", "South Africa", "Ghana"];
 const REGIONS: Record<string, string[]> = {
-  Ethiopia: ["Addis Ababa", "Amhara", "Oromia", "SNNPR", "Tigray", "Somali", "Benishangul-Gumuz"],
+  Ethiopia: [
+    "Addis Ababa",
+    "Amhara",
+    "Oromia",
+    "Sidama",
+    "Tigray",
+    "Somali",
+    "Central Ethiopia",
+    "South Ethiopia",
+  ],
   Kenya: ["Nairobi", "Mombasa", "Kisumu"],
   Nigeria: ["Lagos", "Abuja", "Kano"],
   "South Africa": ["Gauteng", "Western Cape", "KwaZulu-Natal"],
   Ghana: ["Accra", "Kumasi", "Tamale"],
 };
 
+function inputClass(hasError: boolean, extra?: string) {
+  return cn(
+    "h-11 w-full rounded-lg border bg-white px-3.5 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8]",
+    hasError
+      ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-3 focus:ring-[#DC2626]/10"
+      : "border-[#CBD5E1] hover:border-[#94A3B8] focus:border-[#0B4A7D] focus:ring-3 focus:ring-[#0B4A7D]/10",
+    extra,
+  );
+}
+
 export function SignupPage() {
   const { register } = useAuth();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState<Step>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{
     reference: string;
     message: string;
@@ -78,112 +114,125 @@ export function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  const [accountType, setAccountType] = useState<AccountType | "">("");
-  const [org, setOrg] = useState({
-    name: "",
-    type: "",
-    registrationNumber: "",
-    tin: "",
-    country: "Ethiopia",
-    region: "Addis Ababa",
-    city: "",
-    address: "",
-  });
-  const [admin, setAdmin] = useState({
-    fullName: "",
-    position: "",
-    email: "",
-    phone: "",
-    password: "",
-    confirmPassword: "",
-  });
+  const [accountType, setAccountType] = useState<AccountType>("applicant");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [position, setPosition] = useState("Authorized Representative");
+  const [email, setEmail] = useState("");
+  const [countryDial, setCountryDial] = useState("+251");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [orgName, setOrgName] = useState("");
+  const [registrationNumber, setRegistrationNumber] = useState("");
+  const [tin, setTin] = useState("");
+  const [country, setCountry] = useState("Ethiopia");
+  const [region, setRegion] = useState("Addis Ababa");
+  const [city, setCity] = useState("Addis Ababa");
+  const [address, setAddress] = useState("");
   const [agreed, setAgreed] = useState(false);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const availableRegions = REGIONS[org.country] ?? [];
+  const availableRegions = REGIONS[country] ?? [];
+  const selectedCategory = ACCOUNT_CATEGORIES.find((c) => c.value === accountType)!;
 
-  function validateStep1(): boolean {
-    if (!accountType) {
-      setErrors({ accountType: "Please select an account type." });
-      return false;
+  function clearFieldError(key: string) {
+    if (errors[key]) {
+      setErrors((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
     }
-    setErrors({});
-    return true;
   }
 
   function validateStep2(): boolean {
     const e: Record<string, string> = {};
-    if (!org.name.trim()) e.orgName = "Organization name is required.";
-    if (!org.registrationNumber.trim()) e.regNumber = "Registration number is required.";
-    if (!org.tin.trim()) e.tin = "Tax Identification Number is required.";
-    if (!org.city.trim()) e.city = "City is required.";
-    if (!org.address.trim()) e.address = "Business address is required.";
+    if (!firstName.trim()) e.firstName = "First name is required.";
+    if (!lastName.trim()) e.lastName = "Last name is required.";
+    if (!email.trim()) e.email = "Email address is required.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      e.email = "Enter a valid email address.";
+    }
+    if (!phone.trim() || phone.replace(/\D/g, "").length < 9) {
+      e.phone = "Enter a valid phone number.";
+    }
+    if (!password) e.password = "Password is required.";
+    else if (password.length < 8) e.password = "Password must be at least 8 characters.";
+    if (password !== confirmPassword) e.confirmPassword = "Passwords do not match.";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
 
   function validateStep3(): boolean {
     const e: Record<string, string> = {};
-    if (!admin.fullName.trim()) e.fullName = "Full name is required.";
-    if (!admin.position.trim()) e.position = "Position is required.";
-    if (!admin.email.trim()) e.email = "Email is required.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(admin.email)) e.email = "Enter a valid email.";
-    if (!admin.phone.trim()) e.phone = "Phone number is required.";
-    if (!admin.password) e.password = "Password is required.";
-    else if (admin.password.length < 8) e.password = "Password must be at least 8 characters.";
-    if (admin.password !== admin.confirmPassword) e.confirmPassword = "Passwords do not match.";
+    if (!orgName.trim()) e.orgName = "Organization or institution name is required.";
+    if (!registrationNumber.trim()) e.registrationNumber = "Registration number is required.";
+    if (!tin.trim()) e.tin = "Tax ID (TIN) is required.";
+    if (!city.trim()) e.city = "City is required.";
+    if (!address.trim()) e.address = "Business address is required.";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
 
-  function validateStep4(): boolean {
+  function handleNext() {
+    setApiError(null);
+    if (step === 1) {
+      setStep(2);
+      return;
+    }
+    if (step === 2 && validateStep2()) {
+      setStep(3);
+      return;
+    }
+    if (step === 3 && validateStep3()) {
+      setStep(4);
+    }
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setApiError(null);
     if (!agreed) {
-      setErrors({ agreed: "You must accept the terms and conditions." });
-      return false;
+      setErrors({ agreed: "You must accept the terms and privacy policy to continue." });
+      return;
     }
     setErrors({});
-    return true;
-  }
-
-  function handleNext() {
-    if (step === 1 && validateStep1()) setStep(2);
-    else if (step === 2 && validateStep2()) setStep(3);
-    else if (step === 3 && validateStep3()) setStep(4);
-  }
-
-  function handleBack() {
-    setErrors({});
-    setStep((s) => s - 1);
-  }
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!validateStep4()) return;
     setIsSubmitting(true);
+
+    const normalizedPhone = `${countryDial}${phone.replace(/\D/g, "").replace(/^0+/, "")}`;
+    const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
+
     try {
       const result = await register({
-        accountType: accountType as AccountType,
+        accountType,
         organization: {
-          name: org.name,
-          type: accountType as string,
-          registrationNumber: org.registrationNumber,
-          tin: org.tin,
-          country: org.country,
-          region: org.region,
-          city: org.city,
-          address: org.address,
+          name: orgName.trim(),
+          type: accountType,
+          registrationNumber: registrationNumber.trim(),
+          tin: tin.trim(),
+          country,
+          region,
+          city: city.trim(),
+          address: address.trim(),
         },
         administrator: {
-          fullName: admin.fullName,
-          position: admin.position,
-          email: admin.email,
-          phone: admin.phone,
-          password: admin.password,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          fullName,
+          position: position.trim() || "Authorized Representative",
+          email: email.trim(),
+          phone: normalizedPhone,
+          password,
         },
       });
       setSuccessData(result);
-    } catch {
+    } catch (cause) {
+      setApiError(
+        cause instanceof Error ? cause.message : "Registration could not be completed.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -191,612 +240,728 @@ export function SignupPage() {
 
   if (successData) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-6">
-        <div className="w-full max-w-lg text-center">
-          <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-            <CheckCircle2 className="size-8" />
+      <AuthShell maxWidth="max-w-[640px]">
+        <div className="rounded-2xl border border-[#94A3B8] bg-white p-8 text-center shadow-[0_20px_50px_-24px_rgba(15,23,42,0.24)] sm:p-10">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#E7F5EC] text-[#15803D]">
+            <CheckCircle2 className="size-7" />
           </div>
-          <h1 className="mt-6 text-2xl font-bold text-slate-950">
-            Registration Submitted Successfully
+          <h1 className="mt-5 text-2xl font-bold text-[#0F172A]">
+            Registration Submitted
           </h1>
-          <p className="mt-3 text-sm leading-6 text-slate-500">
+          <p className="mt-2.5 text-sm leading-6 text-[#64748B]">
             {successData.message}
           </p>
-          <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Reference Number
+          <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+            <p className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
+              Onboarding Reference
             </p>
-            <p className="mt-1 text-lg font-bold text-[#0f6f68]">{successData.reference}</p>
+            <p className="mt-1 font-mono text-lg font-bold text-[#0B4A7D]">
+              {successData.reference}
+            </p>
           </div>
-          <div className="mt-6 space-y-2 text-left text-sm text-slate-600">
-            <div className="flex items-center gap-3">
-              <div className="size-6 shrink-0 rounded-full bg-[#0f6f68] text-white flex items-center justify-center text-[10px] font-bold">
+          <div className="mt-6 space-y-2.5 text-left text-xs text-[#64748B]">
+            <div className="flex items-center gap-3 rounded-lg border border-[#E2E8F0] px-3.5 py-2.5">
+              <span className="flex size-5 items-center justify-center rounded-full bg-[#0B4A7D] text-[10px] font-bold text-white">
                 1
-              </div>
-              <span>Registration Submitted</span>
-              <span className="ml-auto text-xs font-semibold text-emerald-600">Done</span>
+              </span>
+              <span className="font-medium text-[#1E293B]">Application recorded</span>
+              <span className="ml-auto font-semibold text-[#15803D]">Complete</span>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="size-6 shrink-0 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-[10px] font-bold">
+            <div className="flex items-center gap-3 rounded-lg border border-[#E2E8F0] px-3.5 py-2.5">
+              <span className="flex size-5 items-center justify-center rounded-full bg-[#FEF3E2] text-[10px] font-bold text-[#D97706]">
                 2
-              </div>
-              <span>Email Verification Pending</span>
-              <span className="ml-auto text-xs text-slate-400">Awaiting</span>
+              </span>
+              <span>Institutional verification &amp; role approval</span>
+              <span className="ml-auto font-semibold text-[#D97706]">Pending</span>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="size-6 shrink-0 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-[10px] font-bold">
+            <div className="flex items-center gap-3 rounded-lg border border-[#E2E8F0] px-3.5 py-2.5">
+              <span className="flex size-5 items-center justify-center rounded-full bg-[#F1F5F9] text-[10px] font-bold text-[#64748B]">
                 3
-              </div>
-              <span>Organization Review</span>
-              <span className="ml-auto text-xs text-slate-400">Awaiting</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="size-6 shrink-0 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-[10px] font-bold">
-                4
-              </div>
-              <span>Account Activation</span>
-              <span className="ml-auto text-xs text-slate-400">Awaiting</span>
+              </span>
+              <span>Account activation &amp; sign-in access</span>
+              <span className="ml-auto text-[#94A3B8]">Awaiting</span>
             </div>
           </div>
           <Link
             href="/login"
-            className="mt-8 inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#0f6f68] px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b5f59]"
+            className="mt-7 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0B4A7D] px-6 text-sm font-semibold text-white transition hover:bg-[#083861]"
           >
-            Continue to Sign In
+            Return to Sign In
             <ArrowRight className="size-4" />
           </Link>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
-  const stepLabels = ["Account Type", "Organization", "Administrator", "Review"];
-
   return (
-    <div className="flex min-h-screen">
-      {/* Left panel — brand */}
-      <div className="hidden w-[440px] shrink-0 flex-col justify-between bg-[#162f3d] p-10 xl:flex">
-        <div>
-          <Link href="/login" className="flex items-center gap-3">
-            <div className="flex size-11 items-center justify-center rounded-[10px] border border-white/15 bg-white/10 text-[#62d2bd]">
-              <ShieldCheck className="size-6" />
-            </div>
-            <div>
-              <p className="text-xl font-bold tracking-[0.12em] text-white">EDGN</p>
-              <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">
-                Digital Guarantee Network
-              </p>
-            </div>
-          </Link>
-        </div>
-        <div className="space-y-6">
-          <h1 className="text-2xl font-bold leading-8 text-white">
-            Join Ethiopia&apos;s digital guarantee infrastructure
-          </h1>
-          <div className="space-y-4">
-            {stepLabels.map((label, i) => (
-              <div key={label} className="flex items-center gap-3">
-                <div
-                  className={cn(
-                    "flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-                    step > i + 1
-                      ? "bg-[#62d2bd] text-[#162f3d]"
-                      : step === i + 1
-                        ? "bg-white text-[#162f3d]"
-                        : "bg-white/10 text-slate-400",
-                  )}
-                >
-                  {step > i + 1 ? <Check className="size-3.5" /> : i + 1}
-                </div>
-                <span
-                  className={cn(
-                    "text-sm",
-                    step === i + 1 ? "text-white font-semibold" : "text-slate-400",
-                  )}
-                >
-                  {label}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <p className="text-[11px] text-slate-500">
-          &copy; 2026 EDGN Authority. All rights reserved.
+    <AuthShell maxWidth="max-w-[760px]">
+      <div className="rounded-2xl border border-[#94A3B8] bg-white px-6 py-8 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.24)] sm:px-9 sm:py-9">
+        {/* Brand Title */}
+        <p className="text-center text-sm font-bold tracking-[0.22em] text-[#0F172A] uppercase">
+          NGELP
         </p>
-      </div>
 
-      {/* Right panel — form */}
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-10">
-        <div className="w-full max-w-[520px]">
-          {/* Mobile brand */}
-          <div className="mb-6 flex items-center gap-3 xl:hidden">
-            <div className="flex size-10 items-center justify-center rounded-[10px] bg-[#162f3d] text-[#62d2bd]">
-              <ShieldCheck className="size-5" />
-            </div>
-            <div>
-              <p className="text-lg font-bold tracking-[0.12em] text-slate-900">EDGN</p>
-              <p className="text-[9px] uppercase tracking-[0.14em] text-slate-500">
-                Digital Guarantee Network
-              </p>
-            </div>
-          </div>
-
-          {/* Mobile step indicator */}
-          <div className="mb-6 flex items-center gap-2 xl:hidden">
-            {stepLabels.map((label, i) => (
-              <div key={label} className="flex items-center gap-1.5">
-                <div
+        {/* 4-Step Indicator */}
+        <div className="mt-5 flex items-center justify-center">
+          {([1, 2, 3, 4] as Step[]).map((n, index) => {
+            const isActive = step === n;
+            const isCompleted = step > n;
+            const canJump = n < step;
+            return (
+              <div key={n} className="flex items-center">
+                <button
+                  type="button"
+                  disabled={!canJump}
+                  onClick={() => {
+                    if (canJump) {
+                      setErrors({});
+                      setStep(n);
+                    }
+                  }}
+                  aria-label={`Step ${n}`}
                   className={cn(
-                    "size-5 rounded-full text-[9px] font-bold flex items-center justify-center",
-                    step > i + 1
-                      ? "bg-[#0f6f68] text-white"
-                      : step === i + 1
-                        ? "bg-[#0f6f68] text-white"
-                        : "bg-slate-200 text-slate-500",
+                    "flex size-7 items-center justify-center rounded-full text-xs font-semibold transition",
+                    isActive
+                      ? "bg-[#0B4A7D] text-white shadow-xs"
+                      : isCompleted
+                        ? "bg-[#0B4A7D]/15 text-[#0B4A7D] hover:bg-[#0B4A7D]/25"
+                        : "bg-[#E2E8F0] text-[#64748B]",
+                    !canJump && "cursor-default",
                   )}
                 >
-                  {step > i + 1 ? <Check className="size-2.5" /> : i + 1}
-                </div>
-                {i < stepLabels.length - 1 ? (
-                  <div
+                  {isCompleted ? <Check className="size-3.5" /> : n}
+                </button>
+                {index < 3 ? (
+                  <span
                     className={cn(
-                      "h-px w-4",
-                      step > i + 1 ? "bg-[#0f6f68]" : "bg-slate-200",
+                      "mx-2 h-px w-8 sm:w-10",
+                      step > n ? "bg-[#0B4A7D]" : "bg-[#E2E8F0]",
                     )}
                   />
                 ) : null}
               </div>
-            ))}
-          </div>
+            );
+          })}
+        </div>
 
-          <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#0f6f68]">
-              Step {step} of 4
-            </p>
-            <h2 className="mt-1 text-xl font-bold text-slate-950">
-              {step === 1 && "Select Account Type"}
-              {step === 2 && "Organization Information"}
-              {step === 3 && "Account Administrator"}
-              {step === 4 && "Review & Submit"}
-            </h2>
-            <p className="mt-1.5 text-sm text-slate-500">
-              {step === 1 && "Choose the type of organization you represent."}
-              {step === 2 && "Provide your organization details for verification."}
-              {step === 3 && "Set up the primary administrator for this account."}
-              {step === 4 && "Review your information before submitting."}
-            </p>
-          </div>
+        {/* Step Header */}
+        <div className="mt-6">
+          <p className="text-[11px] font-bold tracking-[0.1em] text-[#0B4A7D] uppercase">
+            Step {step} of 4
+          </p>
+          <h1 className="mt-1 text-xl font-bold tracking-tight text-[#0F172A]">
+            {STEP_META[step].title}
+          </h1>
+          <p className="mt-1 text-[13px] text-[#64748B]">
+            {STEP_META[step].subtitle}
+          </p>
+        </div>
 
-          {Object.keys(errors).length > 0 && errors[Object.keys(errors)[0]] ? (
-            <div className="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-              {errors[Object.keys(errors)[0]]}
+        {apiError ? (
+          <div
+            role="alert"
+            className="mt-5 flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-3 text-[13px] text-[#DC2626]"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{apiError}</span>
+          </div>
+        ) : null}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (step < 4) handleNext();
+            else void handleSubmit(e);
+          }}
+          noValidate
+          className="mt-6"
+        >
+          {/* STEP 1: SELECT ACCOUNT TYPE */}
+          {step === 1 ? (
+            <div className="space-y-3">
+              {ACCOUNT_CATEGORIES.map((category) => {
+                const Icon = category.icon;
+                const selected = accountType === category.value;
+                return (
+                  <button
+                    key={category.value}
+                    type="button"
+                    onClick={() => setAccountType(category.value)}
+                    aria-pressed={selected}
+                    className={cn(
+                      "flex w-full items-center gap-4 rounded-xl border p-4 text-left transition",
+                      selected
+                        ? "border-[#0B4A7D] bg-[#F4F8FC] ring-2 ring-[#0B4A7D]/15"
+                        : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex size-10 shrink-0 items-center justify-center rounded-lg border transition",
+                        selected
+                          ? "border-[#0B4A7D]/20 bg-[#0B4A7D] text-white"
+                          : "border-[#E2E8F0] bg-[#F1F5F9] text-[#475569]",
+                      )}
+                    >
+                      <Icon className="size-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-[#0F172A]">
+                        {category.label}
+                      </span>
+                      <span className="mt-0.5 block text-xs leading-5 text-[#64748B]">
+                        {category.description}
+                      </span>
+                    </span>
+                    <span
+                      className={cn(
+                        "flex size-5 shrink-0 items-center justify-center rounded-full border transition",
+                        selected
+                          ? "border-[#0B4A7D] bg-[#0B4A7D] text-white"
+                          : "border-[#CBD5E1] bg-white",
+                      )}
+                    >
+                      {selected ? <Check className="size-3" /> : null}
+                    </span>
+                  </button>
+                );
+              })}
+
+              <div className="flex justify-end pt-3">
+                <button
+                  type="submit"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0B4A7D] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861]"
+                >
+                  Continue
+                  <ArrowRight className="size-4" />
+                </button>
+              </div>
             </div>
           ) : null}
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (step < 4) handleNext();
-              else handleSubmit(e);
-            }}
-          >
-            {/* Step 1 — Account Type */}
-            {step === 1 && (
-              <div className="space-y-3">
-                {ACCOUNT_TYPES.map((type) => {
-                  const Icon = type.icon;
-                  return (
-                    <button
-                      key={type.value}
-                      type="button"
-                      onClick={() => {
-                        setAccountType(type.value);
-                        setErrors({});
-                      }}
-                      className={cn(
-                        "flex w-full items-start gap-4 rounded-xl border-2 p-4 text-left transition",
-                        accountType === type.value
-                          ? "border-[#0f6f68] bg-[#f2f9f7]"
-                          : "border-slate-200 hover:border-slate-300 hover:bg-slate-50",
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "flex size-10 shrink-0 items-center justify-center rounded-lg",
-                          accountType === type.value
-                            ? "bg-[#0f6f68] text-white"
-                            : "bg-slate-100 text-slate-500",
-                        )}
-                      >
-                        <Icon className="size-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">
-                          {type.label}
-                        </p>
-                        <p className="mt-0.5 text-xs leading-5 text-slate-500">
-                          {type.description}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Step 2 — Organization Info */}
-            {step === 2 && (
-              <div className="space-y-4">
+          {/* STEP 2: ACCOUNT INFORMATION */}
+          {step === 2 ? (
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Organization Name <span className="text-rose-600">*</span>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    First name <span className="text-[#DC2626]">*</span>
                   </label>
                   <input
                     type="text"
-                    value={org.name}
-                    onChange={(e) => setOrg((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="e.g., Meskel Construction PLC"
-                    className={cn(
-                      "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:ring-2",
-                      errors.orgName
-                        ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                        : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                    )}
+                    value={firstName}
+                    onChange={(e) => {
+                      setFirstName(e.target.value);
+                      clearFieldError("firstName");
+                    }}
+                    placeholder="First name"
+                    className={inputClass(Boolean(errors.firstName))}
                   />
+                  {errors.firstName ? (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                      <AlertCircle className="size-3 shrink-0" />
+                      {errors.firstName}
+                    </p>
+                  ) : null}
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      Registration Number <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={org.registrationNumber}
-                      onChange={(e) => setOrg((p) => ({ ...p, registrationNumber: e.target.value }))}
-                      placeholder="e.g., RD-2024-12345"
-                      className={cn(
-                        "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:ring-2",
-                        errors.regNumber
-                          ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                          : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      Tax ID (TIN) <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={org.tin}
-                      onChange={(e) => setOrg((p) => ({ ...p, tin: e.target.value }))}
-                      placeholder="e.g., 1234567890"
-                      className={cn(
-                        "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:ring-2",
-                        errors.tin
-                          ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                          : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                      )}
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">Country</label>
-                    <select
-                      value={org.country}
-                      onChange={(e) => setOrg((p) => ({ ...p, country: e.target.value, region: REGIONS[e.target.value]?.[0] ?? "" }))}
-                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-[#0f6f68] focus:ring-2 focus:ring-[#0f6f68]/10"
-                    >
-                      {COUNTRIES.map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">Region</label>
-                    <select
-                      value={org.region}
-                      onChange={(e) => setOrg((p) => ({ ...p, region: e.target.value }))}
-                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-[#0f6f68] focus:ring-2 focus:ring-[#0f6f68]/10"
-                    >
-                      {availableRegions.map((r) => (
-                        <option key={r} value={r}>{r}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      City <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={org.city}
-                      onChange={(e) => setOrg((p) => ({ ...p, city: e.target.value }))}
-                      placeholder="e.g., Addis Ababa"
-                      className={cn(
-                        "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:ring-2",
-                        errors.city
-                          ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                          : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      Business Address <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={org.address}
-                      onChange={(e) => setOrg((p) => ({ ...p, address: e.target.value }))}
-                      placeholder="Street address"
-                      className={cn(
-                        "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:ring-2",
-                        errors.address
-                          ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                          : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                      )}
-                    />
-                  </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    Last name <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => {
+                      setLastName(e.target.value);
+                      clearFieldError("lastName");
+                    }}
+                    placeholder="Last name"
+                    className={inputClass(Boolean(errors.lastName))}
+                  />
+                  {errors.lastName ? (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                      <AlertCircle className="size-3 shrink-0" />
+                      {errors.lastName}
+                    </p>
+                  ) : null}
                 </div>
               </div>
-            )}
 
-            {/* Step 3 — Administrator */}
-            {step === 3 && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      Full Name <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={admin.fullName}
-                      onChange={(e) => setAdmin((p) => ({ ...p, fullName: e.target.value }))}
-                      placeholder="e.g., Sara Mekonnen"
-                      className={cn(
-                        "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:ring-2",
-                        errors.fullName
-                          ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                          : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      Position <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={admin.position}
-                      onChange={(e) => setAdmin((p) => ({ ...p, position: e.target.value }))}
-                      placeholder="e.g., Authorized Representative"
-                      className={cn(
-                        "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:ring-2",
-                        errors.position
-                          ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                          : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                      )}
-                    />
-                  </div>
-                </div>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Business Email <span className="text-rose-600">*</span>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    Work email <span className="text-[#DC2626]">*</span>
                   </label>
                   <input
                     type="email"
-                    value={admin.email}
-                    onChange={(e) => setAdmin((p) => ({ ...p, email: e.target.value }))}
-                    placeholder="you@organization.et"
-                    className={cn(
-                      "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:ring-2",
-                      errors.email
-                        ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                        : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                    )}
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearFieldError("email");
+                    }}
+                    placeholder="you@institution.et"
+                    className={inputClass(Boolean(errors.email))}
                   />
+                  {errors.email ? (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                      <AlertCircle className="size-3 shrink-0" />
+                      {errors.email}
+                    </p>
+                  ) : null}
                 </div>
+
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Phone Number <span className="text-rose-600">*</span>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    Phone number <span className="text-[#DC2626]">*</span>
                   </label>
-                  <input
-                    type="tel"
-                    value={admin.phone}
-                    onChange={(e) => setAdmin((p) => ({ ...p, phone: e.target.value }))}
-                    placeholder="+251 91 123 4567"
+                  <div
                     className={cn(
-                      "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:ring-2",
+                      "flex h-11 w-full overflow-hidden rounded-lg border bg-white transition",
                       errors.phone
-                        ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                        : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
+                        ? "border-[#DC2626] focus-within:border-[#DC2626] focus-within:ring-3 focus-within:ring-[#DC2626]/10"
+                        : "border-[#CBD5E1] hover:border-[#94A3B8] focus-within:border-[#0B4A7D] focus-within:ring-3 focus-within:ring-[#0B4A7D]/10",
                     )}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      Password <span className="text-rose-600">*</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={admin.password}
-                        onChange={(e) => setAdmin((p) => ({ ...p, password: e.target.value }))}
-                        placeholder="Min 8 characters"
-                        className={cn(
-                          "h-10 w-full rounded-lg border bg-white px-3 pr-10 text-sm outline-none transition focus:ring-2",
-                          errors.password
-                            ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                            : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                        )}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                        tabIndex={-1}
-                      >
-                        {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                      </button>
-                    </div>
+                  >
+                    <select
+                      aria-label="Country dial code"
+                      value={countryDial}
+                      onChange={(e) => setCountryDial(e.target.value)}
+                      className="h-full shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#1E293B] outline-none"
+                    >
+                      {DIAL_CODES.map((dial) => (
+                        <option key={dial.code} value={dial.code}>
+                          {dial.label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        clearFieldError("phone");
+                      }}
+                      placeholder="91 123 4567"
+                      className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
+                    />
                   </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      Confirm Password <span className="text-rose-600">*</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showConfirm ? "text" : "password"}
-                        value={admin.confirmPassword}
-                        onChange={(e) => setAdmin((p) => ({ ...p, confirmPassword: e.target.value }))}
-                        placeholder="Confirm password"
-                        className={cn(
-                          "h-10 w-full rounded-lg border bg-white px-3 pr-10 text-sm outline-none transition focus:ring-2",
-                          errors.confirmPassword
-                            ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/10"
-                            : "border-slate-300 focus:border-[#0f6f68] focus:ring-[#0f6f68]/10",
-                        )}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirm((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                        tabIndex={-1}
-                      >
-                        {showConfirm ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                      </button>
-                    </div>
-                  </div>
+                  {errors.phone ? (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                      <AlertCircle className="size-3 shrink-0" />
+                      {errors.phone}
+                    </p>
+                  ) : null}
                 </div>
               </div>
-            )}
 
-            {/* Step 4 — Review */}
-            {step === 4 && (
-              <div className="space-y-5">
-                <div className="rounded-lg border border-slate-200 bg-white">
-                  <div className="border-b border-slate-200 px-4 py-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Organization
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                  Role / Title
+                </label>
+                <input
+                  type="text"
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value)}
+                  placeholder="Authorized Representative"
+                  className={inputClass(false)}
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    Password <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        clearFieldError("password");
+                      }}
+                      placeholder="At least 8 characters"
+                      className={inputClass(Boolean(errors.password), "pr-11")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
+                    >
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                  {errors.password ? (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                      <AlertCircle className="size-3 shrink-0" />
+                      {errors.password}
                     </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-3 px-4 py-3 text-sm">
-                    <div>
-                      <p className="text-xs text-slate-500">Name</p>
-                      <p className="font-medium text-slate-900">{org.name || "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Account Type</p>
-                      <p className="font-medium text-slate-900">
-                        {ACCOUNT_TYPES.find((t) => t.value === accountType)?.label ?? "—"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Registration No.</p>
-                      <p className="font-medium text-slate-900">{org.registrationNumber || "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">TIN</p>
-                      <p className="font-medium text-slate-900">{org.tin || "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Location</p>
-                      <p className="font-medium text-slate-900">
-                        {org.city}, {org.region}, {org.country}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Address</p>
-                      <p className="font-medium text-slate-900">{org.address || "—"}</p>
-                    </div>
-                  </div>
+                  ) : null}
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-white">
-                  <div className="border-b border-slate-200 px-4 py-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Administrator
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    Confirm password <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showConfirm ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        clearFieldError("confirmPassword");
+                      }}
+                      placeholder="Type password to confirm"
+                      className={inputClass(Boolean(errors.confirmPassword), "pr-11")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirm((v) => !v)}
+                      aria-label={showConfirm ? "Hide password" : "Show password"}
+                      className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
+                    >
+                      {showConfirm ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                  {errors.confirmPassword ? (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                      <AlertCircle className="size-3 shrink-0" />
+                      {errors.confirmPassword}
                     </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-3 px-4 py-3 text-sm">
-                    <div>
-                      <p className="text-xs text-slate-500">Full Name</p>
-                      <p className="font-medium text-slate-900">{admin.fullName || "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Position</p>
-                      <p className="font-medium text-slate-900">{admin.position || "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Email</p>
-                      <p className="font-medium text-slate-900">{admin.email || "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Phone</p>
-                      <p className="font-medium text-slate-900">{admin.phone || "—"}</p>
-                    </div>
-                  </div>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrors({});
+                    setStep(1);
+                  }}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC]"
+                >
+                  <ArrowLeft className="size-4" />
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B4A7D] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861]"
+                >
+                  Continue
+                  <ArrowRight className="size-4" />
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {/* STEP 3: ORGANIZATION DETAILS */}
+          {step === 3 ? (
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                  Legal organization name <span className="text-[#DC2626]">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={orgName}
+                  onChange={(e) => {
+                    setOrgName(e.target.value);
+                    clearFieldError("orgName");
+                  }}
+                  placeholder="e.g., Abyssinia Infrastructure Works PLC"
+                  className={inputClass(Boolean(errors.orgName))}
+                />
+                {errors.orgName ? (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                    <AlertCircle className="size-3 shrink-0" />
+                    {errors.orgName}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    Registration / License No. <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={registrationNumber}
+                    onChange={(e) => {
+                      setRegistrationNumber(e.target.value);
+                      clearFieldError("registrationNumber");
+                    }}
+                    placeholder="REG-2026-001"
+                    className={inputClass(Boolean(errors.registrationNumber))}
+                  />
+                  {errors.registrationNumber ? (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                      <AlertCircle className="size-3 shrink-0" />
+                      {errors.registrationNumber}
+                    </p>
+                  ) : null}
                 </div>
 
-                <label className="flex cursor-pointer items-start gap-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    Tax ID (TIN) <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={tin}
+                    onChange={(e) => {
+                      setTin(e.target.value);
+                      clearFieldError("tin");
+                    }}
+                    placeholder="0012345678"
+                    className={inputClass(Boolean(errors.tin))}
+                  />
+                  {errors.tin ? (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                      <AlertCircle className="size-3 shrink-0" />
+                      {errors.tin}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    Country
+                  </label>
+                  <select
+                    value={country}
+                    onChange={(e) => {
+                      setCountry(e.target.value);
+                      setRegion(REGIONS[e.target.value]?.[0] ?? "");
+                    }}
+                    className={inputClass(false)}
+                  >
+                    {COUNTRIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    Region
+                  </label>
+                  <select
+                    value={region}
+                    onChange={(e) => setRegion(e.target.value)}
+                    className={inputClass(false)}
+                  >
+                    {availableRegions.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                    City <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => {
+                      setCity(e.target.value);
+                      clearFieldError("city");
+                    }}
+                    placeholder="Addis Ababa"
+                    className={inputClass(Boolean(errors.city))}
+                  />
+                  {errors.city ? (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                      <AlertCircle className="size-3 shrink-0" />
+                      {errors.city}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                  Business address <span className="text-[#DC2626]">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    clearFieldError("address");
+                  }}
+                  placeholder="Bole Sub-city, Woreda 03"
+                  className={inputClass(Boolean(errors.address))}
+                />
+                {errors.address ? (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                    <AlertCircle className="size-3 shrink-0" />
+                    {errors.address}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex items-center justify-between pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrors({});
+                    setStep(2);
+                  }}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC]"
+                >
+                  <ArrowLeft className="size-4" />
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B4A7D] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861]"
+                >
+                  Continue
+                  <ArrowRight className="size-4" />
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {/* STEP 4: VERIFICATION & CONSENT */}
+          {step === 4 ? (
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs">
+                  <p className="font-semibold tracking-wider text-[#64748B] uppercase">
+                    Organization
+                  </p>
+                  <dl className="mt-3 space-y-2">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#64748B]">Account type</dt>
+                      <dd className="font-semibold text-[#0F172A]">
+                        {selectedCategory.label}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#64748B]">Legal name</dt>
+                      <dd className="text-right font-semibold text-[#0F172A]">{orgName}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#64748B]">Registration No.</dt>
+                      <dd className="font-mono font-semibold text-[#0F172A]">
+                        {registrationNumber}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#64748B]">TIN</dt>
+                      <dd className="font-mono font-semibold text-[#0F172A]">{tin}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#64748B]">Location</dt>
+                      <dd className="text-right font-medium text-[#0F172A]">
+                        {city}, {region}, {country}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs">
+                  <p className="font-semibold tracking-wider text-[#64748B] uppercase">
+                    Authorized Representative
+                  </p>
+                  <dl className="mt-3 space-y-2">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#64748B]">Full name</dt>
+                      <dd className="font-semibold text-[#0F172A]">
+                        {firstName} {lastName}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#64748B]">Title</dt>
+                      <dd className="font-medium text-[#0F172A]">
+                        {position.trim() || "Authorized Representative"}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#64748B]">Email</dt>
+                      <dd className="font-medium text-[#0F172A]">{email}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#64748B]">Phone</dt>
+                      <dd className="font-mono font-medium text-[#0F172A]">
+                        {countryDial} {phone}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 rounded-xl border border-[#DCE8F5] bg-[#F3F8FD] p-4 text-xs leading-5 text-[#0B4A7D]">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0" />
+                <div>
+                  <p className="font-semibold">Institutional Verification Policy</p>
+                  <p className="mt-0.5 text-[#334155]">
+                    Self-registered accounts remain pending verification until approved by the
+                    NGELP Platform Operator. Regulator and Platform Operator privileges cannot be
+                    self-assigned.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#E2E8F0] p-3.5 transition hover:border-[#CBD5E1]">
                   <input
                     type="checkbox"
                     checked={agreed}
                     onChange={(e) => {
                       setAgreed(e.target.checked);
-                      if (errors.agreed) setErrors({});
+                      clearFieldError("agreed");
                     }}
-                    className="mt-0.5 size-4 rounded border-slate-300 accent-[#0f6f68]"
+                    className="mt-0.5 size-4 rounded border-[#CBD5E1] accent-[#0B4A7D]"
                   />
-                  <span className="text-sm text-slate-600">
-                    I agree to the{" "}
-                    <span className="font-semibold text-[#0f6f68]">Terms of Service</span>{" "}
-                    and{" "}
-                    <span className="font-semibold text-[#0f6f68]">Privacy Policy</span>{" "}
-                    of the EDGN platform.
+                  <span className="text-xs leading-5 text-[#475569]">
+                    I confirm that I am authorized to register this organization and agree to the{" "}
+                    <span className="font-semibold text-[#0B4A7D]">Terms of Service</span> and{" "}
+                    <span className="font-semibold text-[#0B4A7D]">Privacy Policy</span> of NGELP.
                   </span>
                 </label>
+                {errors.agreed ? (
+                  <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-[#DC2626]">
+                    <AlertCircle className="size-3.5 shrink-0" />
+                    {errors.agreed}
+                  </p>
+                ) : null}
               </div>
-            )}
 
-            {/* Navigation buttons */}
-            <div className="mt-8 flex items-center justify-between">
-              {step > 1 ? (
+              <div className="flex items-center justify-between pt-3">
                 <button
                   type="button"
-                  onClick={handleBack}
-                  className="flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                  onClick={() => {
+                    setErrors({});
+                    setStep(3);
+                  }}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC]"
                 >
                   <ArrowLeft className="size-4" />
                   Back
                 </button>
-              ) : (
-                <div />
-              )}
-              {step < 4 ? (
-                <button
-                  type="submit"
-                  className="flex h-10 items-center gap-2 rounded-lg border border-transparent bg-[#0f6f68] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b5f59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f6f68]/30"
-                >
-                  Continue
-                  <ArrowRight className="size-4" />
-                </button>
-              ) : (
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex h-10 items-center gap-2 rounded-lg border border-transparent bg-[#0f6f68] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b5f59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f6f68]/30 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B4A7D] px-6 text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861] disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <>
                       <LoaderCircle className="size-4 animate-spin" />
-                      Submitting...
+                      Submitting…
                     </>
                   ) : (
                     <>
@@ -805,18 +970,22 @@ export function SignupPage() {
                     </>
                   )}
                 </button>
-              )}
+              </div>
             </div>
-          </form>
+          ) : null}
+        </form>
 
-          <p className="mt-6 text-center text-sm text-slate-500">
-            Already have an account?{" "}
-            <Link href="/login" className="font-semibold text-[#0f6f68] hover:text-[#0b5f59]">
-              Sign in
-            </Link>
-          </p>
+        {/* Card Footer */}
+        <div className="mt-6 border-t border-[#F1F5F9] pt-5 text-center text-xs text-[#64748B]">
+          Already have an account?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-[#0B4A7D] transition hover:text-[#083861] hover:underline"
+          >
+            Sign in
+          </Link>
         </div>
       </div>
-    </div>
+    </AuthShell>
   );
 }

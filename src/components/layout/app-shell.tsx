@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { RoleGuard } from "@/components/auth/role-guard";
@@ -14,22 +13,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const { isLoading, error, role, setRole } = useDemo();
-  const { isAuthenticated } = useAuth();
-  const pathname = usePathname();
+  const { isAuthenticated, user } = useAuth();
 
+  // The authenticated role is authoritative. The demo store only supplies the presentation data
+  // (mock workflow records) for that role; it can never upgrade the signed-in identity.
   useEffect(() => {
-    const portal = pathname.split("/")[1];
-    const expected =
-      portal === "beneficiary"
-        ? "beneficiary"
-        : portal === "admin"
-          ? "super-admin"
-          : portal === "applicant"
-            ? "applicant"
-            : null;
-    if (expected && role !== expected) setRole(expected);
-    if (portal === "bank" && !role.startsWith("bank-")) setRole("bank-maker");
-  }, [pathname, role, setRole]);
+    if (user && role !== user.roleId) setRole(user.roleId);
+  }, [user, role, setRole]);
 
   if (!isAuthenticated) {
     return null;
@@ -37,7 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <RoleGuard>
-      <div className="min-h-screen bg-[#f4f6f8]">
+      <div className="min-h-screen bg-[#F3F6FA]">
         <Sidebar
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}

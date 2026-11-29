@@ -65,6 +65,8 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (!first) return <BeneficiaryDashboard />;
     if (first === "guarantees" && second) return <GuaranteeDetail portal="beneficiary" guaranteeId={second} />;
     if (first === "guarantees") return <GuaranteeList portal="beneficiary" />;
+    if (first === "extensions") return <LifecycleRequests mode="extensions" />;
+    if (first === "releases") return <LifecycleRequests mode="releases" />;
     if (first === "claims" && second) return <ClaimDetail claimId={second} />;
     if (first === "claims") return <ClaimsPage portal="beneficiary" />;
     if (first === "documents") return <DocumentCenter />;
@@ -76,6 +78,8 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
   if (portal === "bank") {
     if (!first) return <BankDashboard />;
     if (first === "my-guarantees") return <GuaranteeList portal="bank" />;
+    if (first === "work-queue") return <WorkQueue queueType="maker" />;
+    if (first === "approvals") return <WorkQueue queueType="checker" />;
     if (first === "create") return <NewGuaranteeWizard />;
     if (first === "drafts") return <WorkQueue queueType="maker" />;
     if (first === "pending-reviews") return <WorkQueue queueType="checker" />;

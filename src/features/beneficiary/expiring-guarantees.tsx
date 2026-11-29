@@ -27,7 +27,7 @@ export function ExpiringGuarantees() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+                  <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
                   <StatusBadge status={item.status} />
                 </div>
                 <p className="mt-1.5 text-sm font-semibold text-slate-900">

@@ -17,7 +17,7 @@ import { Field, Input, Select, Textarea, Checkbox } from "@/components/ui/form-c
 import { useDemo } from "@/store/demo-store";
 
 const banks = [
-  { id: "bank-cbe", name: "Commercial Bank of Ethiopia" },
+  { id: "bank-cbe", name: "Development Bank of Example" },
   { id: "bank-awash", name: "Awash Bank" },
   { id: "bank-dashen", name: "Dashen Bank" },
   { id: "bank-abyssinia", name: "Bank of Abyssinia" },
@@ -95,7 +95,7 @@ export default function NewGuaranteePage() {
               className={
                 "flex h-6 min-w-6 items-center justify-center rounded-full border px-2 text-[11px] font-bold " +
                 (step === s
-                  ? "border-[#0f6f68] bg-[#0f6f68] text-white"
+                  ? "border-[#103B63] bg-[#103B63] text-white"
                   : "border-slate-300 bg-white text-slate-500")
               }
             >
@@ -143,7 +143,7 @@ export default function NewGuaranteePage() {
                 <Input
                   value={form.beneficiary}
                   onChange={(e) => set("beneficiary", e.target.value)}
-                  placeholder="e.g. Addis Ababa City Roads Authority"
+                  placeholder="e.g. Example Regional Procurement Authority"
                 />
               </Field>
               <Field label="Beneficiary TIN">
@@ -207,7 +207,7 @@ export default function NewGuaranteePage() {
                 { name: "Audited Financial Statement", hint: "Optional · pending upload" },
               ].map((doc) => (
                 <div key={doc.name} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
-                  <FileCheck2 className="size-5 shrink-0 text-[#0f6f68]" />
+                  <FileCheck2 className="size-5 shrink-0 text-[#103B63]" />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-800">{doc.name}</p>
                     <p className="text-[11px] text-slate-500">{doc.hint}</p>
@@ -256,7 +256,7 @@ export default function NewGuaranteePage() {
               </div>
               <div className="mt-6 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <ShieldCheck className="size-4 text-[#0f6f68]" />
+                  <ShieldCheck className="size-4 text-[#103B63]" />
                   Submitted requests are routed to the connected bank work queue.
                 </div>
                 <div className="flex gap-3">

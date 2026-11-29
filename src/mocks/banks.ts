@@ -3,13 +3,13 @@ import type { Bank } from "@/types";
 export const banks: Bank[] = [
   {
     id: "bank-cbe",
-    name: "Commercial Bank of Ethiopia",
-    shortName: "CBE",
-    code: "CBE",
+    name: "Development Bank of Example",
+    shortName: "DBE",
+    code: "DBE",
     branches: 1948,
     integrationStatus: "Healthy",
     responseTime: "182 ms",
-    logoTone: "#153f62",
+    logoTone: "#103B63",
   },
   {
     id: "bank-awash",
@@ -19,7 +19,7 @@ export const banks: Bank[] = [
     branches: 947,
     integrationStatus: "Healthy",
     responseTime: "214 ms",
-    logoTone: "#6b2f82",
+    logoTone: "#2563A6",
   },
   {
     id: "bank-dashen",
@@ -29,7 +29,7 @@ export const banks: Bank[] = [
     branches: 892,
     integrationStatus: "Healthy",
     responseTime: "205 ms",
-    logoTone: "#0a7757",
+    logoTone: "#15803D",
   },
   {
     id: "bank-boa",
@@ -39,7 +39,7 @@ export const banks: Bank[] = [
     branches: 861,
     integrationStatus: "Degraded",
     responseTime: "1.4 s",
-    logoTone: "#8b1e28",
+    logoTone: "#DC2626",
   },
   {
     id: "bank-cbo",
@@ -49,7 +49,7 @@ export const banks: Bank[] = [
     branches: 738,
     integrationStatus: "Healthy",
     responseTime: "238 ms",
-    logoTone: "#137a4a",
+    logoTone: "#15803D",
   },
   {
     id: "bank-zemen",
@@ -59,6 +59,6 @@ export const banks: Bank[] = [
     branches: 128,
     integrationStatus: "Maintenance",
     responseTime: "—",
-    logoTone: "#bd7b17",
+    logoTone: "#D97706",
   },
 ];

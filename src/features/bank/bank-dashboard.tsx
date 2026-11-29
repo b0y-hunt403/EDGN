@@ -26,7 +26,7 @@ import { formatMoney } from "@/lib/utils";
 import type { Application } from "@/types";
 
 export function BankDashboard() {
-  const { role, applications, guarantees, claims } = useDemo();
+  const { role, currentUser, applications, guarantees, claims } = useDemo();
   const router = useRouter();
   const roleConfig =
     role === "bank-approver"
@@ -70,7 +70,7 @@ export function BankDashboard() {
       render: (item) => (
         <div>
           <div className="flex items-center gap-2">
-            <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+            <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
             <PriorityBadge priority={item.priority} />
           </div>
           <p className="mt-0.5 text-[11px] text-slate-400">{item.type}</p>
@@ -126,10 +126,24 @@ export function BankDashboard() {
         ? "/bank/applications/" + item.id + "/sign"
         : "/bank/applications/" + item.id + "/maker";
 
+  const awaitingReviewCount = applications.filter((a) =>
+    ["SUBMITTED", "UNDER_REVIEW", "MORE_INFORMATION_REQUIRED"].includes(a.status),
+  ).length;
+  const pendingCheckerCount = applications.filter(
+    (a) => a.status === "PENDING_CHECKER",
+  ).length;
+  const pendingCheckerValue = applications
+    .filter((a) => a.status === "PENDING_CHECKER")
+    .reduce((sum, a) => sum + a.amount, 0);
+  const pendingSignaturesCount = applications.filter((a) =>
+    ["PENDING_APPROVER", "APPROVED", "PENDING_SIGNATURE"].includes(a.status),
+  ).length;
+  const activeGuaranteesCount = guarantees.filter((g) => g.status === "ACTIVE").length;
+
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Bank of Ethiopia · Guarantee Operations"
+        eyebrow={`${currentUser.organization} · Guarantee Operations`}
         title={roleConfig.title}
         description={roleConfig.description}
         actions={
@@ -142,30 +156,29 @@ export function BankDashboard() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Applications awaiting review"
-          value="17"
-          helper="5 high priority"
+          value={String(awaitingReviewCount)}
+          helper={`${applications.length} total applications`}
           icon={ListChecks}
           tone="navy"
         />
         <StatCard
           label="Pending checker approval"
-          value="8"
-          helper="ETB 42.6M total"
+          value={String(pendingCheckerCount)}
+          helper={formatMoney(pendingCheckerValue, "ETB", true) + " total"}
           icon={ClipboardCheck}
           tone="amber"
         />
         <StatCard
           label="Pending signatures"
-          value="5"
-          helper="1 SLA due in 48 min"
+          value={String(pendingSignaturesCount)}
+          helper="Awaiting authorized signatory"
           icon={Stamp}
           tone="rose"
         />
         <StatCard
           label="Active guarantees"
-          value="1,284"
-          change="3.4% vs last month"
-          trend="up"
+          value={String(activeGuaranteesCount)}
+          helper={`${guarantees.length} registry records`}
           icon={ShieldCheck}
           tone="teal"
         />
@@ -179,7 +192,7 @@ export function BankDashboard() {
             action={
               <Link
                 href={roleConfig.queueHref}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f6f68]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63]"
               >
                 View all <ArrowRight className="size-3" />
               </Link>

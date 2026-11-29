@@ -1,0 +1,99 @@
+spring:
+  application:
+    name: ngelp-backend
+  datasource:
+    url: ${NGELP_DB_URL:jdbc:postgresql://localhost:5432/ngelp}
+    username: ${NGELP_DB_USERNAME:ngelp}
+    password: ${NGELP_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${NGELP_DB_POOL_SIZE:15}
+      minimum-idle: 3
+      connection-timeout: 10000
+      pool-name: ngelp-pool
+  jpa:
+    # Flyway owns the schema; Hibernate validates it and never creates or alters it.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
+  jackson:
+    default-property-inclusion: non_null
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${NGELP_PORT:8080}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+ngelp:
+  registry:
+    reference-prefix: NGE-GT
+    application-prefix: NGE-APP
+    dispute-prefix: DR
+  expiry:
+    alert-days-before: 30,15,7,3,1
+  verification:
+    public-lookups-per-minute: 30
+  cors:
+    allowed-origins: ${NGELP_CORS_ORIGINS:http://localhost:3000}
+  documents:
+    storage-root: ${NGELP_DOCUMENT_STORAGE:./var/ngelp-documents}
+  security:
+    # Never enable the local development token issuer in staging or production.
+    dev-token-enabled: ${NGELP_DEV_TOKEN_ENABLED:false}
+    dev-token-secret: ${NGELP_DEV_TOKEN_SECRET:}
+
+logging:
+  level:
+    root: INFO
+    et.nlt.ngelp: ${NGELP_LOG_LEVEL:INFO}
+    org.hibernate.SQL: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%X{correlationId:-no-correlation}] %logger{36} - %msg%n"

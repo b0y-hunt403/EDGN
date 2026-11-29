@@ -30,7 +30,7 @@ import { DocumentCard } from "@/components/shared/document-card";
 import { Timeline } from "@/components/shared/timeline";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
-import type { ApplicationStatus, DemoRoleId } from "@/types";
+import type { ApplicationStatus } from "@/types";
 
 type ReviewAction =
   | "start"
@@ -54,7 +54,7 @@ const actionConfig: Record<
     title: "Start maker review",
     description: "Assign this application and mark it under active review.",
     status: "UNDER_REVIEW",
-    assignee: "Tigist Alemu",
+    assignee: "Dev Institution Admin",
     event: "Maker review started",
   },
   information: {
@@ -68,7 +68,7 @@ const actionConfig: Record<
     title: "Return for correction",
     description: "Send the prepared record back to the maker queue.",
     status: "UNDER_REVIEW",
-    assignee: "Tigist Alemu",
+    assignee: "Dev Institution Admin",
     event: "Returned to maker for correction",
   },
   reject: {
@@ -82,14 +82,14 @@ const actionConfig: Record<
     title: "Submit to checker",
     description: "Confirm the maker review and route it for independent approval.",
     status: "PENDING_CHECKER",
-    assignee: "Henok Getachew",
+    assignee: "Dev Issuer Checker",
     event: "Maker review completed and submitted to checker",
   },
   approve: {
     title: "Approve guarantee application",
     description: "Confirm the terms, reserve, and approval conditions.",
     status: "APPROVED",
-    assignee: "Marta Kebede",
+    assignee: "Dev Issuer Approver",
     event: "Checker approval completed",
   },
 };
@@ -105,7 +105,6 @@ export function ApplicationReview({
     applications,
     busyAction,
     transitionApplication,
-    setRole,
     addToast,
   } = useDemo();
   const [activeAction, setActiveAction] = useState<ReviewAction | null>(null);
@@ -138,7 +137,7 @@ export function ApplicationReview({
             },
             {
               label: "Approval matrix",
-              value: "CBE High Value · Level 2",
+              value: "Bank High Value · Level 2",
               icon: ClipboardCheck,
             },
           ]
@@ -176,18 +175,13 @@ export function ApplicationReview({
     }
   };
 
-  const switchRoleAndContinue = (role: DemoRoleId, href: string) => {
-    setRole(role);
-    router.push(href);
-  };
+  const backHref = mode === "maker" ? "/bank/drafts" : "/bank/pending-reviews";
 
   return (
     <>
       <button
         type="button"
-        onClick={() =>
-          router.push(mode === "maker" ? "/bank/work-queue" : "/bank/approvals")
-        }
+        onClick={() => router.push(backHref)}
         className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900"
       >
         <ArrowLeft className="size-3.5" />
@@ -221,14 +215,8 @@ export function ApplicationReview({
                 The connected workflow state is ready for the next presentation role.
               </p>
             </div>
-            <Button
-              onClick={() =>
-                mode === "maker"
-                  ? switchRoleAndContinue("bank-checker", "/bank/approvals")
-                  : switchRoleAndContinue("bank-approver", "/bank/signatures")
-              }
-            >
-              Continue as {mode === "maker" ? "Bank Checker" : "Bank Approver"}
+            <Button onClick={() => router.push(backHref)}>
+              Return to {mode === "maker" ? "work queue" : "review queue"}
               <ArrowRight className="size-4" />
             </Button>
           </CardContent>
@@ -265,7 +253,7 @@ export function ApplicationReview({
             <CardContent className="grid gap-3 sm:grid-cols-2">
               {checklist.map((item) => (
                 <div key={item.label} className="flex items-center gap-3 rounded-lg border border-slate-200 p-4">
-                  <div className="flex size-9 items-center justify-center rounded-lg bg-[#eaf5f2] text-[#0f6f68]">
+                  <div className="flex size-9 items-center justify-center rounded-lg bg-[#EFF6FC] text-[#103B63]">
                     <item.icon className="size-4" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -315,7 +303,7 @@ export function ApplicationReview({
                   {formatMoney(application.exposure)}
                 </p>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
-                  <div className="h-full w-[58%] rounded-full bg-[#0f6f68]" />
+                  <div className="h-full w-[58%] rounded-full bg-[#103B63]" />
                 </div>
                 <p className="mt-2 text-[11px] text-slate-500">
                   58% of the demonstration customer threshold
@@ -329,7 +317,7 @@ export function ApplicationReview({
                 <ul className="mt-3 space-y-2">
                   {application.riskObservations.map((observation) => (
                     <li key={observation} className="flex gap-2 text-xs leading-5 text-slate-600">
-                      <Check className="mt-0.5 size-3.5 shrink-0 text-[#0f6f68]" />
+                      <Check className="mt-0.5 size-3.5 shrink-0 text-[#103B63]" />
                       {observation}
                     </li>
                   ))}
@@ -338,7 +326,7 @@ export function ApplicationReview({
             </CardContent>
           </Card>
 
-          <Card className="border-[#173b53]/20">
+          <Card className="border-[#07182C]/20">
             <CardHeader
               title={mode === "maker" ? "Maker actions" : "Checker decision"}
               description={

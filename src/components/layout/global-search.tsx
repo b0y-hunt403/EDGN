@@ -76,7 +76,7 @@ export function GlobalSearch() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Search EDGN"
+        title="Search NGELP"
         description="Search the demonstration registry and active workflow."
         size="lg"
       >
@@ -86,7 +86,7 @@ export function GlobalSearch() {
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Try EDGN-2026-004871 or Meskel Construction"
+            placeholder="Try EDGN-2026-004871 or Example Construction Works PLC"
             className="h-11 pl-10"
           />
         </div>
@@ -102,7 +102,7 @@ export function GlobalSearch() {
                 onClick={() => openGuarantee(item.id)}
                 className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-slate-50"
               >
-                <ShieldCheck className="size-4 shrink-0 text-[#0f6f68]" />
+                <ShieldCheck className="size-4 shrink-0 text-[#103B63]" />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-slate-900">{item.reference}</p>
                   <p className="truncate text-[11px] text-slate-500">

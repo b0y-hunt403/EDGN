@@ -76,7 +76,7 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
       header: "Reference",
       render: (item) => (
         <div>
-          <p className="font-mono text-xs font-bold text-[#173b53]">
+          <p className="font-mono text-xs font-bold text-[#07182C]">
             {item.reference}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-400">
@@ -145,7 +145,7 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 border-[#0f6f68] text-xs font-medium text-[#0f6f68] hover:bg-[#0f6f68] hover:text-white"
+                    className="h-7 border-[#103B63] text-xs font-medium text-[#103B63] hover:bg-[#103B63] hover:text-white"
                     onClick={() => {
                       setSignTarget(item);
                       setSignConfirmed(false);
@@ -353,7 +353,7 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
           <span>{filtered.length} records</span>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="size-3.5 text-[#0f6f68]" />
+            <ShieldCheck className="size-3.5 text-[#103B63]" />
             Scoped by role and organization
           </div>
         </div>
@@ -395,7 +395,7 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
           <div className="space-y-5">
             <div className="rounded-lg border border-slate-200 p-4">
               <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-[#0f6f68]/10 text-[#0f6f68]">
+                <div className="flex size-10 items-center justify-center rounded-lg bg-[#103B63]/10 text-[#103B63]">
                   <FileSignature className="size-5" />
                 </div>
                 <div>

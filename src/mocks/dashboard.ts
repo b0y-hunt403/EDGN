@@ -8,14 +8,14 @@ export const monthlyIssuance = [
 ];
 
 export const guaranteeStatusDistribution = [
-  { label: "Active", value: 68, color: "#128264" },
-  { label: "In review", value: 14, color: "#2e5f87" },
-  { label: "Pending approval", value: 10, color: "#b98322" },
-  { label: "Expiring", value: 8, color: "#c45b48" },
+  { label: "Active", value: 68, color: "#15803D" },
+  { label: "In review", value: 14, color: "#2563A6" },
+  { label: "Pending approval", value: 10, color: "#D97706" },
+  { label: "Expiring", value: 8, color: "#DC2626" },
 ];
 
 export const bankExposure = [
-  { label: "CBE", value: 780, display: "ETB 780M" },
+  { label: "Bank", value: 780, display: "ETB 780M" },
   { label: "Awash", value: 612, display: "ETB 612M" },
   { label: "Dashen", value: 498, display: "ETB 498M" },
   { label: "Abyssinia", value: 356, display: "ETB 356M" },
@@ -23,10 +23,10 @@ export const bankExposure = [
 ];
 
 export const guaranteeTypeDistribution = [
-  { label: "Performance", value: 38, color: "#133b5c" },
-  { label: "Advance payment", value: 25, color: "#b98322" },
-  { label: "Payment", value: 19, color: "#148267" },
-  { label: "Bid/Tender", value: 18, color: "#8191a3" },
+  { label: "Performance", value: 38, color: "#103B63" },
+  { label: "Advance payment", value: 25, color: "#D97706" },
+  { label: "Payment", value: 19, color: "#15803D" },
+  { label: "Bid/Tender", value: 18, color: "#64748B" },
 ];
 
 export const dailyApiUsage = [

@@ -22,7 +22,7 @@ export function BarChart({
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-slate-100">
             <div
-              className="h-full rounded-full bg-[#173b53] transition-all duration-700"
+              className="h-full rounded-full bg-[#07182C] transition-all duration-700"
               style={{ width: Math.max(5, (item.value / max) * 100) + "%" }}
             />
           </div>
@@ -44,7 +44,7 @@ export function VerticalBars({
         <div key={item.label} className="flex min-w-0 flex-1 flex-col items-center">
           <div className="group relative flex h-44 w-full items-end">
             <div
-              className="w-full min-w-3 rounded-t-md bg-[#0f6f68]/85 transition hover:bg-[#0f6f68]"
+              className="w-full min-w-3 rounded-t-md bg-[#103B63]/85 transition hover:bg-[#103B63]"
               style={{ height: Math.max(8, (item.value / max) * 100) + "%" }}
             >
               <span className="absolute -top-6 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[10px] text-white group-hover:block">

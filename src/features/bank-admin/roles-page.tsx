@@ -12,7 +12,7 @@ export function BankRolesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Bank of Ethiopia · User management"
+        eyebrow="Development Bank of Example · User management"
         title="Bank roles"
         description="Role definitions governing who can create, review, approve, and sign guarantee records."
       />
@@ -39,7 +39,7 @@ export function BankRolesPage() {
                 {role.permissions.map((permission) => (
                   <span
                     key={permission}
-                    className="rounded-md bg-[#0f6f68]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0f6f68]"
+                    className="rounded-md bg-[#103B63]/10 px-2 py-0.5 text-[11px] font-semibold text-[#103B63]"
                   >
                     {permission}
                   </span>

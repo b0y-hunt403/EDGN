@@ -1,0 +1,111 @@
+{
+  "realm": "ngelp",
+  "enabled": true,
+  "displayName": "NGELP",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "verifyEmail": true,
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+
+  "roles": {
+    "realm": [
+      { "name": "PLATFORM_OPERATOR", "description": "NGELP technical and commercial service operations" },
+      { "name": "PLATFORM_AUDITOR", "description": "Read-only oversight across participating institutions" },
+      { "name": "REGULATOR", "description": "Mandate-based regulatory reporting access" },
+      { "name": "INSTITUTION_ADMIN", "description": "Delegated administration of one institution" },
+      { "name": "INSTITUTION_AUDITOR", "description": "Read-only audit access within one institution" },
+      { "name": "ISSUER_MAKER", "description": "Prepares the issuer assessment and recommendation" },
+      { "name": "ISSUER_CHECKER", "description": "Reviews maker work and recommends approval" },
+      { "name": "ISSUER_APPROVER", "description": "Records the final issuer approval in delegated authority" },
+      { "name": "ISSUER_SIGNATORY", "description": "Signs and confirms issuance of the instrument" },
+      { "name": "APPLICANT", "description": "Submits applications for an applicant organization" },
+      { "name": "APPLICANT_REPRESENTATIVE", "description": "Acts for a verified applicant organization" },
+      { "name": "BENEFICIARY", "description": "Receives and verifies issued guarantees" },
+      { "name": "BENEFICIARY_OFFICER", "description": "Presents demands and requests release" },
+      { "name": "DISPUTE_OFFICER", "description": "Triage and coordination of dispute cases" },
+      { "name": "DISPUTE_INVESTIGATOR", "description": "Investigates and records findings" },
+      { "name": "DISPUTE_DECISION_MAKER", "description": "Records authorized dispute decisions" },
+      { "name": "INTEGRATION_SERVICE", "description": "Certified machine identity for institutional interfaces" }
+    ]
+  },
+
+  "clients": [
+    {
+      "clientId": "ngelp-web",
+      "name": "NGELP Web Portals",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:3000/*", "https://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000", "https://localhost:3000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "institution_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "institution_id",
+            "claim.name": "institution_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ngelp-api",
+      "name": "NGELP API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "900"
+      },
+      "protocolMappers": [
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+
+  "_comment_mfa": "MFA is required for every privileged and institution-facing account. Conditional OTP is applied per role in the institution realm export.",
+  "users": []
+}

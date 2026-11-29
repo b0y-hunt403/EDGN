@@ -158,13 +158,13 @@ export function GuaranteeDetail({
                   className={cn(
                     "relative h-12 whitespace-nowrap px-4 text-xs font-semibold transition",
                     tab === item.id
-                      ? "text-[#0f6f68]"
+                      ? "text-[#103B63]"
                       : "text-slate-500 hover:text-slate-900",
                   )}
                 >
                   {item.label}
                   {tab === item.id ? (
-                    <span className="absolute inset-x-3 bottom-0 h-0.5 bg-[#0f6f68]" />
+                    <span className="absolute inset-x-3 bottom-0 h-0.5 bg-[#103B63]" />
                   ) : null}
                 </button>
               ))}
@@ -175,7 +175,7 @@ export function GuaranteeDetail({
                 <CardContent className="border-b border-slate-100 p-5 sm:p-6">
                   <div className="mb-6 flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="text-xs font-semibold text-[#0f6f68]">
+                      <p className="text-xs font-semibold text-[#103B63]">
                         {guarantee.type}
                       </p>
                       <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-950">
@@ -378,12 +378,12 @@ export function GuaranteeDetail({
         <div className="space-y-5">
           <Card className="overflow-hidden">
             <CardContent className="flex flex-col items-center px-5 py-6 text-center">
-              <div className="flex size-11 items-center justify-center rounded-full border border-[#0f6f68]/20 bg-[#eaf5f2] text-[#0f6f68]">
+              <div className="flex size-11 items-center justify-center rounded-full border border-[#103B63]/20 bg-[#EFF6FC] text-[#103B63]">
                 <ShieldCheck className="size-5" />
               </div>
               <h2 className="mt-3 text-sm font-semibold text-slate-900">Digitally verified</h2>
               <p className="mt-1 text-xs leading-5 text-slate-500">
-                Signed version linked to the controlled EDGN registry.
+                Signed version linked to the controlled NGELP registry.
               </p>
               <div className="mt-4">
                 <QrMark size={150} />
@@ -393,7 +393,7 @@ export function GuaranteeDetail({
               </p>
               <Link
                 href={"/verify/" + guarantee.verificationReference}
-                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#0f6f68] hover:underline"
+                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#103B63] hover:underline"
               >
                 Open public verification
                 <ExternalLink className="size-3" />
@@ -446,7 +446,7 @@ export function GuaranteeDetail({
             <CardHeader title="Signature integrity" />
             <CardContent className="space-y-3">
               <div className="flex items-center gap-3">
-                <Stamp className="size-4 text-[#0f6f68]" />
+                <Stamp className="size-4 text-[#103B63]" />
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
                     Signature valid
@@ -457,7 +457,7 @@ export function GuaranteeDetail({
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <LockKeyhole className="size-4 text-[#0f6f68]" />
+                <LockKeyhole className="size-4 text-[#103B63]" />
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
                     Document unchanged
@@ -468,7 +468,7 @@ export function GuaranteeDetail({
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <QrCode className="size-4 text-[#0f6f68]" />
+                <QrCode className="size-4 text-[#103B63]" />
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
                     Verification active
@@ -535,7 +535,7 @@ export function GuaranteeDetail({
         <div className="space-y-5">
           <div className="rounded-lg border border-slate-200 p-4">
             <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-[#0f6f68]/10 text-[#0f6f68]">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-[#103B63]/10 text-[#103B63]">
                 <FileSignature className="size-5" />
               </div>
               <div>

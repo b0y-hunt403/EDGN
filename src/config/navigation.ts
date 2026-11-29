@@ -210,6 +210,25 @@ export const navigation: Record<DemoRoleId, NavSection[]> = {
       ],
     },
   ],
+  regulator: [
+    {
+      label: "Oversight",
+      items: [
+        { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
+        { label: "Organizations", href: "/admin/organizations", icon: Building2 },
+        { label: "Guarantees", href: "/admin/guarantees", icon: ShieldCheck },
+        { label: "Claims", href: "/admin/claims", icon: ReceiptText },
+      ],
+    },
+    {
+      label: "Assurance",
+      items: [
+        { label: "Audit logs", href: "/admin/audit", icon: ScrollText },
+        { label: "Reports", href: "/admin/reports", icon: ChartNoAxesCombined },
+        { label: "Integrations", href: "/admin/integrations", icon: PlugZap },
+      ],
+    },
+  ],
   "super-admin": [
     {
       label: "Platform",

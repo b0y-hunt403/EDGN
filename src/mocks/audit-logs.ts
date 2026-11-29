@@ -15,7 +15,7 @@ export const auditLogs: AuditEvent[] = [
   {
     id: "AUD-0098416",
     action: "APPLICATION_VIEWED",
-    actor: "Tigist Alemu",
+    actor: "Dev Institution Admin",
     role: "Bank Maker",
     target: "APP-2026-00941",
     result: "Success",
@@ -48,7 +48,7 @@ export const auditLogs: AuditEvent[] = [
   {
     id: "AUD-0098413",
     action: "WEBHOOK_DELIVERY_RETRY",
-    actor: "EDGN Webhook Worker",
+    actor: "NGELP Webhook Worker",
     role: "System",
     target: "whd-882741",
     result: "Warning",

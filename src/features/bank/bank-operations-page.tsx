@@ -124,14 +124,14 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+                    <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
                     <StatusBadge status={item.collateralStatus} />
                   </div>
                   <p className="mt-1.5 text-sm font-semibold text-slate-900">
                     {item.applicant} · {formatMoney(item.amount)}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    Core reference {item.collateralStatus === "Reserved" ? "CBE-RSV-883164" : "Pending assignment"}
+                    Core reference {item.collateralStatus === "Reserved" ? "Bank-RSV-883164" : "Pending assignment"}
                   </p>
                 </div>
                 <Button variant="outline" size="sm">View reserve</Button>
@@ -159,7 +159,7 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap gap-2">
-                  <p className="font-mono text-xs font-bold text-[#173b53]">JIN-2026-00071</p>
+                  <p className="font-mono text-xs font-bold text-[#07182C]">JIN-2026-00071</p>
                   <StatusBadge status="ACKNOWLEDGED" />
                 </div>
                 <p className="mt-1.5 text-sm font-semibold text-slate-900">
@@ -196,7 +196,7 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
                 <BadgeCheck className="size-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+                <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
                 <p className="mt-1 text-xs text-slate-500">{item.applicant} · {item.type}</p>
               </div>
               <p className="hidden text-xs text-slate-500 sm:block">{item.issueDate}</p>
@@ -229,7 +229,7 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
     },
     {
       title: "Collateral reconciliation complete",
-      detail: "All CBE reserve confirmations matched this morning.",
+      detail: "All Bank reserve confirmations matched this morning.",
       severity: "Information",
       icon: CheckCircle2,
     },

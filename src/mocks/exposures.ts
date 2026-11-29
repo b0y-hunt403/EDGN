@@ -11,7 +11,7 @@ export const exposureProfiles: ExposureProfile[] = [
   {
     id: "exp-001",
     bankId: "bk-cbe",
-    customer: "Meskel Construction PLC",
+    customer: "Example Construction Works PLC",
     customerTin: "0012847395",
     facilityLimit: 50000000,
     currency: "ETB",

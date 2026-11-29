@@ -83,7 +83,7 @@ export default function ApplicantApplicationsPage() {
               key: "reference",
               header: "Reference",
               render: (a) => (
-                <span className="font-mono text-xs font-semibold text-[#0f6f68]">
+                <span className="font-mono text-xs font-semibold text-[#103B63]">
                   {a.reference}
                 </span>
               ),

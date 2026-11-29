@@ -44,7 +44,7 @@ export function Sidebar({
       ) : null}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/5 bg-[#162f3d] text-slate-200 shadow-2xl transition-[width,transform] duration-200 lg:translate-x-0 lg:shadow-none",
+          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/5 bg-[#07182C] text-slate-200 shadow-2xl transition-[width,transform] duration-200 lg:translate-x-0 lg:shadow-none",
           open ? "translate-x-0" : "-translate-x-full",
           collapsed ? "lg:w-[76px]" : "w-[268px] lg:w-[248px]",
         )}
@@ -97,7 +97,7 @@ export function Sidebar({
                       className={cn(
                         "group flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition",
                         active
-                          ? "bg-white/11 text-white shadow-[inset_3px_0_0_#62d2bd]"
+                          ? "bg-white/11 text-white shadow-[inset_3px_0_0_#8FB7DD]"
                           : "text-slate-400 hover:bg-white/6 hover:text-slate-100",
                         collapsed && "lg:justify-center lg:px-2",
                       )}
@@ -105,7 +105,7 @@ export function Sidebar({
                       <Icon
                         className={cn(
                           "size-[17px] shrink-0",
-                          active ? "text-[#62d2bd]" : "text-slate-500 group-hover:text-slate-300",
+                          active ? "text-[#8FB7DD]" : "text-slate-500 group-hover:text-slate-300",
                         )}
                       />
                       <span className={cn("min-w-0 flex-1 truncate", collapsed && "lg:hidden")}>

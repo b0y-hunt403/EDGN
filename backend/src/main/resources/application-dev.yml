@@ -1,0 +1,32 @@
+# ---------------------------------------------------------------------------
+# Local development configuration. Not for staging or production: the local
+# token issuer is enabled so the platform can be exercised without a Keycloak
+# instance, and the token secret must be supplied by the developer.
+# ---------------------------------------------------------------------------
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${NGELP_KEYCLOAK_JWKS:}
+
+ngelp:
+  security:
+    dev-token-enabled: true
+    dev-token-secret: ${NGELP_DEV_TOKEN_SECRET}
+  documents:
+    storage-root: ${NGELP_DOCUMENT_STORAGE:./var/ngelp-documents}
+  cors:
+    allowed-origins: ${NGELP_CORS_ORIGINS:http://localhost:3000}
+
+logging:
+  level:
+    et.nlt.ngelp: ${NGELP_LOG_LEVEL:DEBUG}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,env,configprops

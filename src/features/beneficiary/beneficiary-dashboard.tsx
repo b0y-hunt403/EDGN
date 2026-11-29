@@ -33,7 +33,7 @@ export function BeneficiaryDashboard() {
       header: "Reference",
       render: (item) => (
         <div>
-          <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+          <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
           <p className="mt-0.5 text-[11px] text-slate-400">{item.bank}</p>
         </div>
       ),
@@ -63,40 +63,44 @@ export function BeneficiaryDashboard() {
     { key: "expiry", header: "Expiry", render: (item) => item.expiryDate },
   ];
 
+  const activeCount = received.filter((item) => item.status === "ACTIVE").length;
+  const expiringCount = received.filter((item) => item.status === "EXPIRING_SOON").length;
+  const scopedClaims = claims.filter((c) => c.beneficiary === currentUser.organization);
+  const scopedDisputes = disputes.filter((d) => d.beneficiary === currentUser.organization);
+
   return (
     <>
       <PageHeader
         eyebrow="Beneficiary workspace"
-        title="Guarantees received by AACRA"
-        description="Monitor coverage, and manage claims and release actions."
+        title={`Guarantees received · ${currentUser.organization}`}
+        description="Monitor coverage, verify authenticity, and manage claims and release actions."
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Active guarantees"
-          value={String(received.filter((item) => item.status === "ACTIVE").length + 23)}
-          change="3 received this month"
-          trend="up"
+          value={String(activeCount)}
+          helper={`${received.length} total received`}
           icon={ShieldCheck}
           tone="teal"
         />
         <StatCard
           label="Covered amount"
-          value={formatMoney(totalAmount + 182_000_000, "ETB", true)}
-          helper="Across active contracts"
+          value={formatMoney(totalAmount, "ETB", true)}
+          helper="Across received instruments"
           icon={ReceiptText}
           tone="navy"
         />
         <StatCard
           label="Expiring in 30 days"
-          value="4"
-          helper="2 extension decisions due"
+          value={String(expiringCount)}
+          helper="Review extension needs"
           icon={CalendarClock}
           tone="amber"
         />
         <StatCard
           label="Open claims & disputes"
-          value={String(claims.length + disputes.length)}
-          helper="1 court-referred case"
+          value={String(scopedClaims.length + scopedDisputes.length)}
+          helper={`${scopedClaims.length} claims · ${scopedDisputes.length} disputes`}
           icon={FileWarning}
           tone="rose"
         />
@@ -108,7 +112,7 @@ export function BeneficiaryDashboard() {
             action={
               <Link
                 href="/beneficiary/guarantees"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f6f68]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63]"
               >
                 View registry <ArrowRight className="size-3" />
               </Link>
@@ -155,7 +159,7 @@ export function BeneficiaryDashboard() {
             <CardHeader title="Verification activity" />
             <CardContent>
               <div className="flex items-center gap-4">
-                <div className="flex size-12 items-center justify-center rounded-xl bg-[#eaf5f2] text-[#0f6f68]">
+                <div className="flex size-12 items-center justify-center rounded-xl bg-[#EFF6FC] text-[#103B63]">
                   <QrCode className="size-6" />
                 </div>
                 <div>
@@ -164,7 +168,7 @@ export function BeneficiaryDashboard() {
                 </div>
               </div>
               <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">
-                All verified records matched a signed EDGN registry version.
+                All verified records matched a signed NGELP registry version.
               </div>
             </CardContent>
           </Card>

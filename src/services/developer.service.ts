@@ -14,7 +14,7 @@ export const developerService = {
       client: {
         id: "cli_aacra_sbx_92m7",
         name,
-        organization: "Addis Ababa City Roads Authority",
+        organization: "Example Regional Procurement Authority",
         environment: "Sandbox" as const,
         status: "Active" as const,
         requests: "0 this month",
@@ -29,12 +29,12 @@ export const developerService = {
     return mockMutation({
       status: 200,
       duration: 184,
-      requestId: "req_01J7EDGN8Z4X2M1P",
+      requestId: "req_01J7NGELP8Z4X2M1P",
       body: {
         reference: path.includes("EDGN-") ? path.split("/").at(-1) : "EDGN-V-2026-004871",
         authentic: true,
         status: "ACTIVE",
-        issuer: "Commercial Bank of Ethiopia",
+        issuer: "Development Bank of Example",
         guaranteeType: "Performance Guarantee",
         issuedAt: "2026-02-12",
         expiresAt: "2027-02-11",

@@ -19,7 +19,7 @@ export function BankPermissionsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Bank of Ethiopia · User management"
+        eyebrow="Development Bank of Example · User management"
         title="Role permissions"
         description="Matrix of bank-level permissions by role and module. Non-editable in the prototype."
       />

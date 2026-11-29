@@ -71,7 +71,7 @@ export function NotificationPanel() {
                     }}
                     className={cn(
                       "flex gap-3 border-b border-slate-100 px-4 py-3.5 transition hover:bg-slate-50",
-                      !item.read && "bg-[#f2f9f7]",
+                      !item.read && "bg-[#EFF6FC]",
                     )}
                   >
                     <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">

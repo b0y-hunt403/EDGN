@@ -1,10 +1,10 @@
 "use client";
 
 /*
- * MOCK AUTHENTICATION GUARD — DEMO ONLY
+ * Frontend route guard.
  *
- * Frontend-only route protection for presentation purposes.
- * Production must enforce real server-side authentication and authorization.
+ * Keeps unauthenticated users out of the portals. It is a navigation convenience only: every API
+ * call is independently authenticated and authorized by the backend.
  */
 
 import { usePathname, useRouter } from "next/navigation";

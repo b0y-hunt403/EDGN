@@ -14,8 +14,8 @@ interface MetricCardProps {
 }
 
 const accents = {
-  teal: "bg-[#e7f4f1] text-[#0f6f68]",
-  navy: "bg-[#e8eef4] text-[#173b53]",
+  teal: "bg-[#EFF6FC] text-[#103B63]",
+  navy: "bg-[#EFF6FC] text-[#07182C]",
   success: "bg-emerald-50 text-emerald-700",
   warning: "bg-amber-50 text-amber-700",
   danger: "bg-rose-50 text-rose-700",

@@ -138,7 +138,7 @@ export function CourtCaseDetail({ caseId }: { caseId: string }) {
           <Scale className="size-5 shrink-0 text-violet-600" />
           <div className="flex-1">
             <p className="text-xs font-bold uppercase tracking-[0.1em] text-violet-800">Case-scoped access</p>
-            <p className="mt-0.5 text-xs text-violet-700">EDGN records and transmits authorized instructions. It does not determine facts or judicial outcomes.</p>
+            <p className="mt-0.5 text-xs text-violet-700">NGELP records and transmits authorized instructions. It does not determine facts or judicial outcomes.</p>
           </div>
         </div>
       </div>
@@ -187,7 +187,7 @@ export function CourtCaseDetail({ caseId }: { caseId: string }) {
                     { label: "Jurisdiction", value: courtCase.jurisdiction },
                     { label: "Related guarantee", value: courtCase.guaranteeReference },
                     { label: "Related claim", value: courtCase.claimReference },
-                    { label: "EDGN dispute", value: courtCase.edgnDisputeId },
+                    { label: "NGELP dispute", value: courtCase.edgnDisputeId },
                     { label: "Referral registered", value: courtCase.referralDate },
                   ]}
                 />
@@ -203,7 +203,7 @@ export function CourtCaseDetail({ caseId }: { caseId: string }) {
                     const IconComponent = Icon as typeof Gavel;
                     return (
                       <div key={String(label)} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                        <IconComponent className="size-4 text-[#3d345b]" />
+                        <IconComponent className="size-4 text-[#103B63]" />
                         <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{String(label)}</p>
                         <p className="mt-1 text-xs font-semibold leading-5 text-slate-800">{String(value)}</p>
                       </div>
@@ -284,7 +284,7 @@ export function CourtCaseDetail({ caseId }: { caseId: string }) {
                 <CheckCircle2 className="size-5 shrink-0 text-emerald-700" />
                 <div>
                   <p className="text-sm font-semibold text-slate-900">{courtCase.executionStatus}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">EDGN records acknowledgements and supporting execution evidence; the responsible institution remains accountable for operational execution.</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">NGELP records acknowledgements and supporting execution evidence; the responsible institution remains accountable for operational execution.</p>
                 </div>
               </div>
             </CardContent>
@@ -368,7 +368,7 @@ export function CourtCaseDetail({ caseId }: { caseId: string }) {
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-800">EDGN provides the controlled drafting and transmission workspace only. The competent court independently determines and authorizes the decision.</div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-800">NGELP provides the controlled drafting and transmission workspace only. The competent court independently determines and authorizes the decision.</div>
             <Field label="Document type"><Select><option>Interim procedural order</option><option>Final judicial decision</option><option>Execution direction</option></Select></Field>
             <Field label="Draft text"><Textarea className="min-h-40" defaultValue="Draft judicial text for authorized review. This content is not issued and creates no instruction." /></Field>
           </div>

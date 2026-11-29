@@ -23,13 +23,13 @@ export function UnauthorizedPage() {
         <p className="mt-3 text-sm leading-6 text-slate-500">
           You don&apos;t have permission to access this portal. Your current role
           ({user?.roleId ? user.roleId.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()) : "Unknown"}) does not
-          include access to this section of the EDGN platform.
+          include access to this section of the NGELP platform.
         </p>
         <div className="mt-6 flex items-center justify-center gap-3">
           {user ? (
             <Link
               href={roleHome[user.roleId]}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#0f6f68] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b5f59]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#103B63] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#164B78]"
             >
               <Home className="size-4" />
               Go to my dashboard
@@ -37,7 +37,7 @@ export function UnauthorizedPage() {
           ) : (
             <Link
               href="/login"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#0f6f68] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b5f59]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#103B63] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#164B78]"
             >
               <ArrowLeft className="size-4" />
               Sign in with a different account
@@ -45,7 +45,7 @@ export function UnauthorizedPage() {
           )}
         </div>
         <p className="mt-4 text-xs text-slate-400">
-          Need access? Contact your EDGN administrator.
+          Need access? Contact your NGELP administrator.
         </p>
       </div>
     </div>

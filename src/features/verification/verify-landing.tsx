@@ -30,12 +30,12 @@ export function VerifyLanding() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f6f8]">
+    <div className="min-h-screen bg-[#F3F6FA]">
       <PublicHeader />
       <main>
-        <section className="bg-[#162f3d] pb-28 pt-14 text-white sm:pt-20">
+        <section className="bg-[#07182C] pb-28 pt-14 text-white sm:pt-20">
           <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#62d2bd]/25 bg-[#62d2bd]/8 px-3 py-1.5 text-[11px] font-semibold text-[#9be1d3]">
+            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#8FB7DD]/25 bg-[#8FB7DD]/8 px-3 py-1.5 text-[11px] font-semibold text-[#8FB7DD]">
               <ShieldCheck className="size-3.5" />
               Trusted digital guarantee registry
             </div>
@@ -43,7 +43,7 @@ export function VerifyLanding() {
               Verify a bank guarantee with confidence
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
-              Confirm authenticity and current registry status using the secure EDGN
+              Confirm authenticity and current registry status using the secure NGELP
               reference printed on the signed guarantee.
             </p>
             <div className="mx-auto mt-8 max-w-2xl rounded-xl bg-white p-2 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
@@ -69,7 +69,7 @@ export function VerifyLanding() {
               <button
                 type="button"
                 onClick={() => setShowScanner((value) => !value)}
-                className="inline-flex items-center gap-2 font-semibold text-[#9be1d3] hover:underline"
+                className="inline-flex items-center gap-2 font-semibold text-[#8FB7DD] hover:underline"
               >
                 <Camera className="size-4" />
                 Scan sample QR
@@ -91,9 +91,9 @@ export function VerifyLanding() {
 
         {showScanner ? (
           <section className="relative z-10 mx-auto -mt-20 max-w-sm px-4">
-            <Card className="border-[#0f6f68]/20 shadow-xl">
+            <Card className="border-[#103B63]/20 shadow-xl">
               <CardContent className="flex flex-col items-center p-6 text-center">
-                <div className="overflow-hidden rounded-xl border border-[#0f6f68]/30 bg-slate-950 p-5">
+                <div className="overflow-hidden rounded-xl border border-[#103B63]/30 bg-slate-950 p-5">
                   <QrMark size={170} />
                 </div>
                 <p className="mt-4 text-sm font-semibold text-slate-900">
@@ -121,7 +121,7 @@ export function VerifyLanding() {
                   icon: FileSearch,
                   title: "Registry match",
                   description:
-                    "Confirms the reference exists in the controlled EDGN registry.",
+                    "Confirms the reference exists in the controlled NGELP registry.",
                 },
                 {
                   icon: LockKeyhole,
@@ -138,7 +138,7 @@ export function VerifyLanding() {
               ].map((item) => (
                 <Card key={item.title}>
                   <CardContent className="p-6">
-                    <div className="flex size-10 items-center justify-center rounded-lg bg-[#eaf5f2] text-[#0f6f68]">
+                    <div className="flex size-10 items-center justify-center rounded-lg bg-[#EFF6FC] text-[#103B63]">
                       <item.icon className="size-5" />
                     </div>
                     <h2 className="mt-4 text-sm font-semibold text-slate-900">
@@ -152,7 +152,7 @@ export function VerifyLanding() {
               ))}
             </div>
             <div className="mt-10 flex flex-col items-center text-center">
-              <QrCode className="size-5 text-[#0f6f68]" />
+              <QrCode className="size-5 text-[#103B63]" />
               <p className="mt-3 max-w-2xl text-xs leading-6 text-slate-500">
                 Public verification intentionally excludes collateral, applicant banking
                 details, private evidence, internal notes, and audit records.
@@ -163,8 +163,8 @@ export function VerifyLanding() {
       </main>
       <footer className="border-t border-slate-200 bg-white py-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>EDGN Frontend Demonstration · 1 September 2026</span>
-          <span>Mock data · not a live banking verification service</span>
+          <span>NGELP · National Guarantee Exchange and Lifecycle Platform</span>
+          <span>NEXT-LEVEL TECHNOLOGIES PLC · Public Verification Registry</span>
         </div>
       </footer>
     </div>

@@ -60,7 +60,7 @@ export function WorkQueue({
       render: (item) => (
         <div>
           <div className="flex items-center gap-2">
-            <p className="font-mono text-xs font-bold text-[#173b53]">{item.reference}</p>
+            <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
             <PriorityBadge priority={item.priority} />
           </div>
           <p className="mt-0.5 text-[11px] text-slate-400">{item.type}</p>

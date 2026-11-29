@@ -90,7 +90,7 @@ export function SecurityPage() {
               </Button>
             </div>
             <div className="flex gap-3 rounded-lg bg-slate-50 p-4">
-              <CheckCircle2 className="mt-0.5 size-4 text-[#0f6f68]" />
+              <CheckCircle2 className="mt-0.5 size-4 text-[#103B63]" />
               <p className="text-xs leading-5 text-slate-600">
                 Production authentication is intentionally not connected in this frontend demonstration.
               </p>

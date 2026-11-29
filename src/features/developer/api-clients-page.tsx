@@ -42,7 +42,7 @@ export function ApiClientsPage() {
         {clients.map((client) => (
           <Card key={client.id}>
             <CardContent className="flex flex-col gap-4 p-5 xl:flex-row xl:items-center">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#173b53]"><KeyRound className="size-5" /></div>
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#07182C]"><KeyRound className="size-5" /></div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-900">{client.name}</p><StatusBadge status={client.status} /><StatusBadge status={client.environment} label={client.environment} /></div>
                 <p className="mt-1 font-mono text-[11px] text-slate-500">{client.id}</p>
@@ -61,7 +61,7 @@ export function ApiClientsPage() {
         ))}
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={secret ? "API client credential" : "Create API client"} description={secret ? "Copy this sandbox secret now; it will not be displayed again." : "Register a scoped client for the EDGN sandbox."} footer={secret ? <Button onClick={() => setOpen(false)}>I have saved the secret</Button> : <><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button loading={busy} onClick={() => void create()}><KeyRound className="size-4" />Create client</Button></>}>
+      <Modal open={open} onClose={() => setOpen(false)} title={secret ? "API client credential" : "Create API client"} description={secret ? "Copy this sandbox secret now; it will not be displayed again." : "Register a scoped client for the NGELP sandbox."} footer={secret ? <Button onClick={() => setOpen(false)}>I have saved the secret</Button> : <><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button loading={busy} onClick={() => void create()}><KeyRound className="size-4" />Create client</Button></>}>
         {secret ? (
           <div className="space-y-4">
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-800">This value is shown once in the real workflow. Store it in your institution's approved secret manager.</div>

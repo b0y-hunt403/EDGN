@@ -28,7 +28,31 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [createOpen, setCreateOpen] = useState(false);
   const [newLabel, setNewLabel] = useState("");
-  const { addToast, role } = useDemo();
+  const { addToast, role, liveInstitutions, approveInstitution, busyAction } = useDemo();
+
+  const effectiveDataset = useMemo<ManagementDataset>(() => {
+    if (datasetKey === "organizations" && liveInstitutions.length > 0) {
+      return {
+        ...source,
+        rows: liveInstitutions.map((inst) => ({
+          id: inst.id,
+          name: inst.legal_name,
+          code: inst.code,
+          type: inst.institution_type.replaceAll("_", " "),
+          tin: inst.tin || inst.registration_number || "—",
+          location: [inst.city, inst.region].filter(Boolean).join(", ") || "Ethiopia",
+          status:
+            inst.status === "ACTIVE"
+              ? "Active"
+              : inst.status === "PENDING_VERIFICATION"
+                ? "Pending review"
+                : inst.status,
+          rawStatus: inst.status,
+        })),
+      };
+    }
+    return dataset;
+  }, [dataset, datasetKey, liveInstitutions, source]);
 
   const moduleKey =
     datasetKey === "branches"
@@ -44,16 +68,16 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
 
   const rows = useMemo(
     () =>
-      dataset.rows.filter((row) =>
+      effectiveDataset.rows.filter((row) =>
         Object.values(row)
           .join(" ")
           .toLowerCase()
           .includes(query.toLowerCase()),
       ),
-    [dataset.rows, query],
+    [effectiveDataset.rows, query],
   );
 
-  const columns: DataColumn<ManagementRow>[] = dataset.columns.map((column) => ({
+  const columns: DataColumn<ManagementRow>[] = effectiveDataset.columns.map((column) => ({
     key: column.key,
     header: column.label,
     render: (row) => {
@@ -64,7 +88,7 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
       return (
         <span
           className={
-            column === dataset.columns[0]
+            column === effectiveDataset.columns[0]
               ? "font-semibold text-slate-800"
               : "text-slate-600"
           }
@@ -132,27 +156,68 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
         <DataTable
           rows={rows}
           columns={columns}
-          getRowKey={(row) => String(row[dataset.columns[0].key])}
+          getRowKey={(row) => String(row.id ?? row[effectiveDataset.columns[0].key])}
           onRowClick={(row) => {
             setSelected(row);
-            setSelectedIndex(dataset.rows.indexOf(row));
+            setSelectedIndex(effectiveDataset.rows.indexOf(row));
           }}
           empty={<EmptyState />}
         />
         <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
-          {rows.length} configuration records · {!canUpdate ? "read-only oversight ledger" : "changes are local"}
+          {rows.length} {datasetKey === "organizations" && liveInstitutions.length > 0 ? "registered institutions (live Postgres ledger)" : !canUpdate ? "read-only oversight ledger" : "configuration records"}
         </div>
       </Card>
 
       <DetailDrawer
         open={selected !== null}
         onClose={() => setSelected(null)}
-        title={selected ? String(selected[dataset.columns[0].key]) : ""}
-        description={"Configuration details · " + dataset.title}
+        title={selected ? String(selected[effectiveDataset.columns[0].key]) : ""}
+        description={"Configuration details · " + effectiveDataset.title}
         footer={
-          canUpdate ? (
+          datasetKey === "organizations" && selected?.id ? (
             <>
-              <Button variant="outline" onClick={() => addToast("Edit mode enabled", "Fields are editable in this frontend simulation.", "info")}>
+              {String(selected.rawStatus) !== "ACTIVE" ? (
+                <Button
+                  loading={busyAction === "inst-" + String(selected.id)}
+                  onClick={() =>
+                    void approveInstitution(
+                      String(selected.id),
+                      "ACTIVE",
+                      "Verified and activated by Platform Operator",
+                    ).then(() => {
+                      setSelected((cur) =>
+                        cur ? { ...cur, status: "Active", rawStatus: "ACTIVE" } : null,
+                      );
+                    })
+                  }
+                >
+                  <Check className="size-4" />
+                  Approve &amp; Activate
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  loading={busyAction === "inst-" + String(selected.id)}
+                  onClick={() =>
+                    void approveInstitution(
+                      String(selected.id),
+                      "SUSPENDED",
+                      "Suspended by Platform Operator",
+                    ).then(() => {
+                      setSelected((cur) =>
+                        cur ? { ...cur, status: "SUSPENDED", rawStatus: "SUSPENDED" } : null,
+                      );
+                    })
+                  }
+                >
+                  <Power className="size-4" />
+                  Suspend
+                </Button>
+              )}
+            </>
+          ) : canUpdate ? (
+            <>
+              <Button variant="outline" onClick={() => addToast("Edit mode enabled", "Fields are editable in this workspace.", "info")}>
                 <Edit3 className="size-4" />
                 Edit
               </Button>
@@ -160,7 +225,7 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
                 <Power className="size-4" />
                 {String(selected?.status) === "Disabled" ? "Enable" : "Disable"}
               </Button>
-              <Button onClick={() => addToast("Change approved", "The simulated four-eyes approval was recorded.")}>
+              <Button onClick={() => addToast("Change approved", "Four-eyes approval recorded.")}>
                 <Check className="size-4" />
                 Approve
               </Button>

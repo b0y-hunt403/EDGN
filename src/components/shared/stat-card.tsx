@@ -22,7 +22,7 @@ export function StatCard({
 }) {
   const toneStyles = {
     teal: "bg-emerald-50 text-emerald-700",
-    navy: "bg-blue-50 text-[#173b53]",
+    navy: "bg-blue-50 text-[#07182C]",
     amber: "bg-amber-50 text-amber-700",
     rose: "bg-rose-50 text-rose-700",
     slate: "bg-slate-100 text-slate-600",

@@ -3,14 +3,14 @@ import { ShieldCheck } from "lucide-react";
 
 export function PublicHeader() {
   return (
-    <header className="border-b border-white/10 bg-[#162f3d]">
+    <header className="border-b border-white/10 bg-[#07182C]">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6">
         <Link href="/verify" className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-[10px] border border-white/15 bg-white/10 text-[#62d2bd]">
+          <div className="flex size-10 items-center justify-center rounded-[10px] border border-white/15 bg-white/10 text-[#8FB7DD]">
             <ShieldCheck className="size-5" />
           </div>
           <div>
-            <p className="text-base font-bold tracking-[0.12em] text-white">EDGN</p>
+            <p className="text-base font-bold tracking-[0.12em] text-white">NGELP</p>
             <p className="text-[9px] uppercase tracking-[0.13em] text-slate-400">
               Public Verification
             </p>
@@ -25,7 +25,7 @@ export function PublicHeader() {
           </Link>
           <Link
             href="/login"
-            className="ml-1 inline-flex items-center gap-2 rounded-lg border border-[#62d2bd]/25 bg-[#62d2bd]/10 px-3 py-2 text-xs font-semibold text-[#a2e4d7]"
+            className="ml-1 inline-flex items-center gap-2 rounded-lg border border-[#8FB7DD]/25 bg-[#8FB7DD]/10 px-3 py-2 text-xs font-semibold text-[#8FB7DD]"
           >
             Sign in
           </Link>

@@ -3,7 +3,7 @@ import type { IntegrationRecord } from "@/types";
 export const integrations: IntegrationRecord[] = [
   {
     id: "int-cbe",
-    name: "Commercial Bank of Ethiopia",
+    name: "Development Bank of Example",
     category: "Bank adapter",
     status: "Healthy",
     availability: "99.99%",

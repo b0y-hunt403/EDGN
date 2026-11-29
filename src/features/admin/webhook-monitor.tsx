@@ -26,7 +26,7 @@ export function WebhookMonitor() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-mono text-xs font-bold text-[#173b53]">{delivery.id}</p>
+                  <p className="font-mono text-xs font-bold text-[#07182C]">{delivery.id}</p>
                   <StatusBadge status={delivery.status} />
                 </div>
                 <p className="mt-1.5 text-sm font-semibold text-slate-900">{delivery.event}</p>

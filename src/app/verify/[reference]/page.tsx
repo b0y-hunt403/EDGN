@@ -1,10 +1,10 @@
-import { VerifyResult } from "@/features/verification/verify-result";
+import { VerificationResultPage } from "./verification-result-page";
 
-export default async function VerificationResultPage({
+export default async function Page({
   params,
 }: {
   params: Promise<{ reference: string }>;
 }) {
   const { reference } = await params;
-  return <VerifyResult reference={reference} />;
+  return <VerificationResultPage reference={reference} />;
 }

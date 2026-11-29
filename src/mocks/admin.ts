@@ -17,7 +17,7 @@ export const platformHealth = {
 };
 
 export const integrationHealth = [
-  { id: "bank-1", name: "Commercial Bank of Ethiopia", type: "Bank", status: "HEALTHY" as const, latency: 280, todayTx: 412 },
+  { id: "bank-1", name: "Development Bank of Example", type: "Bank", status: "HEALTHY" as const, latency: 280, todayTx: 412 },
   { id: "bank-2", name: "Awash International Bank", type: "Bank", status: "HEALTHY" as const, latency: 340, todayTx: 388 },
   { id: "bank-3", name: "Dashen Bank", type: "Bank", status: "DEGRADED" as const, latency: 1240, todayTx: 156 },
   { id: "bank-4", name: "Bank of Abyssinia", type: "Bank", status: "HEALTHY" as const, latency: 305, todayTx: 244 },
@@ -31,7 +31,7 @@ export const integrationHealth = [
 
 export const webhookDeliveries = [
   { id: "w1", event: "guarantee.issued", client: "United Bank", url: "https://hooks.unitedbank.et/edgn", at: days(-0.2), status: "DELIVERED" as const, attempts: 1, latency: 210 },
-  { id: "w2", event: "guarantee.approved", client: "CBE", url: "https://api.cbe.com.et/webhooks/edgn", at: days(-0.5), status: "DELIVERED" as const, attempts: 1, latency: 188 },
+  { id: "w2", event: "guarantee.approved", client: "DBE", url: "https://api.dbexample.test/webhooks/edgn", at: days(-0.5), status: "DELIVERED" as const, attempts: 1, latency: 188 },
   { id: "w3", event: "claim.created", client: "Dashen", url: "https://webhooks.dashenbank.et/edgn", at: days(-1), status: "RETRYING" as const, attempts: 4, latency: 0 },
   { id: "w4", event: "court.decision.issued", client: "FCA", url: "https://fca.gov.et/edgn/decisions", at: days(-2), status: "DELIVERED" as const, attempts: 1, latency: 340 },
   { id: "w5", event: "guarantee.expired", client: "Awash", url: "https://api.awashbank.com/webhooks", at: days(-3), status: "FAILED" as const, attempts: 8, latency: 0 },
@@ -44,11 +44,11 @@ export const fraudAlerts = [
 ];
 
 export const apiClients = [
-  { id: "c1", name: "CBE Core Integration", organization: "Commercial Bank of Ethiopia", scopes: 9, env: "Production" as const, rateLimit: 1200, status: "ACTIVE" as const, lastUsed: days(-0.1), keyExpiry: days(90) },
+  { id: "c1", name: "Bank Core Integration", organization: "Development Bank of Example", scopes: 9, env: "Production" as const, rateLimit: 1200, status: "ACTIVE" as const, lastUsed: days(-0.1), keyExpiry: days(90) },
   { id: "c2", name: "Awash Guarantee Adapter", organization: "Awash International Bank", scopes: 7, env: "Production" as const, rateLimit: 800, status: "ACTIVE" as const, lastUsed: days(-0.3), keyExpiry: days(45) },
   { id: "c3", name: "FCA Evidence Service", organization: "Federal First Instance Court", scopes: 5, env: "Production" as const, rateLimit: 300, status: "ACTIVE" as const, lastUsed: days(-1), keyExpiry: days(120) },
   { id: "c4", name: "Sandbox – TechPartner", organization: "TechPartner Integrations", scopes: 11, env: "Sandbox" as const, rateLimit: 500, status: "ACTIVE" as const, lastUsed: days(-2), keyExpiry: days(30) },
-  { id: "c5", name: "Legacy – Old API Key", organization: "Commercial Bank of Ethiopia", scopes: 4, env: "Production" as const, rateLimit: 200, status: "REVOKED" as const, lastUsed: days(-90), keyExpiry: days(-60) },
+  { id: "c5", name: "Legacy – Old API Key", organization: "Development Bank of Example", scopes: 4, env: "Production" as const, rateLimit: 200, status: "REVOKED" as const, lastUsed: days(-90), keyExpiry: days(-60) },
 ];
 
 export const usageTrend: ChartTimePoint[] = [

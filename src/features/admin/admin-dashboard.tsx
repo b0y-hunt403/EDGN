@@ -22,11 +22,22 @@ import { guaranteeStatusDistribution, monthlyIssuance } from "@/mocks/dashboard"
 import { useDemo } from "@/store/demo-store";
 
 export function AdminDashboard() {
-  const { organizations, banks, guarantees, integrations, auditLogs } = useDemo();
+  const { organizations, liveInstitutions, banks, guarantees, integrations, auditLogs } = useDemo();
+  const totalInstitutions =
+    liveInstitutions.length > 0 ? liveInstitutions.length : organizations.length;
+  const pendingInstitutions = liveInstitutions.filter(
+    (inst) => inst.status === "PENDING_VERIFICATION",
+  ).length;
+  const activeGuarantees = guarantees.filter((g) => g.status === "ACTIVE");
+  const activeExposure = activeGuarantees.reduce((sum, g) => sum + g.amount, 0);
+  const degradedIntegrations = integrations.filter(
+    (item) => item.status !== "Healthy",
+  ).length;
+
   return (
     <>
       <PageHeader
-        eyebrow="EDGN platform operations"
+        eyebrow="NGELP platform operations"
         title="Network operations overview"
         description="System health, institutional participation, guarantee registry, integration, and security posture."
         actions={
@@ -38,31 +49,34 @@ export function AdminDashboard() {
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Active organizations"
-          value={String(organizations.length + 173)}
-          change="12 onboarded this month"
-          trend="up"
+          label="Registered institutions"
+          value={String(totalInstitutions)}
+          helper={
+            pendingInstitutions > 0
+              ? `${pendingInstitutions} awaiting verification`
+              : "All onboarded active"
+          }
           icon={Building2}
           tone="navy"
         />
         <StatCard
           label="Participating banks"
           value={String(banks.length)}
-          helper="5 live · 1 maintenance"
+          helper={`${banks.filter((b) => b.integrationStatus === "Healthy").length} healthy adapters`}
           icon={Landmark}
           tone="teal"
         />
         <StatCard
           label="Active guarantees"
-          value="4,862"
-          helper="ETB 8.74B registered value"
+          value={String(activeGuarantees.length)}
+          helper={`${activeExposure > 0 ? "ETB " + (activeExposure / 1_000_000).toFixed(2) + "M" : "ETB 0"} active value`}
           icon={ShieldCheck}
           tone="teal"
         />
         <StatCard
-          label="Open exceptions"
-          value="7"
-          helper="1 high-priority integration issue"
+          label="Integration alerts"
+          value={String(degradedIntegrations)}
+          helper={`${auditLogs.length} audit events recorded`}
           icon={AlertTriangle}
           tone="rose"
         />
@@ -92,7 +106,7 @@ export function AdminDashboard() {
           <CardHeader
             title="Integration health"
             action={
-              <Link href="/admin/integrations" className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f6f68]">
+              <Link href="/admin/integrations" className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63]">
                 Open monitor <ArrowRight className="size-3" />
               </Link>
             }
@@ -118,7 +132,7 @@ export function AdminDashboard() {
           <CardHeader
             title="Recent security & audit activity"
             action={
-              <Link href="/admin/audit" className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f6f68]">
+              <Link href="/admin/audit" className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63]">
                 View audit <ArrowRight className="size-3" />
               </Link>
             }

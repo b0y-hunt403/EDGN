@@ -42,7 +42,7 @@ export function CourtCaseList() {
       header: "Court case",
       render: (item) => (
         <div>
-          <p className="font-mono text-xs font-bold text-[#3d345b]">{item.courtCaseNumber}</p>
+          <p className="font-mono text-xs font-bold text-[#103B63]">{item.courtCaseNumber}</p>
           <p className="mt-0.5 text-[11px] text-slate-400">{item.edgnDisputeId}</p>
         </div>
       ),
@@ -114,7 +114,7 @@ export function CourtCaseList() {
           empty={<EmptyState />}
         />
         <div className="flex items-center gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
-          <Scale className="size-3.5 text-[#3d345b]" />
+          <Scale className="size-3.5 text-[#103B63]" />
           Access is limited to assigned judicial cases
         </div>
       </Card>

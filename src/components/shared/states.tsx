@@ -21,7 +21,7 @@ export function LoadingState({
       }
     >
       <div className="flex size-11 items-center justify-center rounded-xl border border-slate-200 bg-white shadow-sm">
-        <LoaderCircle className="size-5 animate-spin text-[#0f6f68]" />
+        <LoaderCircle className="size-5 animate-spin text-[#103B63]" />
       </div>
       <p className="mt-3 text-sm font-medium text-slate-600">{label}</p>
     </div>

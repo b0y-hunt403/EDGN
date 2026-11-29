@@ -31,7 +31,7 @@ export function PageHeader({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           {eyebrow ? (
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0f6f68]">
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#103B63]">
               {eyebrow}
             </p>
           ) : null}

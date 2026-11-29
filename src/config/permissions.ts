@@ -33,6 +33,15 @@ export const rolePermissions: Record<DemoRoleId, ModulePermissions> = {
     integrations: ["read"],
     reports: ["read"],
   },
+  regulator: {
+    guarantees: ["read"],
+    claims: ["read"],
+    banks: ["read"],
+    users: ["read"],
+    audit: ["read"],
+    reports: ["read"],
+    integrations: ["read"],
+  },
   "bank-admin": {
     guarantees: ["create", "read", "update", "review"],
     claims: ["read", "update", "review"],

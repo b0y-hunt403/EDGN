@@ -1,10 +1,10 @@
 "use client";
 
 /*
- * MOCK ROLE GUARD — DEMO ONLY
+ * Frontend portal-role guard.
  *
- * Frontend-only role-based route protection for presentation purposes.
- * Production must enforce real server-side authorization.
+ * Prevents an authenticated identity from opening the wrong portal. The authoritative RBAC check
+ * is enforced by the NestJS API on every request, not by this component.
  */
 
 import { usePathname, useRouter } from "next/navigation";
@@ -16,7 +16,7 @@ const PORTAL_ROLES: Record<string, string[]> = {
   applicant: ["applicant"],
   beneficiary: ["beneficiary"],
   bank: ["bank-admin", "bank-maker", "bank-checker", "bank-approver"],
-  admin: ["super-admin"],
+  admin: ["super-admin", "regulator"],
 };
 
 export function RoleGuard({ children }: { children: ReactNode }) {

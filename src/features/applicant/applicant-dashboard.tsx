@@ -47,7 +47,7 @@ export function ApplicantDashboard() {
       header: "Reference",
       render: (item) => (
         <div>
-          <p className="font-mono text-xs font-bold text-[#173b53]">
+          <p className="font-mono text-xs font-bold text-[#07182C]">
             {item.reference}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-400">{item.bank}</p>
@@ -92,6 +92,14 @@ export function ApplicantDashboard() {
     },
   ];
 
+  const totalExposure = active.reduce((sum, item) => sum + item.amount, 0);
+  const todayLabel = new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
   const latestTimeline =
     applicantGuarantees[0]?.timeline.slice(0, 3) ??
     applicantApplications[0]?.timeline.slice(0, 3) ??
@@ -101,14 +109,14 @@ export function ApplicantDashboard() {
     <>
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0f6f68]">
-            {language === "am" ? "እንኳን ደህና መጡ" : "Good morning"}
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#103B63]">
+            {language === "am" ? "እንኳን ደህና መጡ" : `Welcome, ${currentUser.name}`}
           </p>
           <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
             Guarantee portfolio
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            Meskel Construction PLC · Tuesday, 1 September 2026
+            {currentUser.organization} · {todayLabel}
           </p>
         </div>
         <Link
@@ -123,29 +131,28 @@ export function ApplicantDashboard() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Active guarantees"
-          value={String(active.length + 7)}
-          change="2 issued this quarter"
-          trend="up"
+          value={String(active.length)}
+          helper={`${applicantGuarantees.length} total instruments`}
           icon={ShieldCheck}
           tone="teal"
         />
         <StatCard
           label="Pending tasks"
           value={String(pendingTasks.length)}
-          helper="1 draft needs completion"
+          helper={`${applicantApplications.length} submitted applications`}
           icon={FileEdit}
           tone="amber"
         />
         <StatCard
           label="Expiring in 30 days"
-          value={String(expiring.length + 1)}
+          value={String(expiring.length)}
           helper="Review extension needs"
           icon={Timer}
           tone="rose"
         />
         <StatCard
           label="Active exposure"
-          value="ETB 18.95M"
+          value={formatMoney(totalExposure, "ETB", true)}
           change="Within approved threshold"
           trend="neutral"
           icon={ReceiptText}
@@ -161,7 +168,7 @@ export function ApplicantDashboard() {
             action={
               <Link
                 href="/applicant/guarantees"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f6f68] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63] hover:underline"
               >
                 View all
                 <ArrowRight className="size-3" />

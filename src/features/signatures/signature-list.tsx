@@ -137,7 +137,7 @@ export function SignatureList() {
       <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#0f6f68]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#103B63]">
               Digital Signature & Attestation Lifecycle
             </p>
             <p className="text-xs text-slate-500">
@@ -155,7 +155,7 @@ export function SignatureList() {
             <span className="text-slate-400">→</span>
             <span className="rounded bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">Signed</span>
             <span className="text-slate-400">→</span>
-            <span className="rounded bg-[#0f6f68]/10 px-2 py-1 font-semibold text-[#0f6f68]">Guarantee Activated</span>
+            <span className="rounded bg-[#103B63]/10 px-2 py-1 font-semibold text-[#103B63]">Guarantee Activated</span>
           </div>
         </div>
       </div>
@@ -261,7 +261,7 @@ export function SignatureList() {
           <div className="space-y-5">
             <div className="rounded-lg border border-slate-200 p-4">
               <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-[#0f6f68]/10 text-[#0f6f68]">
+                <div className="flex size-10 items-center justify-center rounded-lg bg-[#103B63]/10 text-[#103B63]">
                   <FileSignature className="size-5" />
                 </div>
                 <div>
