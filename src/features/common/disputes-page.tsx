@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { useDemo } from "@/store/demo-store";
 import type { PortalId } from "@/types";
@@ -29,9 +29,7 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
   return (
     <>
       <PageHeader
-        eyebrow="Case management"
         title="Disputes"
-        description="Case records, party responses, evidence, and escalation workflows."
         actions={
           portal === "applicant" || portal === "beneficiary" ? (
             <Button onClick={() => setOpen(true)}>
@@ -88,11 +86,10 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
           </Card>
         ))}
       </div>
-      <Modal
+      <DetailDrawer
         open={open}
         onClose={() => setOpen(false)}
         title="Open a dispute"
-        description="Create a controlled case and preserve the related evidence."
         footer={
           <>
             <Button variant="outline" onClick={() => setOpen(false)}>
@@ -135,7 +132,7 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
             <Textarea defaultValue="Provide the facts, requested outcome, and related communication references." />
           </Field>
         </div>
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

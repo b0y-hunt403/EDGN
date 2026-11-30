@@ -15,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Input, Select, Textarea, Checkbox } from "@/components/ui/form-controls";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
@@ -71,13 +71,7 @@ export function ClaimsPage({ portal }: { portal: PortalId }) {
   return (
     <>
       <PageHeader
-        eyebrow="Claim management"
         title={portal === "bank" ? "Claims decision queue" : "Claims"}
-        description={
-          portal === "beneficiary"
-            ? "Submit and track payment demands under active guarantees."
-            : "Track claims, bank decisions, and settlement state."
-        }
         actions={
           portal === "beneficiary" || portal === "applicant" ? (
             <Button
@@ -130,13 +124,11 @@ export function ClaimsPage({ portal }: { portal: PortalId }) {
         ))}
       </div>
 
-      <Modal
+      <DetailDrawer
         open={open}
         onClose={() => setOpen(false)}
-        title={submittedRef ? "Claim submitted" : "Submit a guarantee claim"}
-        description={
-          submittedRef ? "The issuing bank has been notified." : "Step " + (step + 1) + " of 3"
-        }
+        title={submittedRef ? "Claim submitted" : "Submit guarantee claim"}
+        description={submittedRef ? undefined : "Step " + (step + 1) + " of 3"}
         size="lg"
         footer={
           submittedRef ? (
@@ -210,7 +202,7 @@ export function ClaimsPage({ portal }: { portal: PortalId }) {
         ) : step === 1 ? (
           <div>
             <div className="flex w-full flex-col items-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center">
-              <FileUp className="size-6 text-[#103B63]" />
+              <FileUp className="size-6 text-[#093566]" />
               <span className="mt-3 text-sm font-semibold text-slate-800">
                 Supporting claim evidence attached
               </span>
@@ -252,11 +244,10 @@ export function ClaimsPage({ portal }: { portal: PortalId }) {
               checked={declared}
               onChange={setDeclared}
               label="I declare that this claim is authorized and accurate"
-              description="The issuing bank retains responsibility for the substantive claim decision and payment obligation."
             />
           </div>
         )}
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

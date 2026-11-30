@@ -90,7 +90,7 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
               href={`/${currentUser.portal === "bank" ? "bank" : currentUser.portal === "applicant" ? "applicant" : "beneficiary"}/guarantees/${claim.guaranteeReference}`}
               className={buttonStyles("outline")}
             >
-              <ShieldCheck className="size-4 text-[#103B63]" />
+              <ShieldCheck className="size-4 text-[#093566]" />
               Associated guarantee
             </Link>
             <Link href={backHref} className={buttonStyles("outline")}>
@@ -126,7 +126,7 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
                   claim.status === "REJECTED" && idx === 3
                     ? "border-rose-300 bg-rose-50 text-rose-800"
                     : isCurrent
-                      ? "border-[#103B63] bg-[#103B63]/5 text-[#103B63] font-semibold ring-1 ring-[#103B63]"
+                      ? "border-[#093566] bg-[#093566]/5 text-[#093566] font-semibold ring-1 ring-[#093566]"
                       : isCompleted
                         ? "border-emerald-200 bg-emerald-50/60 text-emerald-800 font-medium"
                         : "border-slate-200 bg-slate-50 text-slate-400"
@@ -139,7 +139,7 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
                 {claim.status === "REJECTED" && idx === 3 ? (
                   <span className="mt-1 text-[10px] font-bold text-rose-700">Rejected</span>
                 ) : isCurrent ? (
-                  <span className="mt-1 text-[10px] font-bold text-[#103B63]">In Progress</span>
+                  <span className="mt-1 text-[10px] font-bold text-[#093566]">In Progress</span>
                 ) : isCompleted ? (
                   <span className="mt-1 text-[10px] font-medium text-emerald-700">Completed</span>
                 ) : null}

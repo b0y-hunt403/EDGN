@@ -39,9 +39,7 @@ export function DocumentCenter() {
   return (
     <>
       <PageHeader
-        eyebrow="Secure document repository"
         title="Document center"
-        description="Application, contract, signed guarantee, and approval documents."
         actions={
           <Button
             onClick={() =>
@@ -66,7 +64,7 @@ export function DocumentCenter() {
           const IconComponent = Icon as typeof Archive;
           return (
             <Card key={String(label)} className="flex items-center gap-4 p-4">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-slate-100 text-[#103B63]">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-slate-100 text-[#093566]">
                 <IconComponent className="size-5" />
               </div>
               <div>

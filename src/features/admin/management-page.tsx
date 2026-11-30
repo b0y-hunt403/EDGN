@@ -10,7 +10,6 @@ import { SearchAndFilterBar } from "@/components/shared/search-filter-bar";
 import { DataTable, type DataColumn } from "@/components/shared/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DetailDrawer } from "@/components/shared/detail-drawer";
-import { Modal } from "@/components/ui/modal";
 import { EmptyState } from "@/components/shared/states";
 import { adminDatasets } from "@/mocks/management";
 import { adminService } from "@/services/admin.service";
@@ -117,9 +116,7 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
   return (
     <>
       <PageHeader
-        eyebrow={dataset.eyebrow}
         title={dataset.title}
-        description={dataset.description}
         actions={
           canCreate ? (
             <Button onClick={() => setCreateOpen(true)}>
@@ -127,7 +124,7 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
               {dataset.primaryAction}
             </Button>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C7D9EC] bg-[#EEF4FA] px-3 py-1.5 text-xs font-semibold text-[#093566]">
               <Eye className="size-3.5" />
               View / Review Only
             </span>
@@ -136,14 +133,11 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
       />
 
       {!canCreate ? (
-        <div className="mb-5 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-blue-900">
-          <ShieldAlert className="size-5 shrink-0 text-blue-700" />
-          <div>
-            <p className="font-semibold">Super Admin Platform Oversight Mode (Read & Review Access Only)</p>
-            <p className="mt-0.5 text-blue-700">
-              Under platform governance, bank configurations ({dataset.title}) are managed directly by authorized Bank Administrators. Platform Super Admins hold supervisory read and compliance review permissions.
-            </p>
-          </div>
+        <div className="mb-5 flex items-center gap-3 rounded-xl border border-[#C7D9EC] bg-[#EEF4FA] px-4 py-3 text-xs text-[#07182C]">
+          <ShieldAlert className="size-4 shrink-0 text-[#093566]" />
+          <span>
+            Read-only supervisory access — {dataset.title.toLowerCase()} are managed by authorized Bank Administrators.
+          </span>
         </div>
       ) : null}
 
@@ -260,17 +254,16 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
                 </div>
               ))
             : null}
-          <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-4 text-xs leading-5 text-blue-800">
+          <div className="rounded-lg border border-[#C7D9EC] bg-[#EEF4FA] p-4 text-xs leading-5 text-[#07182C]">
             Sensitive changes require step-up authentication and a second approver in the production design.
           </div>
         </dl>
       </DetailDrawer>
 
-      <Modal
+      <DetailDrawer
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title={dataset.primaryAction}
-        description="Create a realistic demonstration record without a backend."
         footer={
           <>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
@@ -305,10 +298,7 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
             />
           </div>
         </label>
-        <div className="mt-4 rounded-lg bg-slate-50 p-4 text-xs leading-5 text-slate-600">
-          Additional fields would be driven by the selected configuration schema. This demo focuses on interaction and governance.
-        </div>
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

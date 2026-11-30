@@ -1,58 +1,60 @@
 @import "tailwindcss";
 
-@theme {
+@theme inline {
   --font-sans:
     var(--font-poppins), "Inter", "IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
 
-  /* EDGN brand palette */
-  --color-edgn-950: #07182C;
-  --color-edgn-900: #07182C;
-  --color-edgn-800: #103B63;
-  --color-edgn-700: #164B78;
-  --color-edgn-600: #2563A6;
-  --color-edgn-100: #DBEAFE;
-  --color-edgn-50: #EFF6FC;
+@theme {
+  /* EDGN brand palette - Deep Blue */
+  --color-edgn-950: #051933;
+  --color-edgn-900: #062447;
+  --color-edgn-800: #072C54;
+  --color-edgn-700: #093566;
+  --color-edgn-600: #0E447E;
+  --color-edgn-100: #C7D9EC;
+  --color-edgn-50: #EEF4FA;
 
   /* Surface + foreground */
-  --color-surface: #F3F6FA;
-  --color-foreground: #172337;
+  --color-surface: #F7F8FA;
+  --color-foreground: #101828;
   --color-card: #ffffff;
-  --color-muted: #F1F5F9;
-  --color-muted-foreground: #64748B;
-  --color-brd: #E2E8F0;
-  --color-ring: rgba(37, 99, 166, 0.3);
+  --color-muted: #F2F4F7;
+  --color-muted-foreground: #667085;
+  --color-brd: #EAECF0;
+  --color-ring: rgba(9, 53, 102, 0.25);
 
   /* Brand accent */
-  --color-primary: #103B63;
+  --color-primary: #093566;
   --color-primary-foreground: #ffffff;
-  --color-primary-muted: #EFF6FC;
+  --color-primary-muted: #EEF4FA;
 
   /* Status */
-  --color-success: #15803D;
-  --color-success-bg: #E7F5EC;
+  --color-success: #027A48;
+  --color-success-bg: #ECFDF3;
 
-  --color-amberx: #D97706;
-  --color-amberx-bg: #FEF3E2;
+  --color-amberx: #B54708;
+  --color-amberx-bg: #FFFAEB;
 
-  --color-dangerx: #DC2626;
-  --color-dangerx-bg: #FEE2E2;
+  --color-dangerx: #B42318;
+  --color-dangerx-bg: #FEF3F2;
 
-  --color-indigox: #2563A6;
-  --color-indigox-bg: #EFF6FC;
+  --color-indigox: #093566;
+  --color-indigox-bg: #EEF4FA;
 
-  --color-slatex: #64748B;
-  --color-slatex-bg: #E2E8F0;
+  --color-slatex: #667085;
+  --color-slatex-bg: #F2F4F7;
 
   /* Alias tokens used across components */
-  --color-danger: #DC2626;
-  --color-amber: #D97706;
-  --color-amber-bg: #FEF3E2;
-  --color-slate-bg: #E2E8F0;
+  --color-danger: #B42318;
+  --color-amber: #B54708;
+  --color-amber-bg: #FFFAEB;
+  --color-slate-bg: #F2F4F7;
 }
 
 :root {
-  --background: #F3F6FA;
-  --foreground: #172337;
+  --background: #F7F8FA;
+  --foreground: #101828;
 }
 
 * {

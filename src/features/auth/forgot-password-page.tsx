@@ -61,7 +61,7 @@ export function ForgotPasswordPage() {
             <p className="text-sm leading-6 text-[#1E293B]">{confirmation}</p>
             <Link
               href="/login"
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0B4A7D] text-sm font-semibold text-white transition hover:bg-[#083861]"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#093566] text-sm font-semibold text-white transition hover:bg-[#062447]"
             >
               <ArrowLeft className="size-4" />
               Back to Sign in
@@ -94,7 +94,7 @@ export function ForgotPasswordPage() {
                     "h-11 w-full rounded-full border bg-white px-5 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8]",
                     error
                       ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-3 focus:ring-[#DC2626]/10"
-                      : "border-[#94A3B8]/80 focus:border-[#0B4A7D] focus:ring-3 focus:ring-[#0B4A7D]/10",
+                      : "border-[#94A3B8]/80 focus:border-[#093566] focus:ring-3 focus:ring-[#093566]/10",
                   )}
                 />
                 {error ? (
@@ -108,7 +108,7 @@ export function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0B4A7D] text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861] disabled:opacity-60"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#093566] text-sm font-semibold text-white shadow-xs transition hover:bg-[#062447] disabled:opacity-60"
               >
                 {busy ? (
                   <>
@@ -125,7 +125,7 @@ export function ForgotPasswordPage() {
               Remember your password?{" "}
               <Link
                 href="/login"
-                className="font-semibold text-[#0B4A7D] underline underline-offset-2 hover:text-[#083861]"
+                className="font-semibold text-[#093566] underline underline-offset-2 hover:text-[#062447]"
               >
                 Sign in
               </Link>

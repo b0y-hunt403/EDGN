@@ -38,11 +38,11 @@ export function RoleSwitcher() {
         className="flex h-10 max-w-[230px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-left shadow-sm transition hover:border-slate-300"
         aria-expanded={open}
       >
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[#EFF6FC] text-[#103B63]">
+        <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[#EEF4FA] text-[#093566]">
           <FlaskConical className="size-4" />
         </div>
         <div className="hidden min-w-0 flex-1 sm:block">
-          <p className="truncate text-[10px] font-bold uppercase tracking-[0.08em] text-[#103B63]">
+          <p className="truncate text-[10px] font-bold uppercase tracking-[0.08em] text-[#093566]">
             Demo as {roleLabels[role]}
           </p>
           <p className="truncate text-[11px] text-slate-500">{currentUser.name}</p>
@@ -61,7 +61,7 @@ export function RoleSwitcher() {
           <div className="absolute right-0 top-12 z-50 w-[330px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
             <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
               <div className="flex items-center gap-2">
-                <UsersRound className="size-4 text-[#103B63]" />
+                <UsersRound className="size-4 text-[#093566]" />
                 <p className="text-sm font-semibold text-slate-900">
                   Demo Role Switcher
                 </p>
@@ -81,14 +81,14 @@ export function RoleSwitcher() {
                     onClick={() => chooseRole(roleId)}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition",
-                      active ? "bg-[#EFF6FC]" : "hover:bg-slate-50",
+                      active ? "bg-[#EEF4FA]" : "hover:bg-slate-50",
                     )}
                   >
                     <div
                       className={cn(
                         "flex size-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold",
                         active
-                          ? "bg-[#103B63] text-white"
+                          ? "bg-[#093566] text-white"
                           : "bg-slate-100 text-slate-600",
                       )}
                     >
@@ -102,7 +102,7 @@ export function RoleSwitcher() {
                         {user.name} · {user.organization}
                       </p>
                     </div>
-                    {active ? <Check className="size-4 text-[#103B63]" /> : null}
+                    {active ? <Check className="size-4 text-[#093566]" /> : null}
                   </button>
                 );
               })}

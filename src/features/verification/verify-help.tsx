@@ -24,7 +24,7 @@ export function VerifyHelp() {
           Back to verification
         </Link>
         <div className="mt-5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#103B63]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#093566]">
             Public guidance
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
@@ -45,7 +45,7 @@ export function VerifyHelp() {
             return (
               <Card key={String(title)}>
                 <CardContent className="p-5">
-                  <IconComponent className="size-5 text-[#103B63]" />
+                  <IconComponent className="size-5 text-[#093566]" />
                   <h2 className="mt-4 text-sm font-semibold text-slate-900">
                     {String(title)}
                   </h2>

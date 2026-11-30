@@ -1,138 +1,446 @@
-import { Type } from "class-transformer";
 import {
+  IsBoolean,
   IsEmail,
   IsIn,
+  IsNumber,
   IsOptional,
   IsString,
-  MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
 
-const SELF_SERVICE_TYPES = [
-  "APPLICANT_ORGANIZATION",
+export const INSTITUTIONAL_ROLES = [
+  "APPLICANT",
+  "BENEFICIARY_OFFICER",
   "BENEFICIARY",
-  "ISSUER",
+  "ISSUER_MAKER",
+  "ISSUER_CHECKER",
+  "ISSUER_APPROVER",
+  "ISSUER_SIGNATORY",
+  "BRANCH_MANAGER",
+  "INSTITUTION_ADMIN",
 ] as const;
 
-export class AdministratorDto {
+export class AdministratorContactDto {
   @IsOptional()
   @IsString()
-  @MinLength(1)
-  @MaxLength(100)
   firstName?: string;
 
   @IsOptional()
   @IsString()
-  @MinLength(1)
-  @MaxLength(100)
   lastName?: string;
 
   @IsOptional()
   @IsString()
-  @MinLength(2)
-  @MaxLength(200)
   fullName?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(120)
   position?: string;
 
-  @IsEmail({}, { message: "Enter a valid administrator email." })
+  @IsEmail()
   email!: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(40)
   phone?: string;
 
   @IsString()
-  @MinLength(8, { message: "Password must be at least 8 characters." })
-  @MaxLength(128)
+  @MinLength(8)
   password!: string;
-}
-
-export class ChangeInstitutionStatusDto {
-  @IsIn(["ACTIVE", "SUSPENDED", "REJECTED", "PENDING_VERIFICATION"], {
-    message: "Unsupported institution status.",
-  })
-  status!: "ACTIVE" | "SUSPENDED" | "REJECTED" | "PENDING_VERIFICATION";
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(400)
-  reason?: string;
 }
 
 export class CreateInstitutionDto {
   @IsOptional()
   @IsString()
-  @MaxLength(40)
   code?: string;
 
   @IsString()
   @MinLength(2)
-  @MaxLength(250)
   legalName!: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(250)
   tradingName?: string;
 
-  @IsIn(SELF_SERVICE_TYPES, {
-    message:
-      "Choose Applicant, Beneficiary or Issuer. Regulator and operator access is granted by the platform, never self-assigned.",
-  })
-  institutionType!: (typeof SELF_SERVICE_TYPES)[number];
+  @IsIn(["APPLICANT_ORGANIZATION", "BENEFICIARY", "ISSUER"])
+  institutionType!: "APPLICANT_ORGANIZATION" | "BENEFICIARY" | "ISSUER";
 
   @IsOptional()
   @IsString()
-  @MaxLength(80)
   registrationNumber?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(40)
   tin?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(120)
   licenceReference?: string;
 
-  @IsEmail({}, { message: "Enter a valid institutional contact email." })
+  @IsEmail()
   contactEmail!: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(40)
   contactPhone?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(3)
   countryCode?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(80)
   region?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(120)
   city?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(400)
   address?: string;
 
-  /** Primary onboarding contact. The account is created PENDING and cannot sign in until approved. */
   @IsOptional()
   @ValidateNested()
-  @Type(() => AdministratorDto)
-  administrator?: AdministratorDto;
+  @Type(() => AdministratorContactDto)
+  administrator?: AdministratorContactDto;
+}
+
+export class PlatformOnboardInstitutionDto extends CreateInstitutionDto {
+  @IsOptional()
+  @IsIn(["DRAFT", "PENDING_REVIEW"])
+  initialStatus?: "DRAFT" | "PENDING_REVIEW";
+
+  @IsOptional()
+  @IsEmail()
+  initialAdminEmail?: string;
+
+  @IsOptional()
+  @IsString()
+  initialAdminName?: string;
+
+  @IsOptional()
+  @IsString()
+  initialAdminPhone?: string;
+
+  @IsOptional()
+  productCodes?: string[];
+}
+
+export class UpdateInstitutionProfileDto {
+  @IsOptional()
+  @IsString()
+  tradingName?: string;
+
+  @IsOptional()
+  @IsEmail()
+  contactEmail?: string;
+
+  @IsOptional()
+  @IsString()
+  contactPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  region?: string;
+
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  dataSharingScope?: string;
+}
+
+export class OnboardingTransitionDto {
+  @IsIn([
+    "DRAFT",
+    "PENDING_REVIEW",
+    "UNDER_REVIEW",
+    "APPROVED",
+    "ACTIVE",
+    "REJECTED",
+    "SUSPENDED",
+    "INACTIVE",
+  ])
+  targetStatus!:
+    | "DRAFT"
+    | "PENDING_REVIEW"
+    | "UNDER_REVIEW"
+    | "APPROVED"
+    | "ACTIVE"
+    | "REJECTED"
+    | "SUSPENDED"
+    | "INACTIVE";
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @IsOptional()
+  checklist?: Record<string, boolean>;
+}
+
+export class ChangeInstitutionStatusDto {
+  @IsIn(["ACTIVE", "SUSPENDED", "REJECTED", "PENDING_VERIFICATION", "UNDER_REVIEW", "APPROVED", "INACTIVE"])
+  status!: string;
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @IsOptional()
+  @IsString()
+  onboardingStage?: string;
+}
+
+export class ActivateProductDto {
+  @IsOptional()
+  @IsString()
+  productId?: string;
+
+  @IsOptional()
+  @IsString()
+  productCode?: string;
+
+  @IsBoolean()
+  eligible!: boolean;
+
+  @IsBoolean()
+  active!: boolean;
+
+  @IsString()
+  @MinLength(2)
+  decisionReason!: string;
+}
+
+export class CreateInstitutionUserDto {
+  @IsEmail()
+  email!: string;
+
+  @IsString()
+  @MinLength(2)
+  fullName!: string;
+
+  @IsOptional()
+  @IsString()
+  jobTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsIn(INSTITUTIONAL_ROLES)
+  roleCode!: string;
+
+  @IsOptional()
+  @IsString()
+  branchId?: string;
+
+  @IsString()
+  @MinLength(8)
+  password!: string;
+}
+
+export class InviteInstitutionUserDto {
+  @IsEmail()
+  email!: string;
+
+  @IsString()
+  @MinLength(2)
+  fullName!: string;
+
+  @IsOptional()
+  @IsString()
+  jobTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsIn(INSTITUTIONAL_ROLES)
+  roleCode!: string;
+
+  @IsOptional()
+  @IsString()
+  branchId?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  expiresInHours?: number;
+}
+
+export class UpdateInstitutionUserDto {
+  @IsOptional()
+  @IsIn(["ACTIVE", "SUSPENDED", "PENDING", "REVOKED"])
+  status?: "ACTIVE" | "SUSPENDED" | "PENDING" | "REVOKED";
+
+  @IsOptional()
+  @IsIn(INSTITUTIONAL_ROLES)
+  roleCode?: string;
+
+  @IsOptional()
+  @IsString()
+  jobTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+}
+
+export class AssignUserRoleDto {
+  @IsIn(INSTITUTIONAL_ROLES)
+  roleCode!: string;
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
+
+export class CreateBranchDto {
+  @IsString()
+  @MinLength(2)
+  code!: string;
+
+  @IsString()
+  @MinLength(2)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  region?: string;
+}
+
+export class UpdateBranchDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  region?: string;
+
+  @IsOptional()
+  @IsIn(["ACTIVE", "INACTIVE"])
+  status?: "ACTIVE" | "INACTIVE";
+}
+
+export class AssignBranchMemberDto {
+  @IsString()
+  userId!: string;
+
+  @IsOptional()
+  @IsIn(["BRANCH_ADMIN", "BRANCH_MANAGER", "BRANCH_MEMBER"])
+  branchRole?: "BRANCH_ADMIN" | "BRANCH_MANAGER" | "BRANCH_MEMBER";
+
+  @IsOptional()
+  @IsBoolean()
+  isPrimary?: boolean;
+}
+
+export class CreateDelegationDto {
+  @IsString()
+  delegateUserId!: string;
+
+  @IsIn(["ISSUER_MAKER", "ISSUER_CHECKER", "ISSUER_APPROVER", "ISSUER_SIGNATORY", "BRANCH_MANAGER"])
+  roleCode!: string;
+
+  @IsOptional()
+  @IsString()
+  branchId?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  maxAmount?: number;
+
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @IsString()
+  validFrom!: string;
+
+  @IsString()
+  validTo!: string;
+
+  @IsString()
+  @MinLength(3)
+  reason!: string;
+}
+
+export class CreateApprovalMatrixDto {
+  @IsString()
+  @MinLength(2)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  guaranteeType?: string;
+
+  @IsNumber()
+  @Min(0)
+  minAmount!: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  maxAmount?: number;
+
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @IsOptional()
+  @IsString()
+  requiredStages?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  requireMfa?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  slaHours?: number;
+}
+
+export class CreateSlaRuleDto {
+  @IsString()
+  @MinLength(2)
+  processType!: string;
+
+  @IsString()
+  @MinLength(2)
+  stage!: string;
+
+  @IsNumber()
+  @Min(1)
+  targetHours!: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  warningHours?: number;
+
+  @IsOptional()
+  @IsString()
+  escalationRole?: string;
 }

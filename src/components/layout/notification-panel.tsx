@@ -11,11 +11,14 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useDemo } from "@/store/demo-store";
+import { useAuth } from "@/store/auth-store";
 import { cn } from "@/lib/utils";
 
 export function NotificationPanel() {
   const [open, setOpen] = useState(false);
-  const { notifications, markNotificationRead } = useDemo();
+  const { notifications, markNotificationRead, currentUser } = useDemo();
+  const { user } = useAuth();
+  const activePortal = user?.portal ?? currentUser.portal;
   const unread = notifications.filter((item) => !item.read).length;
 
   const iconFor = {
@@ -30,14 +33,12 @@ export function NotificationPanel() {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="relative flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm hover:border-slate-300 hover:text-slate-900"
+        className="relative flex size-9 items-center justify-center rounded-full border border-[#EAECF0] bg-white text-[#475467] transition hover:border-[#D0D5DD] hover:bg-[#F9FAFB] hover:text-[#101828]"
         aria-label="Notifications"
       >
-        <Bell className="size-[18px]" />
+        <Bell className="size-[17px]" />
         {unread > 0 ? (
-          <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 text-[8px] font-bold text-white">
-            {unread}
-          </span>
+          <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#EF4444] ring-2 ring-white" />
         ) : null}
       </button>
       {open ? (
@@ -71,7 +72,7 @@ export function NotificationPanel() {
                     }}
                     className={cn(
                       "flex gap-3 border-b border-slate-100 px-4 py-3.5 transition hover:bg-slate-50",
-                      !item.read && "bg-[#EFF6FC]",
+                      !item.read && "bg-[#EEF4FA]",
                     )}
                   >
                     <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
@@ -89,6 +90,15 @@ export function NotificationPanel() {
                   </Link>
                 );
               })}
+            </div>
+            <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-center">
+              <Link
+                href={`/${activePortal}/notifications`}
+                onClick={() => setOpen(false)}
+                className="text-xs font-semibold text-[#093566] hover:underline"
+              >
+                View all notifications
+              </Link>
             </div>
           </div>
         </>

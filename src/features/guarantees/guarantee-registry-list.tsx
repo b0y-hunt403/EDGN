@@ -16,6 +16,7 @@ import { useNgelpApi } from "@/lib/ngelp-api-context";
 import { useAsyncData } from "@/lib/use-async-data";
 import { ApiClientError } from "@/lib/api-client";
 import { guaranteeApi } from "@/services/ngelp-api";
+import { Select } from "@/components/ui/form-controls";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { GuaranteeStatus, GuaranteeSummaryDto } from "@/types/api";
@@ -60,21 +61,21 @@ export function GuaranteeRegistryList({ role }: { role?: "issuer" | "applicant" 
     <section className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             value={status}
             onChange={(event) => {
               setStatus(event.target.value as GuaranteeStatus | "ALL");
               setPage(0);
             }}
             aria-label="Filter by status"
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm"
+            className="h-9 w-auto min-w-40 rounded-lg border-slate-300 bg-white px-2.5 text-sm"
           >
             {STATUSES.map((value) => (
               <option key={value} value={value}>
                 {value === "ALL" ? "All statuses" : value.replace(/_/g, " ")}
               </option>
             ))}
-          </select>
+          </Select>
           <input
             value={search}
             onChange={(event) => {
@@ -184,7 +185,7 @@ function GuaranteeRow({ guarantee }: { guarantee: GuaranteeSummaryDto }) {
       <td className="px-4 py-3">
         <Link
           href={`/guarantees/${guarantee.id}`}
-          className="font-medium text-[#103B63] hover:underline"
+          className="font-medium text-[#093566] hover:underline"
         >
           {guarantee.reference}
         </Link>

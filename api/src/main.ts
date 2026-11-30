@@ -1,11 +1,26 @@
 import "reflect-metadata";
+import "dotenv/config";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { ApiExceptionFilter } from "./common/api-exception.filter";
+import { logStructured } from "./common/request-logger.middleware";
+import { validateEnv } from "./config/env";
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { cors: false });
+  const env = validateEnv();
+  const app = await NestFactory.create(AppModule, {
+    cors: false,
+    logger: ["error", "warn"],
+  });
+
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      contentSecurityPolicy: false,
+    }),
+  );
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -16,13 +31,24 @@ async function bootstrap(): Promise<void> {
   );
   app.useGlobalFilters(new ApiExceptionFilter());
 
-  const origins = (process.env.CORS_ORIGIN ?? "http://localhost:3000")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const isLocalDev = env.nodeEnv !== "production";
+  const localLoopbackOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
   app.enableCors({
-    origin: origins,
+    origin: (
+      requestOrigin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (
+        !requestOrigin ||
+        env.corsOrigins.includes(requestOrigin) ||
+        (isLocalDev && localLoopbackOrigin.test(requestOrigin))
+      ) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: [
@@ -35,9 +61,17 @@ async function bootstrap(): Promise<void> {
     exposedHeaders: ["X-Correlation-ID"],
   });
 
-  const port = Number(process.env.PORT ?? 3001);
-  await app.listen(port, "0.0.0.0");
-  console.log(`NGELP API listening on http://localhost:${port}`);
+  await app.listen(env.port, "0.0.0.0");
+  logStructured("info", "server_started", {
+    port: env.port,
+    nodeEnv: env.nodeEnv,
+    corsOrigins: env.corsOrigins,
+  });
 }
 
-void bootstrap();
+void bootstrap().catch((err) => {
+  logStructured("error", "bootstrap_failed", {
+    message: err instanceof Error ? err.message : String(err),
+  });
+  process.exit(1);
+});

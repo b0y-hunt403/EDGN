@@ -10,7 +10,7 @@ import { SearchAndFilterBar } from "@/components/shared/search-filter-bar";
 import { DataTable, type DataColumn } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Input, Select } from "@/components/ui/form-controls";
 import { useDemo } from "@/store/demo-store";
 import type { BankBranch } from "@/types";
@@ -137,9 +137,7 @@ export function BankBranchesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Development Bank of Example · Configuration"
         title="Bank branches"
-        description="Branch network for guarantee origination, collateral custody, and SLA routing."
         actions={
           <Button onClick={openCreate}>
             <Plus className="size-4" />
@@ -181,11 +179,11 @@ export function BankBranchesPage() {
         </div>
       </Card>
 
-      <Modal
+      <DetailDrawer
         open={editor !== null}
         onClose={() => setEditor(null)}
         title={editor?.mode === "edit" ? "Edit branch" : "Add branch"}
-        description="Prototype branch registration for the connected demo bank."
+        size="lg"
         footer={
           <>
             <Button variant="outline" onClick={() => setEditor(null)}>
@@ -224,7 +222,7 @@ export function BankBranchesPage() {
             <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+251 11 000 0000" />
           </Field>
         </div>
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

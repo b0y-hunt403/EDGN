@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { Select } from "@/components/ui/form-controls";
 import { cn } from "@/lib/utils";
 
 interface SearchAndFilterBarProps {
@@ -33,10 +34,10 @@ export function SearchAndFilterBar({ value, onChange, placeholder = "Search…",
 
 export function SelectFilter({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: Array<{ value: string; label: string }>; label?: string }) {
   return (
-    <select
+    <Select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-9 rounded-md border border-brd bg-card px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
+      className="h-9 w-auto min-w-36 rounded-md border-brd bg-card px-2.5 text-sm text-foreground"
     >
       <option value="">{label ?? "All"}</option>
       {options.map((o) => (
@@ -44,6 +45,6 @@ export function SelectFilter({ value, onChange, options, label }: { value: strin
           {o.label}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }

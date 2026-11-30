@@ -7,7 +7,7 @@ const variants: Record<BadgeVariant, string> = {
   success: "bg-emerald-50 text-emerald-700",
   warning: "bg-amber-50 text-amber-700",
   danger: "bg-rose-50 text-rose-700",
-  info: "bg-blue-50 text-blue-700",
+  info: "bg-[#EEF4FA] text-[#093566]",
   neutral: "bg-slate-100 text-slate-600",
   indigo: "bg-indigo-50 text-indigo-800 border border-indigo-200",
   outline: "border border-slate-300 text-slate-700",

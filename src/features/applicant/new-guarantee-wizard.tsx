@@ -17,6 +17,7 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import {
   BankStep,
   BeneficiaryStep,
@@ -65,7 +66,7 @@ const initialDraft: NewGuaranteeDraft = {
   declaration: false,
 };
 
-export function NewGuaranteeWizard() {
+function useGuaranteeWizardState() {
   const {
     banks,
     busyAction,
@@ -80,7 +81,16 @@ export function NewGuaranteeWizard() {
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submittedReference, setSubmittedReference] = useState<string | null>(null);
-  const router = useRouter();
+
+  const reset = () => {
+    setStep(0);
+    setDraft({
+      ...initialDraft,
+      applicant: currentUser.organization || initialDraft.applicant,
+    });
+    setErrors({});
+    setSubmittedReference(null);
+  };
 
   const update = <K extends keyof NewGuaranteeDraft>(
     key: K,
@@ -96,7 +106,12 @@ export function NewGuaranteeWizard() {
 
   const validate = (): boolean => {
     const nextErrors: Record<string, string> = {};
-    if (step === 0 && !draft.type) nextErrors.type = "Select a guarantee type.";
+    if (step === 0) {
+      if (!draft.type) nextErrors.type = "Select a guarantee type.";
+      else if (draft.type === "Custom Guarantee") {
+        nextErrors.type = "Specify the custom guarantee name.";
+      }
+    }
     if (step === 1) {
       if (!draft.beneficiary) nextErrors.beneficiary = "Select a beneficiary.";
       if (!draft.beneficiaryTin) nextErrors.beneficiaryTin = "TIN is required.";
@@ -135,7 +150,10 @@ export function NewGuaranteeWizard() {
   const next = () => {
     if (!validate()) return;
     setStep((current) => Math.min(current + 1, steps.length - 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const prev = () => {
+    setStep((current) => Math.max(current - 1, 0));
   };
 
   const submit = async () => {
@@ -143,54 +161,6 @@ export function NewGuaranteeWizard() {
     const application = await submitApplication(draft);
     if (application) setSubmittedReference(application.reference);
   };
-
-  if (submittedReference) {
-    return (
-      <div className="mx-auto max-w-2xl py-10">
-        <Card className="overflow-hidden">
-          <div className="h-1.5 bg-[#103B63]" />
-          <CardContent className="px-6 py-10 text-center sm:px-12">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
-              <CircleCheckBig className="size-8" />
-            </div>
-            <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#103B63]">
-              Request submitted
-            </p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
-              Your application is now in the bank work queue
-            </h1>
-            <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500">
-              Development Bank of Example will perform customer, document, eligibility,
-              collateral, and approval review. NGELP will keep all parties informed.
-            </p>
-            <div className="mx-auto mt-6 max-w-sm rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Application reference
-              </p>
-              <p className="mt-1.5 font-mono text-base font-bold text-[#07182C]">
-                {submittedReference}
-              </p>
-              <p className="mt-2 text-xs text-slate-500">
-                Status: Submitted · Maker SLA: 8 business hours
-              </p>
-            </div>
-            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <Button
-                variant="outline"
-                onClick={() => router.push("/applicant/guarantees")}
-              >
-                View my portfolio
-              </Button>
-              <Button onClick={() => router.push("/applicant/applications")}>
-                Track my applications
-                <ArrowRight className="size-4" />
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   const StepComponent =
     step === 0
@@ -205,12 +175,237 @@ export function NewGuaranteeWizard() {
               ? DocumentsStep
               : ReviewStep;
 
+  return {
+    banks,
+    busyAction,
+    saveDraft,
+    step,
+    setStep,
+    draft,
+    update,
+    errors,
+    submittedReference,
+    reset,
+    next,
+    prev,
+    submit,
+    StepComponent,
+  };
+}
+
+export function NewGuaranteeDrawer({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const state = useGuaranteeWizardState();
+
+  const handleClose = () => {
+    onClose();
+    if (state.submittedReference) state.reset();
+  };
+
+  return (
+    <DetailDrawer
+      open={open}
+      onClose={handleClose}
+      size="xl"
+      title={state.submittedReference ? "Request submitted" : "New guarantee request"}
+      description={
+        state.submittedReference
+          ? undefined
+          : `Step ${state.step + 1} of ${steps.length} · ${steps[state.step].title}`
+      }
+      footer={
+        state.submittedReference ? (
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                handleClose();
+                router.push("/applicant/guarantees");
+              }}
+            >
+              View portfolio
+            </Button>
+            <Button
+              onClick={() => {
+                handleClose();
+                router.push("/applicant/applications");
+              }}
+            >
+              Track applications
+              <ArrowRight className="size-4" />
+            </Button>
+          </>
+        ) : (
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                loading={state.busyAction === "save-draft"}
+                onClick={() => void state.saveDraft(state.draft)}
+              >
+                <Save className="size-3.5" />
+                Save draft
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                disabled={state.step === 0}
+                onClick={state.prev}
+              >
+                <ArrowLeft className="size-4" />
+                Previous
+              </Button>
+              {state.step === steps.length - 1 ? (
+                <Button
+                  loading={state.busyAction === "submit-application"}
+                  onClick={() => void state.submit()}
+                >
+                  <Send className="size-4" />
+                  Submit request
+                </Button>
+              ) : (
+                <Button onClick={state.next}>
+                  Continue
+                  <ArrowRight className="size-4" />
+                </Button>
+              )}
+            </div>
+          </div>
+        )
+      }
+    >
+      {state.submittedReference ? (
+        <div className="py-8 text-center">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+            <CircleCheckBig className="size-7" />
+          </div>
+          <h3 className="mt-4 text-lg font-semibold text-[#101828]">
+            Application submitted
+          </h3>
+          <div className="mx-auto mt-5 max-w-sm rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+              Application reference
+            </p>
+            <p className="mt-1 font-mono text-base font-bold text-[#093566]">
+              {state.submittedReference}
+            </p>
+            <p className="mt-1.5 text-xs text-[#667085]">
+              Status: Submitted · Maker SLA: 8 business hours
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <div className="flex items-center gap-1.5">
+            {steps.map((item, index) => {
+              const complete = index < state.step;
+              const active = index === state.step;
+              return (
+                <button
+                  key={item.title}
+                  type="button"
+                  disabled={index > state.step}
+                  onClick={() => index < state.step && state.setStep(index)}
+                  title={item.title}
+                  className={cn(
+                    "h-1.5 flex-1 rounded-full transition",
+                    complete || active ? "bg-[#093566]" : "bg-[#EAECF0]",
+                  )}
+                />
+              );
+            })}
+          </div>
+          {state.step === 4 ? (
+            <BankStep
+              draft={state.draft}
+              update={state.update}
+              errors={state.errors}
+              banks={state.banks}
+            />
+          ) : (
+            <state.StepComponent
+              draft={state.draft}
+              update={state.update}
+              errors={state.errors}
+            />
+          )}
+        </div>
+      )}
+    </DetailDrawer>
+  );
+}
+
+export function NewGuaranteeWizard() {
+  const router = useRouter();
+  const {
+    banks,
+    busyAction,
+    saveDraft,
+    step,
+    setStep,
+    draft,
+    update,
+    errors,
+    submittedReference,
+    next,
+    prev,
+    submit,
+    StepComponent,
+  } = useGuaranteeWizardState();
+
+  if (submittedReference) {
+    return (
+      <div className="mx-auto max-w-2xl py-10">
+        <Card className="overflow-hidden">
+          <div className="h-1.5 bg-[#093566]" />
+          <CardContent className="px-6 py-10 text-center sm:px-12">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+              <CircleCheckBig className="size-8" />
+            </div>
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-950">
+              Request submitted
+            </h1>
+            <div className="mx-auto mt-6 max-w-sm rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Application reference
+              </p>
+              <p className="mt-1.5 font-mono text-base font-bold text-[#051933]">
+                {submittedReference}
+              </p>
+              <p className="mt-2 text-xs text-slate-500">
+                Status: Submitted · Maker SLA: 8 business hours
+              </p>
+            </div>
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+              <Button
+                variant="outline"
+                onClick={() => router.push("/applicant/guarantees")}
+              >
+                View portfolio
+              </Button>
+              <Button onClick={() => router.push("/applicant/applications")}>
+                Track applications
+                <ArrowRight className="size-4" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <>
       <PageHeader
-        eyebrow="New application"
-        title="Request a bank guarantee"
-        description="Complete the guided workflow. Progress can be saved at any time."
+        title="New guarantee"
         actions={
           <Button
             variant="outline"
@@ -239,7 +434,7 @@ export function NewGuaranteeWizard() {
                     className={cn(
                       "flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition",
                       active
-                        ? "bg-[#EFF6FC]"
+                        ? "bg-[#EEF4FA]"
                         : complete
                           ? "hover:bg-slate-50"
                           : "opacity-55",
@@ -249,9 +444,9 @@ export function NewGuaranteeWizard() {
                       className={cn(
                         "flex size-8 shrink-0 items-center justify-center rounded-lg border text-xs font-bold",
                         complete
-                          ? "border-[#103B63] bg-[#103B63] text-white"
+                          ? "border-[#093566] bg-[#093566] text-white"
                           : active
-                            ? "border-[#103B63] bg-white text-[#103B63]"
+                            ? "border-[#093566] bg-white text-[#093566]"
                             : "border-slate-200 bg-slate-50 text-slate-400",
                       )}
                     >
@@ -260,9 +455,6 @@ export function NewGuaranteeWizard() {
                     <span className="hidden min-w-0 sm:block xl:block">
                       <span className="block truncate text-xs font-semibold text-slate-800">
                         {item.title}
-                      </span>
-                      <span className="mt-0.5 hidden truncate text-[10px] text-slate-500 xl:block">
-                        {item.description}
                       </span>
                     </span>
                   </button>
@@ -275,7 +467,7 @@ export function NewGuaranteeWizard() {
         <Card className="overflow-hidden">
           <CardHeader
             title={steps[step].title}
-            description={steps[step].description + " · Step " + (step + 1) + " of 7"}
+            description={`Step ${step + 1} of ${steps.length}`}
           />
           <CardContent className="p-5 sm:p-7">
             {step === 4 ? (
@@ -293,15 +485,12 @@ export function NewGuaranteeWizard() {
             <Button
               variant="ghost"
               disabled={step === 0}
-              onClick={() => setStep((current) => Math.max(current - 1, 0))}
+              onClick={prev}
             >
               <ArrowLeft className="size-4" />
               Previous
             </Button>
             <div className="flex items-center gap-2">
-              <span className="mr-2 hidden text-xs text-slate-500 sm:block">
-                Step {step + 1} of {steps.length}
-              </span>
               {step === steps.length - 1 ? (
                 <Button
                   loading={busyAction === "submit-application"}
@@ -311,7 +500,7 @@ export function NewGuaranteeWizard() {
                   Submit request
                 </Button>
               ) : (
-                <Button onClick={next}>
+                <Button onClick={() => { next(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                   Continue
                   <ArrowRight className="size-4" />
                 </Button>

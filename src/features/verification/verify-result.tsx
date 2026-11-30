@@ -9,25 +9,21 @@ import {
   CheckCircle2,
   Clock3,
   Landmark,
-  RefreshCw,
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { PublicHeader } from "@/features/verification/public-header";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button, buttonStyles } from "@/components/ui/button";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { Card } from "@/components/ui/card";
+import { buttonStyles } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { QrMark } from "@/components/shared/qr-mark";
 import { LoadingState } from "@/components/shared/states";
 import { DetailGrid } from "@/components/shared/detail-grid";
-import { useDemo } from "@/store/demo-store";
 import { guaranteeService } from "@/services/guarantee.service";
-import { publicDemoReference } from "@/mocks/guarantees";
 import { formatMoney } from "@/lib/utils";
 import type { Guarantee } from "@/types";
 
 export function VerifyResult({ reference }: { reference: string }) {
-  const { guarantees } = useDemo();
   const [result, setResult] = useState<Guarantee | null>(null);
   const [loading, setLoading] = useState(true);
   const [checkedAt, setCheckedAt] = useState("—");
@@ -36,7 +32,7 @@ export function VerifyResult({ reference }: { reference: string }) {
     let active = true;
     setLoading(true);
     guaranteeService
-      .verify(guarantees, decodeURIComponent(reference))
+      .verify([], decodeURIComponent(reference))
       .then((guarantee) => {
         if (active) {
           setResult(guarantee);
@@ -56,25 +52,29 @@ export function VerifyResult({ reference }: { reference: string }) {
     return () => {
       active = false;
     };
-  }, [guarantees, reference]);
+  }, [reference]);
 
   return (
-    <div className="min-h-screen bg-[#F3F6FA]">
-      <PublicHeader />
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-        <Link
-          href="/verify"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900"
-        >
-          <ArrowLeft className="size-3.5" />
-          Verify another guarantee
-        </Link>
+    <AuthShell maxWidth="max-w-[1160px]">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Link
+            href="/verify"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#475569] hover:text-[#093566]"
+          >
+            <ArrowLeft className="size-3.5" />
+            Verify another guarantee
+          </Link>
+        </div>
+
         {loading ? (
-          <LoadingState label="Checking registry and document integrity…" full />
+          <div className="bg-white p-10 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)]">
+            <LoadingState label="Checking registry and document integrity…" full />
+          </div>
         ) : result ? (
-          <div className="mt-5">
-            <Card className="overflow-hidden border-emerald-200">
-              <div className="border-b border-emerald-200 bg-emerald-50 px-5 py-6 sm:px-8">
+          <>
+            <div className="overflow-hidden bg-white shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)]">
+              <div className="border-b border-emerald-200 bg-emerald-50 px-6 py-6 sm:px-10">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                   <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                     <CheckCircle2 className="size-6" />
@@ -93,9 +93,10 @@ export function VerifyResult({ reference }: { reference: string }) {
                   <StatusBadge status={result.status} />
                 </div>
               </div>
+
               <div className="grid lg:grid-cols-[minmax(0,1fr)_270px]">
-                <CardContent className="p-6 sm:p-8">
-                  <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                <div className="p-6 sm:p-10">
+                  <div className="mb-6 bg-emerald-50 p-4">
                     <div className="flex gap-3">
                       <ShieldCheck className="mt-0.5 size-5 shrink-0 text-emerald-700" />
                       <div>
@@ -137,7 +138,8 @@ export function VerifyResult({ reference }: { reference: string }) {
                       </div>
                     </div>
                   </div>
-                </CardContent>
+                </div>
+
                 <div className="flex flex-col items-center justify-center border-t border-slate-200 bg-slate-50 p-6 text-center lg:border-l lg:border-t-0">
                   <QrMark size={170} />
                   <p className="mt-4 text-xs font-semibold text-slate-800">
@@ -148,8 +150,9 @@ export function VerifyResult({ reference }: { reference: string }) {
                   </p>
                 </div>
               </div>
-            </Card>
-            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
               {[
                 ["Issuing institution", result.bank, Landmark],
                 ["Validity", result.issueDate + " — " + result.expiryDate, CalendarDays],
@@ -157,8 +160,8 @@ export function VerifyResult({ reference }: { reference: string }) {
               ].map(([label, value, Icon]) => {
                 const IconComponent = Icon as typeof Landmark;
                 return (
-                  <Card key={String(label)} className="p-4">
-                    <IconComponent className="size-4 text-[#103B63]" />
+                  <Card key={String(label)} className="border-0 p-4 shadow-sm">
+                    <IconComponent className="size-4 text-[#093566]" />
                     <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       {String(label)}
                     </p>
@@ -169,50 +172,34 @@ export function VerifyResult({ reference }: { reference: string }) {
                 );
               })}
             </div>
-            <div className="mt-7 rounded-lg border border-slate-200 bg-white p-4 text-center text-xs leading-6 text-slate-500">
-              This public view does not expose internal bank notes, collateral, applicant
-              banking data, private evidence, or audit logs.
+          </>
+        ) : (
+          <div className="bg-white px-6 py-12 text-center shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)]">
+            <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-rose-50 text-rose-700">
+              <AlertTriangle className="size-7" />
+            </div>
+            <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.12em] text-rose-700">
+              No registry match
+            </p>
+            <h1 className="mt-2 text-xl font-semibold text-slate-950">
+              This verification reference was not found
+            </h1>
+            <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500">
+              Check every character against the signed document. A missing record requires
+              confirmation with the named issuing bank.
+            </p>
+            <div className="mx-auto mt-4 max-w-md bg-slate-50 p-3 font-mono text-xs text-slate-600">
+              {decodeURIComponent(reference)}
+            </div>
+            <div className="mt-6 flex justify-center">
+              <Link href="/verify" className={buttonStyles("primary")}>
+                <Search className="size-4" />
+                Try another reference
+              </Link>
             </div>
           </div>
-        ) : (
-          <div className="mt-8">
-            <Card className="overflow-hidden border-rose-200">
-              <div className="h-1.5 bg-rose-600" />
-              <CardContent className="px-6 py-10 text-center">
-                <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-rose-50 text-rose-700">
-                  <AlertTriangle className="size-7" />
-                </div>
-                <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.12em] text-rose-700">
-                  No registry match
-                </p>
-                <h1 className="mt-2 text-xl font-semibold text-slate-950">
-                  This verification reference was not found
-                </h1>
-                <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500">
-                  Check every character against the signed document. A missing record does
-                  not prove fraud, but it requires confirmation with the named issuing bank.
-                </p>
-                <div className="mx-auto mt-4 max-w-md rounded-lg bg-slate-50 p-3 font-mono text-xs text-slate-600">
-                  {decodeURIComponent(reference)}
-                </div>
-                <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-                  <Link href="/verify" className={buttonStyles("outline")}>
-                    <Search className="size-4" />
-                    Try another reference
-                  </Link>
-                  <Link
-                    href={"/verify/" + publicDemoReference}
-                    className={buttonStyles("primary")}
-                  >
-                    <RefreshCw className="size-4" />
-                    View valid sample
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
         )}
-      </main>
-    </div>
+      </div>
+    </AuthShell>
   );
 }

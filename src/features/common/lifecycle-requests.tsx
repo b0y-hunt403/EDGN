@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Select, Textarea } from "@/components/ui/form-controls";
 import { guaranteeService } from "@/services/guarantee.service";
 import { useDemo } from "@/store/demo-store";
@@ -105,7 +105,6 @@ export function LifecycleRequests({
   return (
     <>
       <PageHeader
-        eyebrow="Guarantee lifecycle"
         title={
           mode === "extensions"
             ? "Extension requests"
@@ -113,7 +112,6 @@ export function LifecycleRequests({
               ? "Release requests"
               : "Lifecycle requests"
         }
-        description="Track extensions, amendments, additional guarantees, and release workflows."
         actions={
           <Button onClick={() => setOpen(true)}>
             <Plus className="size-4" />
@@ -127,7 +125,7 @@ export function LifecycleRequests({
           return (
             <Card key={item.reference}>
               <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#103B63]">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FA] text-[#093566]">
                   <Icon className="size-5" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -155,11 +153,10 @@ export function LifecycleRequests({
           );
         })}
       </div>
-      <Modal
+      <DetailDrawer
         open={open}
         onClose={() => setOpen(false)}
         title="Create lifecycle request"
-        description="The selected request follows its own approval and audit workflow."
         footer={
           <>
             <Button variant="outline" onClick={() => setOpen(false)}>
@@ -223,7 +220,7 @@ export function LifecycleRequests({
             />
           </Field>
         </div>
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

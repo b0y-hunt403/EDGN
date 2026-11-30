@@ -22,7 +22,7 @@ export function BeneficiaryVerification() {
       <div className="mx-auto grid max-w-4xl gap-6 lg:grid-cols-2">
         <Card>
           <CardContent className="p-6">
-            <div className="flex size-11 items-center justify-center rounded-lg bg-[#EFF6FC] text-[#103B63]">
+            <div className="flex size-11 items-center justify-center rounded-lg bg-[#EEF4FA] text-[#093566]">
               <Search className="size-5" />
             </div>
             <h2 className="mt-4 text-lg font-semibold text-slate-950">

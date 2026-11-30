@@ -1,7 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 interface MetricCardProps {
   label: string;
@@ -13,53 +12,57 @@ interface MetricCardProps {
   accent?: "teal" | "navy" | "success" | "warning" | "danger" | "violet";
 }
 
-const accents = {
-  teal: "bg-[#EFF6FC] text-[#103B63]",
-  navy: "bg-[#EFF6FC] text-[#07182C]",
-  success: "bg-emerald-50 text-emerald-700",
-  warning: "bg-amber-50 text-amber-700",
-  danger: "bg-rose-50 text-rose-700",
-  violet: "bg-violet-50 text-violet-700",
+const iconAccents = {
+  teal: "text-[#093566]",
+  navy: "text-[#093566]",
+  success: "text-[#059669]",
+  warning: "text-[#D97706]",
+  danger: "text-[#DC2626]",
+  violet: "text-[#7C3AED]",
 };
 
-export function MetricCard({ label, value, icon: Icon, trend, trendGood = "up", hint, accent = "teal" }: MetricCardProps) {
+export function MetricCard({
+  label,
+  value,
+  icon: Icon,
+  trend,
+  trendGood = "up",
+  hint,
+  accent = "teal",
+}: MetricCardProps) {
   const good =
     trend === undefined
       ? true
       : trendGood === "neutral"
-      ? true
-      : trend > 0
-      ? trendGood === "up"
-      : trendGood === "down";
+        ? true
+        : trend > 0
+          ? trendGood === "up"
+          : trendGood === "down";
   return (
     <Card className="p-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs font-medium text-slate-500">{label}</p>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-semibold tracking-tight text-slate-900">{value}</span>
-          </div>
-        </div>
-        <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", accents[accent])}>
-          <Icon className="h-5 w-5" />
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[13px] font-medium text-[#475467]">{label}</p>
+        <Icon className={cn("size-[18px] shrink-0", iconAccents[accent])} />
       </div>
-      {(trend !== undefined || hint) && (
-        <div className="mt-3 flex items-center gap-2 text-xs">
-          {trend !== undefined && (
-            <span
-              className={cn(
-                "inline-flex items-center gap-0.5 font-medium",
-                good ? "text-emerald-700" : "text-rose-700"
-              )}
-            >
-              {trend >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
-              {Math.abs(trend)}%
+      <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5">
+        <span className="text-[26px] font-semibold leading-none tracking-[-0.025em] text-[#101828] tabular-nums">
+          {value}
+        </span>
+        {trend !== undefined && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+              good ? "bg-[#ECFDF3] text-[#027A48]" : "bg-[#FEF3F2] text-[#B42318]",
+            )}
+          >
+            <span aria-hidden="true" className="text-[9px]">
+              {trend >= 0 ? "▲" : "▼"}
             </span>
-          )}
-          {hint && <span className="text-slate-500">{hint}</span>}
-        </div>
-      )}
+            {Math.abs(trend)}%
+          </span>
+        )}
+      </div>
+      {hint && <p className="mt-2.5 text-[12px] text-[#98A2B3]">{hint}</p>}
     </Card>
   );
 }

@@ -10,7 +10,7 @@ import { SearchAndFilterBar } from "@/components/shared/search-filter-bar";
 import { DataTable, type DataColumn } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Input, Select } from "@/components/ui/form-controls";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
@@ -112,7 +112,7 @@ export function ApprovalMatrixPage() {
           <span className="text-slate-400">→</span>
           <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">{item.checkerRole}</span>
           <span className="text-slate-400">→</span>
-          <span className="rounded-md bg-[#103B63]/10 px-2 py-0.5 text-[#103B63]">{item.approverRole}</span>
+          <span className="rounded-md bg-[#093566]/10 px-2 py-0.5 text-[#093566]">{item.approverRole}</span>
         </div>
       ),
     },
@@ -130,9 +130,7 @@ export function ApprovalMatrixPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Development Bank of Example · Configuration"
         title="Approval matrix"
-        description="Maker → checker → approver routing rules by guarantee type and amount band."
         actions={
           <Button onClick={openCreate}>
             <Plus className="size-4" />
@@ -162,11 +160,11 @@ export function ApprovalMatrixPage() {
         </div>
       </Card>
 
-      <Modal
+      <DetailDrawer
         open={editor !== null}
         onClose={() => setEditor(null)}
         title={editor?.mode === "edit" ? "Edit approval rule" : "Add approval rule"}
-        description="Prototype routing rule for the connected demo bank."
+        size="lg"
         footer={
           <>
             <Button variant="outline" onClick={() => setEditor(null)}>
@@ -223,7 +221,7 @@ export function ApprovalMatrixPage() {
             </Select>
           </Field>
         </div>
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

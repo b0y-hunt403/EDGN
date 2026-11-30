@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { FilePlus2 } from "lucide-react";
 import { useState } from "react";
 import { useDemo } from "@/store/demo-store";
+import { useNewGuaranteeDrawer } from "@/store/drawer-store";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchAndFilterBar } from "@/components/shared/search-filter-bar";
@@ -16,6 +16,7 @@ import type { Application } from "@/types";
 
 export default function ApplicantApplicationsPage() {
   const { applications } = useDemo();
+  const { openNewGuarantee } = useNewGuaranteeDrawer();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
 
@@ -34,16 +35,12 @@ export default function ApplicantApplicationsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Bank guarantees"
         title="Applications"
-        description="Track requisitions created by your organization."
         actions={
-          <Link href="/applicant/applications/new">
-            <Button>
-              <FilePlus2 className="size-4" />
-              New guarantee
-            </Button>
-          </Link>
+          <Button onClick={openNewGuarantee}>
+            <FilePlus2 className="size-4" />
+            New guarantee
+          </Button>
         }
       />
 
@@ -83,7 +80,7 @@ export default function ApplicantApplicationsPage() {
               key: "reference",
               header: "Reference",
               render: (a) => (
-                <span className="font-mono text-xs font-semibold text-[#103B63]">
+                <span className="font-mono text-xs font-semibold text-[#093566]">
                   {a.reference}
                 </span>
               ),

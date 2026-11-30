@@ -1,5 +1,4 @@
 import type { LucideIcon } from "lucide-react";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -20,55 +19,49 @@ export function StatCard({
   icon: LucideIcon;
   tone?: "teal" | "navy" | "amber" | "rose" | "slate" | "violet";
 }) {
-  const toneStyles = {
-    teal: "bg-emerald-50 text-emerald-700",
-    navy: "bg-blue-50 text-[#07182C]",
-    amber: "bg-amber-50 text-amber-700",
-    rose: "bg-rose-50 text-rose-700",
-    slate: "bg-slate-100 text-slate-600",
-    violet: "bg-violet-50 text-violet-700",
+  const iconColors = {
+    teal: "text-[#059669]",
+    navy: "text-[#093566]",
+    amber: "text-[#D97706]",
+    rose: "text-[#DC2626]",
+    slate: "text-[#475467]",
+    violet: "text-[#7C3AED]",
   };
+
   return (
-    <Card className="min-w-0 p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-xs font-medium text-slate-500">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-slate-950">
-            {value}
-          </p>
-        </div>
-        <div
-          className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-lg",
-            toneStyles[tone],
-          )}
-        >
-          <Icon className="size-[18px]" />
-        </div>
+    <Card className="min-w-0 p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="truncate text-[13px] font-medium text-[#475467]">{label}</p>
+        <Icon className={cn("size-[18px] shrink-0", iconColors[tone])} />
       </div>
-      {change || helper ? (
-        <div className="mt-3 flex min-h-5 items-center gap-1.5 text-xs">
-          {change ? (
-            <span
-              className={cn(
-                "inline-flex items-center gap-0.5 font-semibold",
-                trend === "up"
-                  ? "text-emerald-700"
-                  : trend === "down"
-                    ? "text-rose-700"
-                    : "text-slate-600",
-              )}
-            >
-              {trend === "up" ? (
-                <ArrowUpRight className="size-3" />
-              ) : trend === "down" ? (
-                <ArrowDownRight className="size-3" />
-              ) : null}
-              {change}
-            </span>
-          ) : null}
-          {helper ? <span className="truncate text-slate-500">{helper}</span> : null}
-        </div>
+
+      <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5">
+        <p className="text-[26px] font-semibold leading-none tracking-[-0.025em] text-[#101828] tabular-nums">
+          {value}
+        </p>
+        {change ? (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+              trend === "up"
+                ? "bg-[#ECFDF3] text-[#027A48]"
+                : trend === "down"
+                  ? "bg-[#FEF3F2] text-[#B42318]"
+                  : "bg-[#F2F4F7] text-[#475467]",
+            )}
+          >
+            {trend === "up" ? (
+              <span aria-hidden="true" className="text-[9px]">▲</span>
+            ) : trend === "down" ? (
+              <span aria-hidden="true" className="text-[9px]">▼</span>
+            ) : null}
+            {change}
+          </span>
+        ) : null}
+      </div>
+
+      {helper ? (
+        <p className="mt-2.5 truncate text-[12px] text-[#98A2B3]">{helper}</p>
       ) : null}
     </Card>
   );

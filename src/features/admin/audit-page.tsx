@@ -65,9 +65,7 @@ export function AuditPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Immutable activity record"
         title="Audit logs"
-        description="Critical business, security, integration, evidence, and configuration events."
         actions={
           <Button
             variant="outline"
@@ -80,8 +78,8 @@ export function AuditPage() {
           </Button>
         }
       />
-      <div className="mb-4 flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-800">
-        <LockKeyhole className="size-4 shrink-0 text-blue-600" />
+      <div className="mb-4 flex items-center gap-3 rounded-lg border border-[#C7D9EC] bg-[#EEF4FA] px-4 py-3 text-xs text-[#07182C]">
+        <LockKeyhole className="size-4 shrink-0 text-[#093566]" />
         Audit records are append-only in the production architecture. Viewing and exporting them is also audited.
       </div>
       <Card className="overflow-hidden">

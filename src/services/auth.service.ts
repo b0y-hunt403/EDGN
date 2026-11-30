@@ -332,8 +332,26 @@ export const authService = {
     );
   },
 
-  /** Refreshes an expired access token using the stored refresh token. */
+  /** Refreshes an expired access token using the stored refresh token or HTTP-only cookie. */
   async refresh(session: Session): Promise<Session> {
+    if (config.useDevTokens) {
+      try {
+        const client = new ApiClient({ baseUrl: config.apiBaseUrl, anonymous: true });
+        const response = await client.post<BackendLoginResponse>("/api/v1/auth/refresh", {});
+        const user = userFromBackend(response.user);
+        const next: Session = {
+          ...session,
+          token: response.accessToken,
+          expiresAt: expiryFrom(response.expiresIn),
+          user,
+        };
+        persistSession(next);
+        return next;
+      } catch {
+        clearSession();
+        throw new Error("Session expired. Please sign in again.");
+      }
+    }
     if (!session.refreshToken) {
       clearSession();
       throw new Error("Session expired. Please sign in again.");

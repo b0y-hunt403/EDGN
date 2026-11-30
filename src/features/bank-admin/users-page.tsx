@@ -10,7 +10,7 @@ import { SearchAndFilterBar } from "@/components/shared/search-filter-bar";
 import { DataTable, type DataColumn } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Input, Select } from "@/components/ui/form-controls";
 import { useDemo } from "@/store/demo-store";
 import { bankRoleLabels } from "@/mocks/roles-config";
@@ -148,9 +148,7 @@ export function BankUsersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Development Bank of Example · User management"
         title="Bank users"
-        description="Manage guarantee operations staff, roles, access, and branch assignment."
         actions={
           <Button onClick={openCreate}>
             <Plus className="size-4" />
@@ -193,11 +191,11 @@ export function BankUsersPage() {
         </div>
       </Card>
 
-      <Modal
+      <DetailDrawer
         open={editor !== null}
         onClose={() => setEditor(null)}
         title={editor?.mode === "edit" ? "Edit bank user" : "Add bank user"}
-        description="Prototype record for the connected demo bank."
+        size="lg"
         footer={
           <>
             <Button variant="outline" onClick={() => setEditor(null)}>
@@ -255,7 +253,7 @@ export function BankUsersPage() {
             </Select>
           </Field>
         </div>
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

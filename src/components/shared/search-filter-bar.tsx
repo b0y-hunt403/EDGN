@@ -29,9 +29,9 @@ export function SearchAndFilterBar({
   trailing?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center">
+    <div className="flex flex-col gap-3 border-b border-[#EAECF0] p-4 lg:flex-row lg:items-center">
       <div className="relative min-w-0 flex-1">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#98A2B3]" />
         <Input
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}

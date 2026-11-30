@@ -95,9 +95,7 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
         Back to signature queue
       </button>
       <PageHeader
-        eyebrow="Authorized issuance"
         title={application.reference}
-        description="Final guarantee document review and simulated digital signature ceremony."
         actions={<StatusBadge status={stage === "issued" ? "ISSUED" : application.status} />}
       />
 
@@ -152,7 +150,7 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
                     (complete
                       ? "border-emerald-200 bg-emerald-50"
                       : active
-                        ? "border-[#103B63] bg-[#EFF6FC]"
+                        ? "border-[#093566] bg-[#EEF4FA]"
                         : "border-slate-200 bg-slate-50")
                   }
                 >
@@ -162,7 +160,7 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
                       (complete
                         ? "bg-emerald-600 text-white"
                         : active
-                          ? "bg-[#103B63] text-white"
+                          ? "bg-[#093566] text-white"
                           : "bg-slate-200 text-slate-500")
                     }
                   >
@@ -320,7 +318,7 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
             <CardContent>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-3">
-                  <Fingerprint className="size-5 text-[#103B63]" />
+                  <Fingerprint className="size-5 text-[#093566]" />
                   <div>
                     <p className="text-xs font-semibold text-slate-900">
                       Step-up authentication ready

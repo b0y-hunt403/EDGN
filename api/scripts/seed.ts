@@ -1,216 +1,346 @@
 import "dotenv/config";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import * as bcrypt from "bcryptjs";
+import { createHash } from "node:crypto";
 import { Pool } from "pg";
+import { hashPassword } from "../src/auth/password.util";
+import { ROLE_DEFINITIONS } from "../src/common/permissions";
+import { buildPgSslOption } from "../src/database";
+import { runMigrations } from "./migrate";
 
-const DEMO_PASSWORD = "Demo#2026";
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL?.includes("sslmode=require")
-    ? { rejectUnauthorized: false }
-    : undefined,
-});
-
-interface InstitutionSeed {
-  code: string;
-  legalName: string;
-  tradingName: string;
-  type: string;
-  registrationNumber: string;
-  contactEmail: string;
-  contactPhone: string;
-  region: string;
-  city: string;
+if (process.env.NODE_ENV === "production" && !process.env.DEMO_SEED_PASSWORD) {
+  console.error("Refusing to seed demo accounts in production without DEMO_SEED_PASSWORD.");
+  process.exit(1);
 }
 
-const institutions: InstitutionSeed[] = [
+const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD || "Demo#2026";
+
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  console.error("DATABASE_URL is required in api/.env");
+  process.exit(1);
+}
+
+const pool = new Pool({
+  connectionString,
+  ssl: buildPgSslOption(connectionString),
+});
+
+const SRS_PRODUCTS = [
+  { code: "BID_GUARANTEE", name: "Bid Guarantee", category: "Procurement", arrangement: "DIRECT", docs: ["Invitation to Bid", "Trade License", "Application Form"] },
+  { code: "PERFORMANCE_GUARANTEE", name: "Performance Guarantee", category: "Procurement", arrangement: "DIRECT", docs: ["Signed Contract", "Letter of Award", "Board Resolution"] },
+  { code: "ADVANCE_PAYMENT_GUARANTEE", name: "Advance Payment Guarantee", category: "Procurement", arrangement: "DIRECT", docs: ["Contract Agreement", "Advance Invoice", "Repayment Schedule"] },
+  { code: "RETENTION_GUARANTEE", name: "Retention Guarantee", category: "Construction", arrangement: "DIRECT", docs: ["Completion Certificate", "Contract Agreement"] },
+  { code: "PAYMENT_GUARANTEE", name: "Payment Guarantee", category: "Commercial", arrangement: "DIRECT", docs: ["Supply Contract", "Proforma Invoice"] },
+  { code: "SUPPLIERS_CREDIT_GUARANTEE", name: "Suppliers' Credit Guarantee", category: "Trade Finance", arrangement: "DIRECT", docs: ["Credit Agreement", "Commercial Invoice"] },
+  { code: "CUSTOMS_DUTY_GUARANTEE", name: "Customs Duty Guarantee", category: "Customs", arrangement: "DIRECT", docs: ["Customs Declaration", "Bill of Lading"] },
+  { code: "CUSTOMS_DISPUTE_GUARANTEE", name: "Customs Dispute Guarantee", category: "Customs", arrangement: "DIRECT", docs: ["Customs Assessment Notice", "Appeal Filing"] },
+  { code: "LOAN_CREDIT_GUARANTEE", name: "Loan / Credit Guarantee", category: "Credit", arrangement: "INDIRECT", docs: ["Loan Facility Agreement", "Credit Appraisal"] },
+  { code: "SHIPPING_STEAMER_GUARANTEE", name: "Shipping / Steamer's Guarantee", category: "Maritime", arrangement: "DIRECT", docs: ["Airway/Seaway Bill", "Indemnity Letter"] },
+  { code: "FOREIGN_BANK_GUARANTEE", name: "Foreign Bank Guarantee", category: "Cross-Border", arrangement: "COUNTER", docs: ["Counter-Guarantee Swift MT760", "Underlying Contract"] },
+  { code: "OTHER_CONTRACT_GUARANTEE", name: "Other Contract Guarantee", category: "General", arrangement: "DIRECT", docs: ["Contract Document", "Supporting Authorization"] },
+];
+
+const INSTITUTIONS = [
   {
     code: "NLT-OPS",
-    legalName: "NEXT-LEVEL TECHNOLOGIES PLC",
-    tradingName: "NGELP Platform Operator",
+    legalName: "NGELP Platform Operations (NEXT-LEVEL TECHNOLOGIES PLC)",
+    tradingName: "NGELP Platform Operations",
     type: "PLATFORM_OPERATOR",
     registrationNumber: "NLT-REG-001",
+    tin: "0010001001",
     contactEmail: "operations@ngelp.local",
     contactPhone: "+251115000001",
     region: "Addis Ababa",
     city: "Addis Ababa",
   },
   {
-    code: "DEMA-ISSUER-1",
-    legalName: "Development Bank of Example",
-    tradingName: "Demo Bank",
+    code: "DEMO-BANK",
+    legalName: "Demo Commercial Bank",
+    tradingName: "Demo Commercial Bank",
     type: "ISSUER",
-    registrationNumber: "DBE-REG-001",
-    contactEmail: "guarantees@dbexample.test",
+    registrationNumber: "DCB-LIC-2026-01",
+    tin: "0020002002",
+    contactEmail: "guarantees@demobank.et",
     contactPhone: "+251115000002",
     region: "Addis Ababa",
     city: "Addis Ababa",
   },
   {
-    code: "DEMO-APPLICANT",
-    legalName: "Example Construction Works PLC",
-    tradingName: "ECW",
+    code: "ABC-CONST",
+    legalName: "ABC Construction PLC",
+    tradingName: "ABC Construction",
     type: "APPLICANT_ORGANIZATION",
-    registrationNumber: "ECW-REG-001",
-    contactEmail: "guarantees@ecwexample.test",
+    registrationNumber: "ABC-REG-2026-01",
+    tin: "0030003003",
+    contactEmail: "guarantees@abcconstruction.et",
     contactPhone: "+251115000003",
     region: "Addis Ababa",
     city: "Addis Ababa",
   },
   {
-    code: "DEMO-BENEFICIARY",
-    legalName: "Example Regional Procurement Authority",
-    tradingName: "ERPA",
+    code: "DEMO-PROC",
+    legalName: "Demo Procurement Authority",
+    tradingName: "Demo Procurement Authority",
     type: "BENEFICIARY",
-    registrationNumber: "ERPA-REG-001",
-    contactEmail: "guarantees@erpaexample.test",
+    registrationNumber: "DPA-GOV-2026-01",
+    tin: "0040004004",
+    contactEmail: "tenders@demoprocurement.et",
     contactPhone: "+251115000004",
-    region: "Oromia",
+    region: "Addis Ababa",
     city: "Addis Ababa",
   },
   {
     code: "DEMO-REGULATOR",
-    legalName: "Example Regulatory Authority",
-    tradingName: "ERA",
+    legalName: "Authorized Oversight Institution",
+    tradingName: "Oversight Authority",
     type: "REGULATOR",
-    registrationNumber: "ERA-REG-001",
-    contactEmail: "oversight@eraexample.test",
+    registrationNumber: "AOI-REG-2026-01",
+    tin: "0050005005",
+    contactEmail: "oversight@regulator.et",
     contactPhone: "+251115000005",
     region: "Addis Ababa",
     city: "Addis Ababa",
   },
 ];
 
-interface UserSeed {
-  email: string;
-  phone: string;
-  fullName: string;
-  jobTitle: string;
-  roleCode: string;
-  institutionCode: string;
-}
-
-const users: UserSeed[] = [
+const USERS = [
   {
     email: "operator@ngelp.local",
     phone: "+251911000001",
     fullName: "Platform Operator",
-    jobTitle: "NGELP Operations",
+    jobTitle: "NGELP Operations Director",
     roleCode: "PLATFORM_OPERATOR",
     institutionCode: "NLT-OPS",
   },
   {
-    email: "maker@dbexample.test",
+    email: "bankadmin@demobank.et",
+    phone: "+251911000009",
+    fullName: "Demo Bank Administrator",
+    jobTitle: "Institution Administrator",
+    roleCode: "INSTITUTION_ADMIN",
+    institutionCode: "DEMO-BANK",
+  },
+  {
+    email: "maker@demobank.et",
     phone: "+251911000002",
-    fullName: "Dev Issuer Maker",
-    jobTitle: "Guarantee Officer",
+    fullName: "Issuer Maker Officer",
+    jobTitle: "Guarantee Underwriting Maker",
     roleCode: "ISSUER_MAKER",
-    institutionCode: "DEMA-ISSUER-1",
+    institutionCode: "DEMO-BANK",
   },
   {
-    email: "checker@dbexample.test",
+    email: "checker@demobank.et",
     phone: "+251911000003",
-    fullName: "Dev Issuer Checker",
-    jobTitle: "Senior Officer",
+    fullName: "Issuer Checker Officer",
+    jobTitle: "Senior Credit Checker",
     roleCode: "ISSUER_CHECKER",
-    institutionCode: "DEMA-ISSUER-1",
+    institutionCode: "DEMO-BANK",
   },
   {
-    email: "approver@dbexample.test",
+    email: "approver@demobank.et",
     phone: "+251911000004",
-    fullName: "Dev Issuer Approver",
-    jobTitle: "Head of Guarantees",
+    fullName: "Issuer Approver Officer",
+    jobTitle: "Head of Guarantees & Signatory",
     roleCode: "ISSUER_APPROVER",
-    institutionCode: "DEMA-ISSUER-1",
+    institutionCode: "DEMO-BANK",
   },
   {
-    email: "signatory@dbexample.test",
-    phone: "+251911000005",
-    fullName: "Dev Issuer Signatory",
-    jobTitle: "Authorized Signatory",
-    roleCode: "ISSUER_SIGNATORY",
-    institutionCode: "DEMA-ISSUER-1",
-  },
-  {
-    email: "applicant@ecwexample.test",
+    email: "applicant@abcconstruction.et",
     phone: "+251911000006",
-    fullName: "Dev Applicant",
-    jobTitle: "Finance Manager",
+    fullName: "ABC Finance Director",
+    jobTitle: "Finance & Treasury Manager",
     roleCode: "APPLICANT",
-    institutionCode: "DEMO-APPLICANT",
+    institutionCode: "ABC-CONST",
   },
   {
-    email: "beneficiary@erpaexample.test",
+    email: "beneficiary@demoprocurement.et",
     phone: "+251911000007",
-    fullName: "Dev Beneficiary",
-    jobTitle: "Procurement Officer",
+    fullName: "Procurement Guarantee Officer",
+    jobTitle: "Procurement Verification Lead",
     roleCode: "BENEFICIARY_OFFICER",
-    institutionCode: "DEMO-BENEFICIARY",
+    institutionCode: "DEMO-PROC",
   },
   {
-    email: "regulator@eraexample.test",
+    email: "regulator@regulator.et",
     phone: "+251911000008",
-    fullName: "Dev Regulator",
-    jobTitle: "Oversight Officer",
+    fullName: "Oversight Mandate Officer",
+    jobTitle: "Supervisory Oversight Analyst",
     roleCode: "REGULATOR",
     institutionCode: "DEMO-REGULATOR",
   },
 ];
 
 async function main(): Promise<void> {
-  const schema = readFileSync(join(__dirname, "..", "sql", "schema.sql"), "utf8");
-  await pool.query(schema);
-  console.log("Schema ensured.");
+  await runMigrations(pool);
+  console.log("Migrations verified.");
 
-  const institutionIds = new Map<string, string>();
-  for (const institution of institutions) {
-    const { rows } = await pool.query(
-      `INSERT INTO institution
-         (code, legal_name, trading_name, institution_type, status, registration_number,
-          contact_email, contact_phone, region, city)
-       VALUES ($1,$2,$3,$4,'ACTIVE',$5,$6,$7,$8,$9)
+  // 1. Seed Roles & Permissions
+  const roleIdByCode = new Map<string, string>();
+  const permIdByCode = new Map<string, string>();
+
+  for (const [roleCode, def] of Object.entries(ROLE_DEFINITIONS)) {
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO role (code, name, description, scope_type, is_privileged)
+       VALUES ($1,$2,$3,$4,$5)
        ON CONFLICT (code) DO UPDATE SET
+         name = EXCLUDED.name,
+         description = EXCLUDED.description,
+         scope_type = EXCLUDED.scope_type,
+         is_privileged = EXCLUDED.is_privileged
+       RETURNING id`,
+      [roleCode, def.name, def.description, def.scopeType, def.isPrivileged],
+    );
+    const roleId = rows[0].id;
+    roleIdByCode.set(roleCode, roleId);
+
+    for (const permCode of def.permissions) {
+      let permId = permIdByCode.get(permCode);
+      if (!permId) {
+        const [mod, act] = permCode.split(":");
+        const pRes = await pool.query<{ id: string }>(
+          `INSERT INTO permission (code, module, action, description)
+           VALUES ($1,$2,$3,$4)
+           ON CONFLICT (code) DO UPDATE SET module = EXCLUDED.module
+           RETURNING id`,
+          [permCode, mod || "core", act || "access", permCode],
+        );
+        permId = pRes.rows[0].id;
+        permIdByCode.set(permCode, permId);
+      }
+      await pool.query(
+        `INSERT INTO role_permission (role_id, permission_id)
+         VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+        [roleId, permId],
+      );
+    }
+  }
+  console.log(`Seeded ${roleIdByCode.size} roles and ${permIdByCode.size} permissions.`);
+
+  // 2. Seed all 12 SRS Guarantee Products
+  const productIds = new Map<string, string>();
+  for (const p of SRS_PRODUCTS) {
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO guarantee_product
+         (code, name, category, description, arrangement_type, default_currency, required_documents, status)
+       VALUES ($1,$2,$3,$4,$5,'ETB',$6,'ACTIVE')
+       ON CONFLICT (code) DO UPDATE SET
+         name = EXCLUDED.name,
+         category = EXCLUDED.category,
+         required_documents = EXCLUDED.required_documents
+       RETURNING id`,
+      [p.code, p.name, p.category, `${p.name} regulated workflow template`, p.arrangement, p.docs],
+    );
+    productIds.set(p.code, rows[0].id);
+
+    await pool.query(
+      `INSERT INTO product_rule_version
+         (product_id, version_no, legal_source, effective_from, min_amount, max_validity_days, rule_payload, status)
+       VALUES ($1, 1, 'NGELP SRS v6.1 Baseline', '2026-01-01', 1000, 1825, $2::jsonb, 'PUBLISHED')
+       ON CONFLICT (product_id, version_no) DO NOTHING`,
+      [rows[0].id, JSON.stringify({ requiredDocuments: p.docs, multiCurrencyReady: true })],
+    );
+  }
+  console.log(`Seeded ${SRS_PRODUCTS.length} guarantee products.`);
+
+  // 3. Seed Tenants & Institutions
+  const institutionIds = new Map<string, string>();
+  const tenantIds = new Map<string, string>();
+
+  for (const inst of INSTITUTIONS) {
+    const tenantRes = await pool.query<{ id: string }>(
+      `INSERT INTO tenant (code, name, status)
+       VALUES ($1, $2, 'ACTIVE')
+       ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, updated_at = now()
+       RETURNING id`,
+      [inst.code, inst.legalName],
+    );
+    const tenantId = tenantRes.rows[0].id;
+    tenantIds.set(inst.code, tenantId);
+
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO institution
+         (tenant_id, code, legal_name, trading_name, institution_type, status, registration_number,
+          tin, contact_email, contact_phone, region, city)
+       VALUES ($1,$2,$3,$4,$5,'ACTIVE',$6,$7,$8,$9,$10,$11)
+       ON CONFLICT (code) DO UPDATE SET
+         tenant_id = EXCLUDED.tenant_id,
          legal_name = EXCLUDED.legal_name,
          trading_name = EXCLUDED.trading_name,
          institution_type = EXCLUDED.institution_type,
          status = 'ACTIVE',
+         tin = EXCLUDED.tin,
          contact_email = EXCLUDED.contact_email,
          contact_phone = EXCLUDED.contact_phone,
          updated_at = now()
        RETURNING id`,
       [
-        institution.code,
-        institution.legalName,
-        institution.tradingName,
-        institution.type,
-        institution.registrationNumber,
-        institution.contactEmail,
-        institution.contactPhone,
-        institution.region,
-        institution.city,
+        tenantId,
+        inst.code,
+        inst.legalName,
+        inst.tradingName,
+        inst.type,
+        inst.registrationNumber,
+        inst.tin,
+        inst.contactEmail,
+        inst.contactPhone,
+        inst.region,
+        inst.city,
       ],
     );
-    institutionIds.set(institution.code, rows[0].id);
-  }
-  console.log(`Seeded ${institutions.length} institutions.`);
+    institutionIds.set(inst.code, rows[0].id);
 
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+    await pool.query(
+      `INSERT INTO institution_onboarding (institution_id, stage, checklist_json)
+       SELECT $1, 'ACTIVATED', '{"registrationSubmitted":true,"documentsVerified":true,"operatorApproved":true}'::jsonb
+       WHERE NOT EXISTS (SELECT 1 FROM institution_onboarding WHERE institution_id = $1)`,
+      [rows[0].id],
+    );
+  }
+
+  const demoBankId = institutionIds.get("DEMO-BANK")!;
+  await pool.query(
+    `INSERT INTO institution_branch (institution_id, code, name, city, region, status)
+     VALUES
+       ($1, 'HQ-01', 'Head Office Guarantee Desk', 'Addis Ababa', 'Addis Ababa', 'ACTIVE'),
+       ($1, 'BOLE-02', 'Bole Corporate Branch', 'Addis Ababa', 'Addis Ababa', 'ACTIVE')
+     ON CONFLICT (institution_id, code) DO NOTHING`,
+    [demoBankId],
+  );
+
+  await pool.query(
+    `INSERT INTO approval_matrix (institution_id, name, guarantee_type, min_amount, max_amount, required_stages, require_mfa, sla_hours)
+     SELECT $1, 'Standard Corporate Matrix', 'ALL', 0, 50000000, 'MAKER,CHECKER,APPROVER,SIGNATORY', TRUE, 24
+     WHERE NOT EXISTS (SELECT 1 FROM approval_matrix WHERE institution_id = $1)`,
+    [demoBankId],
+  );
+
+  await pool.query(
+    `INSERT INTO sla_rule (institution_id, process_type, stage, target_hours, warning_hours, escalation_role)
+     SELECT $1, 'GUARANTEE_APPLICATION', 'MAKER_REVIEW', 8, 2, 'INSTITUTION_ADMIN'
+     WHERE NOT EXISTS (SELECT 1 FROM sla_rule WHERE institution_id = $1)`,
+    [demoBankId],
+  );
+
+  // 4. Seed Users & Memberships with Argon2id
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
   const userIds = new Map<string, string>();
-  for (const user of users) {
-    const { rows } = await pool.query(
+  for (const user of USERS) {
+    const instId = institutionIds.get(user.institutionCode)!;
+    const tenantId = tenantIds.get(user.institutionCode)!;
+    const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO platform_user
-         (email, phone, password_hash, full_name, job_title, status, role_code, institution_id)
-       VALUES ($1,$2,$3,$4,$5,'ACTIVE',$6,$7)
+         (email, phone, password_hash, full_name, job_title, status, role_code, institution_id, email_verified)
+       VALUES ($1,$2,$3,$4,$5,'ACTIVE',$6,$7,TRUE)
        ON CONFLICT (email) DO UPDATE SET
-         phone = COALESCE(platform_user.phone, EXCLUDED.phone),
+         phone = EXCLUDED.phone,
          password_hash = EXCLUDED.password_hash,
          full_name = EXCLUDED.full_name,
          job_title = EXCLUDED.job_title,
          status = 'ACTIVE',
          role_code = EXCLUDED.role_code,
          institution_id = EXCLUDED.institution_id,
+         email_verified = TRUE,
+         failed_login_count = 0,
+         locked_until = NULL,
          updated_at = now()
        RETURNING id`,
       [
@@ -220,222 +350,201 @@ async function main(): Promise<void> {
         user.fullName,
         user.jobTitle,
         user.roleCode,
-        institutionIds.get(user.institutionCode),
+        instId,
       ],
     );
-    userIds.set(user.email, rows[0].id);
+    const userId = rows[0].id;
+    userIds.set(user.email, userId);
+
+    const roleId = roleIdByCode.get(user.roleCode);
+    if (roleId) {
+      await pool.query(
+        `INSERT INTO institutional_membership
+           (user_id, institution_id, tenant_id, role_id, status, is_primary)
+         VALUES ($1,$2,$3,$4,'ACTIVE',TRUE)
+         ON CONFLICT (user_id, institution_id, role_id) DO UPDATE SET status = 'ACTIVE'`,
+        [userId, instId, tenantId, roleId],
+      );
+    }
   }
-  console.log(`Seeded ${users.length} users (password: ${DEMO_PASSWORD}).`);
+  console.log(`Seeded ${USERS.length} controlled demo accounts (Argon2id).`);
 
-  const applicantId = institutionIds.get("DEMO-APPLICANT")!;
-  const issuerId = institutionIds.get("DEMA-ISSUER-1")!;
-  const beneficiaryId = institutionIds.get("DEMO-BENEFICIARY")!;
-  const applicantUserId = userIds.get("applicant@ecwexample.test")!;
+  // 5. Seed Controlled Demo Guarantee Applications, Guarantees, Claims, Disputes, Integrations
+  const applicantId = institutionIds.get("ABC-CONST")!;
+  const beneficiaryId = institutionIds.get("DEMO-PROC")!;
+  const applicantUserId = userIds.get("applicant@abcconstruction.et")!;
+  const makerUserId = userIds.get("maker@demobank.et")!;
+  const checkerUserId = userIds.get("checker@demobank.et")!;
+  const approverUserId = userIds.get("approver@demobank.et")!;
+  const beneficiaryUserId = userIds.get("beneficiary@demoprocurement.et")!;
 
-  const applications = [
+  const apps = [
     {
-      reference: "APP-2026-0001",
-      applicant: "Example Construction Works PLC",
-      beneficiary: "Example Regional Procurement Authority",
+      reference: "APP-2026-DEMO1",
+      productCode: "PERFORMANCE_GUARANTEE",
       type: "Performance Guarantee",
       amount: 8_750_000,
-      contractReference: "ERPA/URP/W-17/2026",
-      contractTitle: "Akaki Kaliti Urban Road Package 17",
+      contractReference: "DPA/INFRA/2026/017",
+      contractTitle: "Addis Ring Road Corridor Package 17",
       tenderValue: 87_500_000,
       effectiveDate: "2026-09-10",
       expiryDate: "2027-09-09",
-      status: "UNDER_REVIEW",
+      status: "ISSUED",
     },
     {
-      reference: "APP-2026-0002",
-      applicant: "Example Construction Works PLC",
-      beneficiary: "Example Regional Procurement Authority",
-      type: "Bid/Tender Guarantee",
-      amount: 1_250_000,
-      contractReference: "ERPA/PROC/NCB/2026/041",
-      contractTitle: "Regional Health Centre Construction",
-      tenderValue: 25_000_000,
-      effectiveDate: "2026-10-01",
-      expiryDate: "2027-03-31",
+      reference: "APP-2026-DEMO2",
+      productCode: "BID_GUARANTEE",
+      type: "Bid Guarantee",
+      amount: 1_500_000,
+      contractReference: "DPA/NCB/2026/041",
+      contractTitle: "Regional Medical Warehouse Construction",
+      tenderValue: 30_000_000,
+      effectiveDate: "2026-11-01",
+      expiryDate: "2027-04-30",
       status: "SUBMITTED",
     },
     {
-      reference: "APP-2026-0003",
-      applicant: "Example Construction Works PLC",
-      beneficiary: "Example Regional Procurement Authority",
+      reference: "APP-2026-DEMO3",
+      productCode: "ADVANCE_PAYMENT_GUARANTEE",
       type: "Advance Payment Guarantee",
       amount: 4_200_000,
-      contractReference: "ERPA/OPS/2026/018",
-      contractTitle: "Water Treatment Plant Upgrade",
+      contractReference: "DPA/APG/2026/018",
+      contractTitle: "Water Treatment Expansion Phase II",
       tenderValue: 42_000_000,
-      effectiveDate: "2026-08-15",
-      expiryDate: "2027-08-14",
+      effectiveDate: "2026-10-15",
+      expiryDate: "2027-10-14",
       status: "APPROVED",
-    },
-    {
-      reference: "APP-2026-0004",
-      applicant: "Example Construction Works PLC",
-      beneficiary: "Example Regional Procurement Authority",
-      type: "Retention Guarantee",
-      amount: 640_000,
-      contractReference: "ERPA/RET/2026/009",
-      contractTitle: "Municipal Drainage Rehabilitation",
-      tenderValue: 12_800_000,
-      effectiveDate: "2026-11-01",
-      expiryDate: "2027-10-31",
-      status: "DRAFT",
-    },
-    {
-      reference: "APP-2026-0005",
-      applicant: "Example Construction Works PLC",
-      beneficiary: "Example Regional Procurement Authority",
-      type: "Payment Guarantee",
-      amount: 2_100_000,
-      contractReference: "ERPA/PAY/2026/003",
-      contractTitle: "School Furniture Supply",
-      tenderValue: 21_000_000,
-      effectiveDate: "2026-07-01",
-      expiryDate: "2027-06-30",
-      status: "REJECTED",
     },
   ];
 
-  for (const application of applications) {
-    await pool.query(
+  const appIds = new Map<string, string>();
+  for (const a of apps) {
+    const prodId = productIds.get(a.productCode) ?? null;
+    const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO guarantee_application
-         (reference, applicant_name, applicant_institution_id, beneficiary_name, issuer_name,
-          issuer_institution_id, guarantee_type, amount, contract_reference, contract_title,
-          tender_value, effective_date, expiry_date, status, submitted_by)
-       VALUES ($1,$2,$3,$4,'Development Bank of Example',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-       ON CONFLICT (reference) DO NOTHING`,
+         (reference, product_id, product_code, applicant_name, applicant_institution_id,
+          beneficiary_name, beneficiary_institution_id, issuer_name, issuer_institution_id,
+          guarantee_type, amount, currency, contract_reference, contract_title, tender_value,
+          effective_date, expiry_date, branch, status, maker_user_id, checker_user_id, approver_user_id, submitted_by)
+       VALUES ($1,$2,$3,'ABC Construction PLC',$4,'Demo Procurement Authority',$5,'Demo Commercial Bank',$6,
+               $7,$8,'ETB',$9,$10,$11,$12,$13,'Head Office Guarantee Desk',$14,$15,$16,$17,$18)
+       ON CONFLICT (reference) DO UPDATE SET
+         beneficiary_institution_id = EXCLUDED.beneficiary_institution_id,
+         updated_at = now()
+       RETURNING id`,
       [
-        application.reference,
-        application.applicant,
+        a.reference,
+        prodId,
+        a.productCode,
         applicantId,
-        application.beneficiary,
-        issuerId,
-        application.type,
-        application.amount,
-        application.contractReference,
-        application.contractTitle,
-        application.tenderValue,
-        application.effectiveDate,
-        application.expiryDate,
-        application.status,
+        beneficiaryId,
+        demoBankId,
+        a.type,
+        a.amount,
+        a.contractReference,
+        a.contractTitle,
+        a.tenderValue,
+        a.effectiveDate,
+        a.expiryDate,
+        a.status,
+        a.status !== "SUBMITTED" ? makerUserId : null,
+        a.status === "APPROVED" || a.status === "ISSUED" ? checkerUserId : null,
+        a.status === "ISSUED" ? approverUserId : null,
         applicantUserId,
       ],
     );
+    appIds.set(a.reference, rows[0].id);
   }
-  console.log(`Seeded ${applications.length} applications.`);
 
-  const guarantees = [
-    {
-      reference: "EDGN-2026-004871",
-      verificationReference: "EDGN-V-2026-004871",
-      applicationReference: "APP-2026-0001",
-      type: "Performance Guarantee",
-      amount: 4_250_000,
-      contractReference: "ERPA/RD-CONST/2026/0142",
-      contractTitle: "Bole Ring Road Drainage Rehabilitation",
-      issueDate: "2026-08-03",
-      expiryDate: "2027-08-02",
-      status: "ACTIVE",
-    },
-    {
-      reference: "GRT-2026-0001",
-      verificationReference: "EDGN-V-2026-000001",
-      applicationReference: "APP-2026-0003",
-      type: "Advance Payment Guarantee",
-      amount: 4_200_000,
-      contractReference: "ERPA/OPS/2026/018",
-      contractTitle: "Water Treatment Plant Upgrade",
-      issueDate: "2026-08-15",
-      expiryDate: "2027-08-14",
-      status: "ACTIVE",
-    },
-    {
-      reference: "GRT-2026-0002",
-      verificationReference: "EDGN-V-2026-000002",
-      applicationReference: "APP-2026-0001",
-      type: "Performance Guarantee",
-      amount: 8_750_000,
-      contractReference: "ERPA/URP/W-17/2026",
-      contractTitle: "Akaki Kaliti Urban Road Package 17",
-      issueDate: "2026-09-10",
-      expiryDate: "2027-09-09",
-      status: "ACTIVE",
-    },
-    {
-      reference: "GRT-2025-0014",
-      verificationReference: "EDGN-V-2025-000014",
-      applicationReference: null,
-      type: "Bid/Tender Guarantee",
-      amount: 900_000,
-      contractReference: "ERPA/BID/2025/014",
-      contractTitle: "Regional Road Maintenance Lot 2",
-      issueDate: "2025-06-01",
-      expiryDate: "2026-05-31",
-      status: "EXPIRED",
-    },
-  ];
+  const issuedAppId = appIds.get("APP-2026-DEMO1")!;
+  const docHash = createHash("sha256").update("EDGN-2026-DEMO01|8750000|DPA/INFRA/2026/017").digest("hex");
 
-  for (const guarantee of guarantees) {
-    const applicationRow = guarantee.applicationReference
-      ? await pool.query(
-          "SELECT id FROM guarantee_application WHERE reference = $1 LIMIT 1",
-          [guarantee.applicationReference],
-        )
-      : { rows: [] as Array<{ id: string }> };
+  const gRes = await pool.query<{ id: string }>(
+    `INSERT INTO guarantee
+       (reference, verification_reference, application_id, product_id, issuer_guarantee_number,
+        issuer_confirmation_ref, applicant_name, applicant_institution_id, beneficiary_name,
+        beneficiary_institution_id, issuer_name, issuer_institution_id, guarantee_type, amount,
+        currency, status, discharge_status, issue_date, effective_date, expiry_date, branch,
+        contract_reference, contract_title, version, signature_status, document_hash, signed_by_user_id, signed_at)
+     VALUES ('EDGN-2026-DEMO01','EDGN-V-2026-DEMO01',$1,$2,'BG-2026-DEMO01','ISS-CONF-DEMO01',
+             'ABC Construction PLC',$3,'Demo Procurement Authority',$4,'Demo Commercial Bank',$5,
+             'Performance Guarantee',8750000,'ETB','ACTIVE','NOT_DISCHARGED','2026-09-10','2026-09-10','2027-09-09',
+             'Head Office Guarantee Desk','DPA/INFRA/2026/017','Addis Ring Road Corridor Package 17',1,'SIGNED',$6,$7,now())
+     ON CONFLICT (reference) DO UPDATE SET
+       beneficiary_institution_id = EXCLUDED.beneficiary_institution_id,
+       document_hash = COALESCE(guarantee.document_hash, EXCLUDED.document_hash)
+     RETURNING id`,
+    [
+      issuedAppId,
+      productIds.get("PERFORMANCE_GUARANTEE") ?? null,
+      applicantId,
+      beneficiaryId,
+      demoBankId,
+      docHash,
+      approverUserId,
+    ],
+  );
+  const guaranteeId = gRes.rows[0].id;
 
+  await pool.query(
+    `INSERT INTO guarantee_version
+       (guarantee_id, version_no, change_type, amount, effective_date, expiry_date,
+        terms_snapshot, document_hash, signed_by_user_id, reason)
+     VALUES ($1,1,'ISSUANCE',8750000,'2026-09-10','2027-09-09',$2::jsonb,$3,$4,'Initial authorized issuance')
+     ON CONFLICT (guarantee_id, version_no) DO NOTHING`,
+    [
+      guaranteeId,
+      JSON.stringify({ reference: "EDGN-2026-DEMO01", amount: 8750000, currency: "ETB" }),
+      docHash,
+      approverUserId,
+    ],
+  );
+
+  // Seed controlled integration adapter boundaries (honest NOT_CONFIGURED / SANDBOX status)
+  const existingIntegrations = await pool.query<{ count: number }>(
+    "SELECT count(*)::int AS count FROM integration_config",
+  );
+  if ((existingIntegrations.rows[0]?.count ?? 0) === 0) {
     await pool.query(
-      `INSERT INTO guarantee
-         (reference, verification_reference, application_id, applicant_name, applicant_institution_id, beneficiary_name,
-          issuer_name, issuer_institution_id, guarantee_type, amount, status, issue_date, expiry_date,
-          branch, contract_reference, contract_title, version, signature_status, public_visible_amount)
-       VALUES ($1,$2,$3,'Example Construction Works PLC',$4,'Example Regional Procurement Authority',
-               'Development Bank of Example',$5,$6,$7,$8,$9,$10,'Bole Branch',$11,$12,1,'SIGNED',TRUE)
-       ON CONFLICT (reference) DO UPDATE SET
-         verification_reference = COALESCE(guarantee.verification_reference, EXCLUDED.verification_reference),
-         contract_reference = COALESCE(guarantee.contract_reference, EXCLUDED.contract_reference),
-         contract_title = COALESCE(guarantee.contract_title, EXCLUDED.contract_title)`,
-      [
-        guarantee.reference,
-        guarantee.verificationReference,
-        applicationRow.rows[0]?.id ?? null,
-        applicantId,
-        issuerId,
-        guarantee.type,
-        guarantee.amount,
-        guarantee.status,
-        guarantee.issueDate,
-        guarantee.expiryDate,
-        guarantee.contractReference,
-        guarantee.contractTitle,
-      ],
+      `INSERT INTO integration_config (institution_id, adapter_type, provider_name, mode, status)
+       VALUES
+         ($1, 'BANK_CORE', 'Demo Commercial Bank Core Adapter', 'NOT_CONFIGURED', 'NOT_CONFIGURED'),
+         (NULL, 'EGP', 'National Public Procurement (e-GP)', 'NOT_CONFIGURED', 'NOT_CONFIGURED'),
+         (NULL, 'DIGITAL_SIGNATURE', 'National PKI Trust Service', 'NOT_CONFIGURED', 'NOT_CONFIGURED'),
+         (NULL, 'IDENTITY', 'Fayda / Institutional OIDC Provider', 'NOT_CONFIGURED', 'NOT_CONFIGURED'),
+         (NULL, 'PAYMENT', 'National Payment Switch Adapter', 'NOT_CONFIGURED', 'NOT_CONFIGURED')`,
+      [demoBankId],
     );
   }
-  console.log(`Seeded ${guarantees.length} guarantees.`);
 
-  const { rows: guaranteeRows } = await pool.query(
-    "SELECT id, reference FROM guarantee ORDER BY reference LIMIT 1",
+  // Seed notification & dispute demo
+  const existingDispute = await pool.query(
+    "SELECT id FROM dispute WHERE case_number = 'DSP-2026-DEMO01' LIMIT 1",
   );
-  if (guaranteeRows[0]) {
+  if (!existingDispute.rows[0]) {
     await pool.query(
-      `INSERT INTO claim
-         (reference, guarantee_id, guarantee_reference, claimant_name, amount, reason, status)
-       VALUES ('CLM-2026-0001',$1,$2,'Example Regional Procurement Authority',1250000,
-               'Contractor performance shortfall on the regional roads package.','UNDER_REVIEW')
-       ON CONFLICT (reference) DO NOTHING`,
-      [guaranteeRows[0].id, guaranteeRows[0].reference],
+      `INSERT INTO dispute
+         (case_number, guarantee_id, institution_id, opened_by_user_id, dispute_type, subject, description, status, priority)
+       VALUES ('DSP-2026-DEMO01',$1,$2,$3,'Contract Milestone Clarification',
+               'Milestone completion date alignment inquiry',
+               'Controlled demo dispute record for evidence and case-room verification.','OPEN','NORMAL')`,
+      [guaranteeId, beneficiaryId, beneficiaryUserId],
     );
   }
 
   await pool.query(
-    `INSERT INTO audit_event (actor_email, action, entity_type, detail)
-     VALUES ('seed@ngelp.local','DEMO_DATA_SEEDED','platform','Synthetic demonstration data loaded')`,
+    `INSERT INTO notification (institution_id, category, title, message, href, entity_type, entity_id)
+     SELECT $1, 'workflow', 'Demo workspace ready', 'Controlled NGELP demonstration records seeded in Neon PostgreSQL.', '/applicant', 'guarantee', $2
+     WHERE NOT EXISTS (SELECT 1 FROM notification WHERE institution_id = $1)`,
+    [applicantId, guaranteeId],
   );
 
-  console.log("Seed complete.");
+  await pool.query(
+    `INSERT INTO audit_event (actor_email, action, entity_type, detail, authorization_outcome)
+     VALUES ('seed@ngelp.local','DEMO_DATA_SEEDED','platform','Controlled demo institutions, users, products, and sample guarantee seeded','ALLOWED')`,
+  );
+
+  console.log("Controlled demo seed complete.");
   await pool.end();
 }
 

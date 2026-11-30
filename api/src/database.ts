@@ -1,8 +1,37 @@
-import { Global, Module } from "@nestjs/common";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+import { Global, Inject, Module, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Pool } from "pg";
+import { logStructured } from "./common/request-logger.middleware";
+
+// Allow enough time per IPv4/IPv6 family attempt for cross-region Neon TLS/cold starts.
+setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 export const PG_POOL = "NGELP_PG_POOL";
+
+function formatDatabaseError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const aggregate = error as Error & { code?: string; errors?: unknown[] };
+  if (aggregate.message) return aggregate.message;
+  if (Array.isArray(aggregate.errors) && aggregate.errors.length > 0) {
+    return aggregate.errors
+      .map((item) => (item instanceof Error ? item.message || (item as Error & { code?: string }).code : String(item)))
+      .filter(Boolean)
+      .join("; ");
+  }
+  return aggregate.code || error.name || "Unknown database error";
+}
+
+export function buildPgSslOption(connectionString: string) {
+  if (
+    connectionString.includes("sslmode=require") ||
+    connectionString.includes("sslmode=verify-full") ||
+    connectionString.includes("neon.tech")
+  ) {
+    return { rejectUnauthorized: false };
+  }
+  return undefined;
+}
 
 @Global()
 @Module({
@@ -13,20 +42,49 @@ export const PG_POOL = "NGELP_PG_POOL";
       useFactory: (config: ConfigService): Pool => {
         const connectionString = config.get<string>("DATABASE_URL");
         if (!connectionString) {
-          throw new Error("DATABASE_URL is required. Copy api/.env.example to api/.env.");
+          throw new Error(
+            "DATABASE_URL is required. Copy api/.env.example to api/.env and set your Neon PostgreSQL connection string.",
+          );
         }
-        return new Pool({
+        const pool = new Pool({
           connectionString,
-          ssl: connectionString.includes("sslmode=require")
-            ? { rejectUnauthorized: false }
-            : undefined,
-          max: 5,
+          ssl: buildPgSslOption(connectionString),
+          max: 10,
           idleTimeoutMillis: 30_000,
-          connectionTimeoutMillis: 10_000,
+          connectionTimeoutMillis: 20_000,
         });
+        pool.on("error", (err) => {
+          logStructured("error", "pg_pool_error", { message: err.message });
+        });
+        return pool;
       },
     },
   ],
   exports: [PG_POOL],
 })
-export class DatabaseModule {}
+export class DatabaseModule implements OnModuleInit, OnModuleDestroy {
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  async onModuleInit(): Promise<void> {
+    try {
+      const start = Date.now();
+      const { rows } = await this.pool.query<{ now: string; db: string }>(
+        "SELECT now()::text AS now, current_database() AS db",
+      );
+      logStructured("info", "database_connected", {
+        database: rows[0]?.db,
+        latencyMs: Date.now() - start,
+      });
+    } catch (error) {
+      const message = formatDatabaseError(error);
+      logStructured("error", "database_connection_failed", { message });
+      throw new Error(
+        `Failed to connect to Neon PostgreSQL during startup: ${message}`,
+      );
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.pool.end();
+  }
+}

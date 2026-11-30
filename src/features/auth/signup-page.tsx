@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { Select } from "@/components/ui/form-controls";
 import { useAuth } from "@/store/auth-store";
 import { cn } from "@/lib/utils";
 
@@ -97,7 +98,7 @@ function inputClass(hasError: boolean, extra?: string) {
     "h-11 w-full rounded-lg border bg-white px-3.5 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8]",
     hasError
       ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-3 focus:ring-[#DC2626]/10"
-      : "border-[#CBD5E1] hover:border-[#94A3B8] focus:border-[#0B4A7D] focus:ring-3 focus:ring-[#0B4A7D]/10",
+      : "border-[#CBD5E1] hover:border-[#94A3B8] focus:border-[#093566] focus:ring-3 focus:ring-[#093566]/10",
     extra,
   );
 }
@@ -240,67 +241,87 @@ export function SignupPage() {
 
   if (successData) {
     return (
-      <AuthShell maxWidth="max-w-[640px]">
-        <div className="rounded-2xl border border-[#94A3B8] bg-white p-8 text-center shadow-[0_20px_50px_-24px_rgba(15,23,42,0.24)] sm:p-10">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#E7F5EC] text-[#15803D]">
-            <CheckCircle2 className="size-7" />
+      <AuthShell maxWidth="max-w-[1160px]">
+        <div className="space-y-7">
+          <div className="text-center">
+            <h1 className="text-[30px] font-bold tracking-[0.14em] text-[#0F172A] uppercase sm:text-[32px]">
+              REGISTRATION RECEIVED
+            </h1>
+            <div className="mx-auto mt-2.5 h-[3px] w-12 rounded-full bg-[#093566]" />
           </div>
-          <h1 className="mt-5 text-2xl font-bold text-[#0F172A]">
-            Registration Submitted
-          </h1>
-          <p className="mt-2.5 text-sm leading-6 text-[#64748B]">
-            {successData.message}
-          </p>
-          <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-            <p className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
-              Onboarding Reference
+          <div className="bg-white p-8 text-center shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)] sm:px-14 sm:py-12">
+            <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#E7F5EC] text-[#15803D]">
+              <CheckCircle2 className="size-7" />
+            </div>
+            <h2 className="mt-5 text-2xl font-bold text-[#0F172A]">
+              Registration Submitted
+            </h2>
+            <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-6 text-[#64748B]">
+              {successData.message}
             </p>
-            <p className="mt-1 font-mono text-lg font-bold text-[#0B4A7D]">
-              {successData.reference}
-            </p>
+            <div className="mx-auto mt-6 max-w-md bg-[#F8FAFC] p-4">
+              <p className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
+                Onboarding Reference
+              </p>
+              <p className="mt-1 font-mono text-lg font-bold text-[#093566]">
+                {successData.reference}
+              </p>
+            </div>
+            <div className="mx-auto mt-6 max-w-lg space-y-2.5 text-left text-xs text-[#64748B]">
+              <div className="flex items-center gap-3 border border-[#E2E8F0] px-3.5 py-2.5">
+                <span className="flex size-5 items-center justify-center rounded-full bg-[#093566] text-[10px] font-bold text-white">
+                  1
+                </span>
+                <span className="font-medium text-[#1E293B]">Application recorded</span>
+                <span className="ml-auto font-semibold text-[#15803D]">Complete</span>
+              </div>
+              <div className="flex items-center gap-3 border border-[#E2E8F0] px-3.5 py-2.5">
+                <span className="flex size-5 items-center justify-center rounded-full bg-[#FEF3E2] text-[10px] font-bold text-[#D97706]">
+                  2
+                </span>
+                <span>Institutional verification &amp; role approval</span>
+                <span className="ml-auto font-semibold text-[#D97706]">Pending</span>
+              </div>
+              <div className="flex items-center gap-3 border border-[#E2E8F0] px-3.5 py-2.5">
+                <span className="flex size-5 items-center justify-center rounded-full bg-[#F1F5F9] text-[10px] font-bold text-[#64748B]">
+                  3
+                </span>
+                <span>Account activation &amp; sign-in access</span>
+                <span className="ml-auto text-[#94A3B8]">Awaiting</span>
+              </div>
+            </div>
+            <Link
+              href="/login"
+              className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#093566] px-10 text-sm font-semibold text-white transition hover:bg-[#062447]"
+            >
+              Return to Sign In
+              <ArrowRight className="size-4" />
+            </Link>
           </div>
-          <div className="mt-6 space-y-2.5 text-left text-xs text-[#64748B]">
-            <div className="flex items-center gap-3 rounded-lg border border-[#E2E8F0] px-3.5 py-2.5">
-              <span className="flex size-5 items-center justify-center rounded-full bg-[#0B4A7D] text-[10px] font-bold text-white">
-                1
-              </span>
-              <span className="font-medium text-[#1E293B]">Application recorded</span>
-              <span className="ml-auto font-semibold text-[#15803D]">Complete</span>
-            </div>
-            <div className="flex items-center gap-3 rounded-lg border border-[#E2E8F0] px-3.5 py-2.5">
-              <span className="flex size-5 items-center justify-center rounded-full bg-[#FEF3E2] text-[10px] font-bold text-[#D97706]">
-                2
-              </span>
-              <span>Institutional verification &amp; role approval</span>
-              <span className="ml-auto font-semibold text-[#D97706]">Pending</span>
-            </div>
-            <div className="flex items-center gap-3 rounded-lg border border-[#E2E8F0] px-3.5 py-2.5">
-              <span className="flex size-5 items-center justify-center rounded-full bg-[#F1F5F9] text-[10px] font-bold text-[#64748B]">
-                3
-              </span>
-              <span>Account activation &amp; sign-in access</span>
-              <span className="ml-auto text-[#94A3B8]">Awaiting</span>
-            </div>
-          </div>
-          <Link
-            href="/login"
-            className="mt-7 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0B4A7D] px-6 text-sm font-semibold text-white transition hover:bg-[#083861]"
-          >
-            Return to Sign In
-            <ArrowRight className="size-4" />
-          </Link>
         </div>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell maxWidth="max-w-[760px]">
-      <div className="rounded-2xl border border-[#94A3B8] bg-white px-6 py-8 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.24)] sm:px-9 sm:py-9">
-        {/* Brand Title */}
-        <p className="text-center text-sm font-bold tracking-[0.22em] text-[#0F172A] uppercase">
-          NGELP
-        </p>
+    <AuthShell maxWidth="max-w-[1160px]">
+      <div className="space-y-7">
+        <div className="text-center">
+          <h1 className="text-[30px] font-bold tracking-[0.14em] text-[#0F172A] uppercase sm:text-[32px]">
+            CREATE ACCOUNT
+          </h1>
+          <div className="mx-auto mt-2.5 h-[3px] w-12 rounded-full bg-[#093566]" />
+        </div>
+
+        <div className="bg-white p-8 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)] sm:px-12 sm:py-12 lg:px-14">
+          {/* Brand Logo */}
+          <div className="flex justify-center">
+            <img
+              src="/ngelp-logo.png"
+              alt="NGELP"
+              className="h-9 w-auto object-contain"
+            />
+          </div>
 
         {/* 4-Step Indicator */}
         <div className="mt-5 flex items-center justify-center">
@@ -323,9 +344,9 @@ export function SignupPage() {
                   className={cn(
                     "flex size-7 items-center justify-center rounded-full text-xs font-semibold transition",
                     isActive
-                      ? "bg-[#0B4A7D] text-white shadow-xs"
+                      ? "bg-[#093566] text-white shadow-xs"
                       : isCompleted
-                        ? "bg-[#0B4A7D]/15 text-[#0B4A7D] hover:bg-[#0B4A7D]/25"
+                        ? "bg-[#093566]/15 text-[#093566] hover:bg-[#093566]/25"
                         : "bg-[#E2E8F0] text-[#64748B]",
                     !canJump && "cursor-default",
                   )}
@@ -336,7 +357,7 @@ export function SignupPage() {
                   <span
                     className={cn(
                       "mx-2 h-px w-8 sm:w-10",
-                      step > n ? "bg-[#0B4A7D]" : "bg-[#E2E8F0]",
+                      step > n ? "bg-[#093566]" : "bg-[#E2E8F0]",
                     )}
                   />
                 ) : null}
@@ -347,7 +368,7 @@ export function SignupPage() {
 
         {/* Step Header */}
         <div className="mt-6">
-          <p className="text-[11px] font-bold tracking-[0.1em] text-[#0B4A7D] uppercase">
+          <p className="text-[11px] font-bold tracking-[0.1em] text-[#093566] uppercase">
             Step {step} of 4
           </p>
           <h1 className="mt-1 text-xl font-bold tracking-tight text-[#0F172A]">
@@ -392,7 +413,7 @@ export function SignupPage() {
                     className={cn(
                       "flex w-full items-center gap-4 rounded-xl border p-4 text-left transition",
                       selected
-                        ? "border-[#0B4A7D] bg-[#F4F8FC] ring-2 ring-[#0B4A7D]/15"
+                        ? "border-[#093566] bg-[#F4F8FC] ring-2 ring-[#093566]/15"
                         : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]",
                     )}
                   >
@@ -400,7 +421,7 @@ export function SignupPage() {
                       className={cn(
                         "flex size-10 shrink-0 items-center justify-center rounded-lg border transition",
                         selected
-                          ? "border-[#0B4A7D]/20 bg-[#0B4A7D] text-white"
+                          ? "border-[#093566]/20 bg-[#093566] text-white"
                           : "border-[#E2E8F0] bg-[#F1F5F9] text-[#475569]",
                       )}
                     >
@@ -418,7 +439,7 @@ export function SignupPage() {
                       className={cn(
                         "flex size-5 shrink-0 items-center justify-center rounded-full border transition",
                         selected
-                          ? "border-[#0B4A7D] bg-[#0B4A7D] text-white"
+                          ? "border-[#093566] bg-[#093566] text-white"
                           : "border-[#CBD5E1] bg-white",
                       )}
                     >
@@ -431,7 +452,7 @@ export function SignupPage() {
               <div className="flex justify-end pt-3">
                 <button
                   type="submit"
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0B4A7D] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861]"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#093566] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#062447]"
                 >
                   Continue
                   <ArrowRight className="size-4" />
@@ -521,21 +542,22 @@ export function SignupPage() {
                       "flex h-11 w-full overflow-hidden rounded-lg border bg-white transition",
                       errors.phone
                         ? "border-[#DC2626] focus-within:border-[#DC2626] focus-within:ring-3 focus-within:ring-[#DC2626]/10"
-                        : "border-[#CBD5E1] hover:border-[#94A3B8] focus-within:border-[#0B4A7D] focus-within:ring-3 focus-within:ring-[#0B4A7D]/10",
+                        : "border-[#CBD5E1] hover:border-[#94A3B8] focus-within:border-[#093566] focus-within:ring-3 focus-within:ring-[#093566]/10",
                     )}
                   >
-                    <select
+                    <Select
                       aria-label="Country dial code"
                       value={countryDial}
                       onChange={(e) => setCountryDial(e.target.value)}
-                      className="h-full shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#1E293B] outline-none"
+                      menuMinWidth={130}
+                      className="h-full w-auto shrink-0 rounded-none border-0 border-r border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#1E293B] focus-visible:ring-0"
                     >
                       {DIAL_CODES.map((dial) => (
                         <option key={dial.code} value={dial.code}>
                           {dial.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <input
                       type="tel"
                       value={phone}
@@ -649,7 +671,7 @@ export function SignupPage() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B4A7D] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861]"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#093566] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#062447]"
                 >
                   Continue
                   <ArrowRight className="size-4" />
@@ -734,37 +756,37 @@ export function SignupPage() {
                   <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
                     Country
                   </label>
-                  <select
+                  <Select
                     value={country}
                     onChange={(e) => {
                       setCountry(e.target.value);
                       setRegion(REGIONS[e.target.value]?.[0] ?? "");
                     }}
-                    className={inputClass(false)}
+                    className="h-11 rounded-lg border-[#CBD5E1] px-3.5 text-sm text-[#1E293B]"
                   >
                     {COUNTRIES.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
                     Region
                   </label>
-                  <select
+                  <Select
                     value={region}
                     onChange={(e) => setRegion(e.target.value)}
-                    className={inputClass(false)}
+                    className="h-11 rounded-lg border-[#CBD5E1] px-3.5 text-sm text-[#1E293B]"
                   >
                     {availableRegions.map((r) => (
                       <option key={r} value={r}>
                         {r}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div>
@@ -826,7 +848,7 @@ export function SignupPage() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B4A7D] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861]"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#093566] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#062447]"
                 >
                   Continue
                   <ArrowRight className="size-4" />
@@ -904,7 +926,7 @@ export function SignupPage() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 rounded-xl border border-[#DCE8F5] bg-[#F3F8FD] p-4 text-xs leading-5 text-[#0B4A7D]">
+              <div className="flex items-start gap-3 rounded-xl border border-[#DCE8F5] bg-[#F3F8FD] p-4 text-xs leading-5 text-[#093566]">
                 <ShieldCheck className="mt-0.5 size-4 shrink-0" />
                 <div>
                   <p className="font-semibold">Institutional Verification Policy</p>
@@ -925,12 +947,12 @@ export function SignupPage() {
                       setAgreed(e.target.checked);
                       clearFieldError("agreed");
                     }}
-                    className="mt-0.5 size-4 rounded border-[#CBD5E1] accent-[#0B4A7D]"
+                    className="mt-0.5 size-4 rounded border-[#CBD5E1] accent-[#093566]"
                   />
                   <span className="text-xs leading-5 text-[#475569]">
                     I confirm that I am authorized to register this organization and agree to the{" "}
-                    <span className="font-semibold text-[#0B4A7D]">Terms of Service</span> and{" "}
-                    <span className="font-semibold text-[#0B4A7D]">Privacy Policy</span> of NGELP.
+                    <span className="font-semibold text-[#093566]">Terms of Service</span> and{" "}
+                    <span className="font-semibold text-[#093566]">Privacy Policy</span> of NGELP.
                   </span>
                 </label>
                 {errors.agreed ? (
@@ -956,7 +978,7 @@ export function SignupPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B4A7D] px-6 text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861] disabled:opacity-60"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#093566] px-6 text-sm font-semibold text-white shadow-xs transition hover:bg-[#062447] disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <>
@@ -980,10 +1002,11 @@ export function SignupPage() {
           Already have an account?{" "}
           <Link
             href="/login"
-            className="font-semibold text-[#0B4A7D] transition hover:text-[#083861] hover:underline"
+            className="font-semibold text-[#093566] transition hover:text-[#062447] hover:underline"
           >
             Sign in
           </Link>
+        </div>
         </div>
       </div>
     </AuthShell>

@@ -7,12 +7,20 @@ import {
   FileText,
   Landmark,
   Plus,
-  ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { Field, Input, Select, Textarea, Checkbox } from "@/components/ui/form-controls";
+import {
+  Field,
+  Input,
+  Select,
+  Textarea,
+  Checkbox,
+  type SelectOption,
+} from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { useAuth } from "@/store/auth-store";
+import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
 import type { Bank, NewGuaranteeDraft } from "@/types";
 
@@ -25,44 +33,72 @@ interface StepProps {
   errors: Record<string, string>;
 }
 
+const GUARANTEE_TYPE_OPTIONS: SelectOption[] = [
+  {
+    value: "Performance Guarantee",
+    label: "Performance Guarantee",
+    description: "Secures contract execution and delivery obligations",
+  },
+  {
+    value: "Bid/Tender Guarantee",
+    label: "Bid/Tender Guarantee",
+    description: "Secures bid validity during procurement tender evaluation",
+  },
+  {
+    value: "Advance Payment Guarantee",
+    label: "Advance Payment Guarantee",
+    description: "Protects mobilization or advance funds against non-performance",
+  },
+  {
+    value: "Retention Guarantee",
+    label: "Retention Guarantee",
+    description: "Replaces cash retention during the defects liability period",
+  },
+  {
+    value: "Payment Guarantee",
+    label: "Payment Guarantee",
+    description: "Assures scheduled payment obligations to counterparties",
+  },
+  {
+    value: "Customs Guarantee",
+    label: "Customs Guarantee",
+    description: "Secures customs duties, bonded transit, or temporary imports",
+  },
+  {
+    value: "Custom Guarantee",
+    label: "Custom Guarantee",
+    description: "Specialized arrangement outside the standard catalogue",
+  },
+];
+
+const STANDARD_GUARANTEE_TYPES = new Set(
+  GUARANTEE_TYPE_OPTIONS.filter((opt) => opt.value !== "Custom Guarantee").map(
+    (opt) => opt.value,
+  ),
+);
+
 export function RequestContextStep({ draft, update, errors }: StepProps) {
+  const { user } = useAuth();
+  const { currentUser } = useDemo();
+  const isCustomType =
+    draft.type === "Custom Guarantee" ||
+    (Boolean(draft.type) && !STANDARD_GUARANTEE_TYPES.has(draft.type));
+  const selectedDropdownValue = isCustomType ? "Custom Guarantee" : draft.type;
+  const repName = user?.name || currentUser.name;
+  const repTitle = user?.title || currentUser.title || "Authorized Representative";
+
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <Field label="Guarantee type" required error={errors.type} className="sm:col-span-2">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            "Performance Guarantee",
-            "Bid/Tender Guarantee",
-            "Advance Payment Guarantee",
-            "Retention Guarantee",
-            "Payment Guarantee",
-            "Customs Guarantee",
-          ].map((type) => (
-            <button
-              type="button"
-              key={type}
-              onClick={() => update("type", type)}
-              className={
-                "flex min-h-20 flex-col items-start justify-between rounded-lg border p-3 text-left transition " +
-                (draft.type === type
-                  ? "border-[#103B63] bg-[#EFF6FC] ring-1 ring-[#103B63]/20"
-                  : "border-slate-200 hover:border-slate-300 hover:bg-slate-50")
-              }
-            >
-              <ShieldCheck
-                className={
-                  "size-4 " +
-                  (draft.type === type ? "text-[#103B63]" : "text-slate-400")
-                }
-              />
-              <span className="mt-3 text-xs font-semibold text-slate-800">
-                {type}
-              </span>
-            </button>
-          ))}
-        </div>
-        {draft.type === "Custom Guarantee" ? (
-          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <Select
+          aria-label="Guarantee type"
+          value={selectedDropdownValue}
+          options={GUARANTEE_TYPE_OPTIONS}
+          placeholder="Select guarantee type"
+          onChange={(event) => update("type", event.target.value)}
+        />
+        {isCustomType ? (
+          <div className="mt-3 rounded-lg border border-[#C7D9EC] bg-[#EEF4FA]/60 p-4">
             <p className="text-xs font-semibold text-slate-800">
               Define the custom guarantee
             </p>
@@ -72,10 +108,12 @@ export function RequestContextStep({ draft, update, errors }: StepProps) {
             </p>
             <input
               type="text"
-              value={draft.type}
-              onChange={(event) => update("type", event.target.value)}
+              value={draft.type === "Custom Guarantee" ? "" : draft.type}
+              onChange={(event) =>
+                update("type", event.target.value || "Custom Guarantee")
+              }
               placeholder="e.g. Customs Bond Guarantee"
-              className="mt-3 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#103B63]"
+              className="mt-3 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#093566] focus:ring-2 focus:ring-[#093566]/15"
             />
           </div>
         ) : null}
@@ -85,18 +123,18 @@ export function RequestContextStep({ draft, update, errors }: StepProps) {
       </Field>
       <Field
         label="Authorized representative"
-        hint="Submitting as Finance & Contracts Manager"
+        hint={`Submitting as ${repTitle}`}
       >
-        <Input value="Dev Applicant" disabled />
+        <Input value={repName} disabled />
       </Field>
-      <div className="sm:col-span-2 rounded-lg border border-blue-200 bg-blue-50/60 p-4">
+      <div className="sm:col-span-2 rounded-lg border border-[#C7D9EC] bg-[#EEF4FA] p-4">
         <div className="flex items-start gap-3">
-          <Building2 className="mt-0.5 size-4 shrink-0 text-blue-700" />
+          <Building2 className="mt-0.5 size-4 shrink-0 text-[#093566]" />
           <div>
-            <p className="text-xs font-semibold text-blue-900">
+            <p className="text-xs font-semibold text-[#062447]">
               Organization verification complete
             </p>
-            <p className="mt-1 text-xs leading-5 text-blue-700">
+            <p className="mt-1 text-xs leading-5 text-[#093566]">
               TIN 0012847395 · Business license current · Authorized representative verified
             </p>
           </div>
@@ -190,7 +228,7 @@ export function ContractStep({ draft, update, errors }: StepProps) {
         <Input value="AACRA-eGP-2026-W017" onChange={() => undefined} />
       </Field>
       <div className="sm:col-span-2 flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <FileText className="size-5 shrink-0 text-[#103B63]" />
+        <FileText className="size-5 shrink-0 text-[#093566]" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold text-slate-800">
             Akaki Kaliti Urban Road Package 17 — Contract.pdf
@@ -248,7 +286,7 @@ export function TermsStep({ draft, update, errors }: StepProps) {
           onChange={(event) => update("purpose", event.target.value)}
         />
       </Field>
-      <div className="sm:col-span-2 rounded-lg border border-[#103B63]/20 bg-[#EFF6FC] p-4">
+      <div className="sm:col-span-2 rounded-lg border border-[#093566]/20 bg-[#EEF4FA] p-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold text-slate-900">
@@ -258,7 +296,7 @@ export function TermsStep({ draft, update, errors }: StepProps) {
               Required amount is 10% of the contract value. Your request matches the rule.
             </p>
           </div>
-          <span className="whitespace-nowrap font-mono text-xs font-bold text-[#103B63]">
+          <span className="whitespace-nowrap font-mono text-xs font-bold text-[#093566]">
             {formatMoney(calculated)}
           </span>
         </div>
@@ -285,7 +323,7 @@ export function BankStep({
               className={
                 "flex items-center gap-3 rounded-lg border p-4 text-left transition " +
                 (draft.bankId === bank.id
-                  ? "border-[#103B63] bg-[#EFF6FC] ring-1 ring-[#103B63]/20"
+                  ? "border-[#093566] bg-[#EEF4FA] ring-1 ring-[#093566]/20"
                   : "border-slate-200 hover:border-slate-300 hover:bg-slate-50")
               }
             >
@@ -304,7 +342,7 @@ export function BankStep({
                 </p>
               </div>
               {draft.bankId === bank.id ? (
-                <Check className="size-4 text-[#103B63]" />
+                <Check className="size-4 text-[#093566]" />
               ) : null}
             </button>
           ))}
@@ -326,15 +364,15 @@ export function BankStep({
           <Input value="Bank-CUST-1182047" onChange={() => undefined} />
         </Field>
       </div>
-      <div className="mt-5 rounded-lg border border-blue-200 bg-blue-50/60 p-4">
+      <div className="mt-5 rounded-lg border border-[#C7D9EC] bg-[#EEF4FA] p-4">
         <div className="flex gap-3">
-          <Landmark className="mt-0.5 size-4 shrink-0 text-blue-700" />
+          <Landmark className="mt-0.5 size-4 shrink-0 text-[#093566]" />
           <div>
-            <p className="text-xs font-semibold text-blue-900">
+            <p className="text-xs font-semibold text-[#062447]">
               Bank retains decision authority
             </p>
-            <p className="mt-1 text-xs leading-5 text-blue-700">
-              NGELP routes this request. The selected bank performs credit, collateral, approval, and issuance decisions.
+            <p className="mt-1 text-xs leading-5 text-[#093566]">
+              Selected bank performs credit, collateral, approval, and issuance review.
             </p>
           </div>
         </div>
@@ -464,7 +502,6 @@ export function ReviewStep({ draft, update, errors }: StepProps) {
           checked={draft.declaration}
           onChange={(value) => update("declaration", value)}
           label="I confirm this request is complete and accurate"
-          description="I am authorized to submit on behalf of Example Construction Works PLC. The bank retains all approval and issuance authority."
         />
         {errors.declaration ? (
           <p className="mt-2 text-xs text-rose-600">{errors.declaration}</p>

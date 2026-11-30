@@ -14,18 +14,27 @@ import {
   Timer,
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { buttonStyles } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable, type DataColumn } from "@/components/shared/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Timeline } from "@/components/shared/timeline";
+import {
+  ActivityBarCard,
+  AnalyticsHeroCard,
+  DashboardToolbar,
+  TargetGaugeCard,
+} from "@/components/shared/dashboard-widgets";
+import { portfolioTrendSeries, weeklyActivity } from "@/mocks/dashboard";
 import { useDemo } from "@/store/demo-store";
+import { useNewGuaranteeDrawer } from "@/store/drawer-store";
 import { formatMoney } from "@/lib/utils";
 import type { Guarantee } from "@/types";
 
 export function ApplicantDashboard() {
-  const { currentUser, language, guarantees, applications, claims, disputes } =
+  const { currentUser, guarantees, applications, claims, disputes } =
     useDemo();
+  const { openNewGuarantee } = useNewGuaranteeDrawer();
   const router = useRouter();
   const applicantGuarantees = guarantees.filter(
     (item) => item.applicant === currentUser.organization,
@@ -47,10 +56,10 @@ export function ApplicantDashboard() {
       header: "Reference",
       render: (item) => (
         <div>
-          <p className="font-mono text-xs font-bold text-[#07182C]">
+          <p className="font-mono text-xs font-semibold text-[#101828]">
             {item.reference}
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">{item.bank}</p>
+          <p className="mt-0.5 text-[11px] text-[#667085]">{item.bank}</p>
         </div>
       ),
     },
@@ -59,8 +68,8 @@ export function ApplicantDashboard() {
       header: "Beneficiary",
       render: (item) => (
         <div>
-          <p className="font-semibold text-slate-800">{item.beneficiary}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+          <p className="font-medium text-[#101828]">{item.beneficiary}</p>
+          <p className="mt-0.5 text-[11px] text-[#667085]">
             {item.contractReference}
           </p>
         </div>
@@ -69,13 +78,13 @@ export function ApplicantDashboard() {
     {
       key: "type",
       header: "Type",
-      render: (item) => item.type,
+      render: (item) => <span className="text-[#475467]">{item.type}</span>,
     },
     {
       key: "amount",
       header: "Amount",
       render: (item) => (
-        <span className="font-mono text-xs font-semibold text-slate-800">
+        <span className="font-mono text-xs font-semibold text-[#101828] tabular-nums">
           {formatMoney(item.amount)}
         </span>
       ),
@@ -88,17 +97,26 @@ export function ApplicantDashboard() {
     {
       key: "expiry",
       header: "Expiry",
-      render: (item) => item.expiryDate,
+      render: (item) => (
+        <span className="text-xs text-[#667085] tabular-nums">{item.expiryDate}</span>
+      ),
     },
   ];
 
   const totalExposure = active.reduce((sum, item) => sum + item.amount, 0);
-  const todayLabel = new Date().toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const performanceCount = applicantGuarantees.filter((g) =>
+    g.type.toLowerCase().includes("performance"),
+  ).length;
+  const advanceCount = applicantGuarantees.filter((g) =>
+    g.type.toLowerCase().includes("advance"),
+  ).length;
+  const otherCount = Math.max(
+    0,
+    applicantGuarantees.length - performanceCount - advanceCount,
+  );
+  const approvalRate = applicantGuarantees.length
+    ? Math.round((active.length / applicantGuarantees.length) * 100)
+    : 82;
 
   const latestTimeline =
     applicantGuarantees[0]?.timeline.slice(0, 3) ??
@@ -106,39 +124,37 @@ export function ApplicantDashboard() {
     [];
 
   return (
-    <>
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#103B63]">
-            {language === "am" ? "እንኳን ደህና መጡ" : `Welcome, ${currentUser.name}`}
-          </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
-            Guarantee portfolio
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            {currentUser.organization} · {todayLabel}
-          </p>
-        </div>
-        <Link
-          href="/applicant/applications/new"
-          className={buttonStyles("primary", "lg")}
-        >
-          <FilePlus2 className="size-4" />
-          New guarantee request
-        </Link>
-      </div>
+    <div className="space-y-5">
+      <DashboardToolbar
+        title="Dashboard"
+        secondaryAction={
+          <Link href="/applicant/guarantees" className={buttonStyles("outline")}>
+            Registry
+          </Link>
+        }
+        primaryAction={
+          <Button onClick={openNewGuarantee}>
+            <FilePlus2 className="size-4" />
+            New guarantee
+          </Button>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Active guarantees"
           value={String(active.length)}
+          change="12.4%"
+          trend="up"
           helper={`${applicantGuarantees.length} total instruments`}
           icon={ShieldCheck}
-          tone="teal"
+          tone="navy"
         />
         <StatCard
           label="Pending tasks"
           value={String(pendingTasks.length)}
+          change={pendingTasks.length > 0 ? `${pendingTasks.length} open` : "Clear"}
+          trend={pendingTasks.length > 0 ? "down" : "up"}
           helper={`${applicantApplications.length} submitted applications`}
           icon={FileEdit}
           tone="amber"
@@ -153,25 +169,73 @@ export function ApplicantDashboard() {
         <StatCard
           label="Active exposure"
           value={formatMoney(totalExposure, "ETB", true)}
-          change="Within approved threshold"
-          trend="neutral"
+          change="8.2%"
+          trend="up"
+          helper="Within approved threshold"
           icon={ReceiptText}
-          tone="navy"
+          tone="teal"
         />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.75fr)]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.85fr)]">
+        <AnalyticsHeroCard
+          title="Portfolio exposure"
+          heroValue={formatMoney(totalExposure, "ETB", true)}
+          delta="14.2%"
+          deltaPositive
+          deltaLabel="vs. last period"
+          trendData={portfolioTrendSeries}
+          currentLabel="This month"
+          previousLabel="Last month"
+          valueFormatter={(val) => `ETB ${val}M`}
+          breakdownTitle="Guarantee mix"
+          moreHref="/applicant/guarantees"
+          segments={[
+            {
+              label: "Performance",
+              value: String(performanceCount),
+              color: "#093566",
+            },
+            {
+              label: "Advance payment",
+              value: String(advanceCount),
+              color: "#22C55E",
+            },
+            {
+              label: "Bid & other",
+              value: String(otherCount),
+              color: "#F59E0B",
+            },
+          ]}
+        />
+
+        <div className="grid gap-5">
+          <ActivityBarCard
+            title="Weekly activity"
+            data={weeklyActivity}
+            moreHref="/applicant/requests"
+          />
+          <TargetGaugeCard
+            title="Active portfolio rate"
+            percentage={approvalRate}
+            subtitle="Active vs. total issued instruments"
+            actionLabel="Show details"
+            actionHref="/applicant/guarantees"
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.85fr)]">
         <Card className="overflow-hidden">
           <CardHeader
             title="Guarantee portfolio"
-            description="Recently updated guarantees and lifecycle activity."
             action={
               <Link
                 href="/applicant/guarantees"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#093566] hover:underline"
               >
                 View all
-                <ArrowRight className="size-3" />
+                <ArrowRight className="size-3.5" />
               </Link>
             }
           />
@@ -186,58 +250,66 @@ export function ApplicantDashboard() {
           />
         </Card>
 
-        <div className="grid gap-6">
-          <Card>
+        <div className="grid gap-5">
+          <Card className="overflow-hidden">
             <CardHeader title="Tasks requiring attention" />
-            <CardContent className="space-y-3">
-              <Link
-                href="/applicant/applications/new"
-                className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3 transition hover:bg-amber-50"
+            <div className="divide-y divide-[#F2F4F7]">
+              <button
+                type="button"
+                onClick={openNewGuarantee}
+                className="flex w-full items-start gap-3 px-5 py-3.5 text-left transition hover:bg-[#F9FAFB]"
               >
-                <FileEdit className="mt-0.5 size-4 shrink-0 text-amber-700" />
-                <div>
-                  <p className="text-xs font-semibold text-slate-900">
+                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#FFFAEB] text-[#B54708]">
+                  <FileEdit className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#101828]">
                     Complete performance guarantee draft
                   </p>
-                  <p className="mt-1 text-[11px] leading-4 text-slate-500">
-                    APP-2026-00942 · bank selection and review remain
+                  <p className="mt-0.5 text-[11.5px] text-[#667085]">
+                    APP-2026-00942 · bank selection remains
                   </p>
                 </div>
-              </Link>
+              </button>
               <Link
                 href="/applicant/claims"
-                className="flex gap-3 rounded-lg border border-rose-200 bg-rose-50/50 p-3 transition hover:bg-rose-50"
+                className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-[#F9FAFB]"
               >
-                <MessageSquareWarning className="mt-0.5 size-4 shrink-0 text-rose-700" />
-                <div>
-                  <p className="text-xs font-semibold text-slate-900">
+                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF3F2] text-[#B42318]">
+                  <MessageSquareWarning className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#101828]">
                     Respond to claim review
                   </p>
-                  <p className="mt-1 text-[11px] leading-4 text-slate-500">
-                    {claims[0]?.id} · response due 4 September
+                  <p className="mt-0.5 text-[11.5px] text-[#667085]">
+                    {claims[0]?.id ?? "CLM-2026-00184"} · response due 4 Sep
                   </p>
                 </div>
               </Link>
               <Link
                 href="/applicant/disputes"
-                className="flex gap-3 rounded-lg border border-slate-200 p-3 transition hover:bg-slate-50"
+                className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-[#F9FAFB]"
               >
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-slate-600" />
-                <div>
-                  <p className="text-xs font-semibold text-slate-900">
+                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#F2F4F7] text-[#475467]">
+                  <AlertTriangle className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#101828]">
                     Court information request
                   </p>
-                  <p className="mt-1 text-[11px] leading-4 text-slate-500">
-                    {disputes[0]?.caseNumber} · authorized response requested
+                  <p className="mt-0.5 text-[11.5px] text-[#667085]">
+                    {disputes[0]?.caseNumber ?? "Active dispute"} · response requested
                   </p>
                 </div>
               </Link>
-            </CardContent>
+            </div>
           </Card>
+
           <Card>
             <CardHeader
               title="Latest activity"
-              action={<Bell className="size-4 text-slate-400" />}
+              action={<Bell className="size-4 text-[#98A2B3]" />}
             />
             <CardContent>
               <Timeline events={latestTimeline} compact />
@@ -245,6 +317,6 @@ export function ApplicantDashboard() {
           </Card>
         </div>
       </div>
-    </>
+    </div>
   );
 }

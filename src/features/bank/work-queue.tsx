@@ -138,9 +138,7 @@ export function WorkQueue({
   return (
     <>
       <PageHeader
-        eyebrow={config.eyebrow}
         title={config.title}
-        description={config.description}
         actions={
           <Button
             variant="outline"

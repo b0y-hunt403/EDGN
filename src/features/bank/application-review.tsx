@@ -253,7 +253,7 @@ export function ApplicationReview({
             <CardContent className="grid gap-3 sm:grid-cols-2">
               {checklist.map((item) => (
                 <div key={item.label} className="flex items-center gap-3 rounded-lg border border-slate-200 p-4">
-                  <div className="flex size-9 items-center justify-center rounded-lg bg-[#EFF6FC] text-[#103B63]">
+                  <div className="flex size-9 items-center justify-center rounded-lg bg-[#EEF4FA] text-[#093566]">
                     <item.icon className="size-4" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -303,7 +303,7 @@ export function ApplicationReview({
                   {formatMoney(application.exposure)}
                 </p>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
-                  <div className="h-full w-[58%] rounded-full bg-[#103B63]" />
+                  <div className="h-full w-[58%] rounded-full bg-[#093566]" />
                 </div>
                 <p className="mt-2 text-[11px] text-slate-500">
                   58% of the demonstration customer threshold
@@ -317,7 +317,7 @@ export function ApplicationReview({
                 <ul className="mt-3 space-y-2">
                   {application.riskObservations.map((observation) => (
                     <li key={observation} className="flex gap-2 text-xs leading-5 text-slate-600">
-                      <Check className="mt-0.5 size-3.5 shrink-0 text-[#103B63]" />
+                      <Check className="mt-0.5 size-3.5 shrink-0 text-[#093566]" />
                       {observation}
                     </li>
                   ))}

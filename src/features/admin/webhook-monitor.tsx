@@ -12,16 +12,12 @@ export function WebhookMonitor() {
   const { addToast } = useDemo();
   return (
     <>
-      <PageHeader
-        eyebrow="Event delivery"
-        title="Webhook deliveries"
-        description="Event delivery status, response codes, retries, and replay controls."
-      />
+      <PageHeader title="Webhook deliveries" />
       <div className="grid gap-4">
         {webhookDeliveries.map((delivery) => (
           <Card key={delivery.id}>
             <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
-              <div className="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+              <div className="flex size-11 items-center justify-center rounded-lg bg-[#EEF4FA] text-[#093566]">
                 <Webhook className="size-5" />
               </div>
               <div className="min-w-0 flex-1">

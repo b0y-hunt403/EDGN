@@ -72,11 +72,7 @@ export function PendingActionsPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Development Bank of Example · Bank admin"
-        title="Pending actions"
-        description="Records across the bank that require a decision or review from guarantee operations."
-      />
+      <PageHeader title="Pending actions" />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Guarantees pending" value={String(pendingGuarantees.length)} icon={ShieldAlert} tone="amber" />
         <StatCard label="Applications pending" value={String(pendingApps.length)} icon={GitBranch} tone="navy" />
@@ -87,7 +83,6 @@ export function PendingActionsPage() {
         <Card>
           <CardHeader
             title="Guarantee approval pipeline"
-            description="Instruments awaiting approval or signature."
             action={
               <Link href="/bank/registry" className={buttonStyles("ghost")}>
                 View registry
@@ -104,10 +99,7 @@ export function PendingActionsPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader
-            title="Application reviews"
-            description="Maker, checker, and approver queues that need attention."
-          />
+          <CardHeader title="Application reviews" />
           <CardContent className="p-0">
             <div className="divide-y divide-slate-100">
               {pendingApps.map(renderApplicationRow)}

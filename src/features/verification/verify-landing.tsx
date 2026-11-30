@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Camera,
   CheckCircle2,
   FileSearch,
   LockKeyhole,
@@ -12,161 +11,127 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { PublicHeader } from "@/features/verification/public-header";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form-controls";
-import { Card, CardContent } from "@/components/ui/card";
-import { QrMark } from "@/components/shared/qr-mark";
-import { publicDemoReference } from "@/mocks/guarantees";
 
 export function VerifyLanding() {
-  const [reference, setReference] = useState(publicDemoReference);
-  const [showScanner, setShowScanner] = useState(false);
+  const [reference, setReference] = useState("");
+  const [validationError, setValidationError] = useState("");
   const router = useRouter();
 
   const verify = () => {
-    const value = reference.trim() || "not-found";
+    const value = reference.trim();
+    if (!value) {
+      setValidationError("Enter a guarantee verification reference to check the registry.");
+      return;
+    }
+    setValidationError("");
     router.push("/verify/" + encodeURIComponent(value));
   };
 
   return (
-    <div className="min-h-screen bg-[#F3F6FA]">
-      <PublicHeader />
-      <main>
-        <section className="bg-[#07182C] pb-28 pt-14 text-white sm:pt-20">
-          <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#8FB7DD]/25 bg-[#8FB7DD]/8 px-3 py-1.5 text-[11px] font-semibold text-[#8FB7DD]">
+    <AuthShell maxWidth="max-w-[1160px]">
+      <div className="space-y-7">
+        <div className="text-center">
+          <h1 className="text-[30px] font-bold tracking-[0.14em] text-[#0F172A] uppercase sm:text-[32px]">
+            PUBLIC VERIFICATION
+          </h1>
+          <div className="mx-auto mt-2.5 h-[3px] w-12 rounded-full bg-[#093566]" />
+        </div>
+
+        <div className="bg-white p-8 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)] sm:px-12 sm:py-12 lg:px-14">
+          <div className="mx-auto max-w-3xl text-center">
+            <div className="inline-flex items-center gap-2 bg-[#EEF4FA] px-3 py-1.5 text-[11px] font-semibold text-[#093566]">
               <ShieldCheck className="size-3.5" />
-              Trusted digital guarantee registry
+              Central Digital Guarantee Registry
             </div>
-            <h1 className="mx-auto mt-5 max-w-3xl text-3xl font-semibold tracking-[-0.035em] sm:text-5xl">
+            <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
               Verify a bank guarantee with confidence
-            </h1>
-            <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
-              Confirm authenticity and current registry status using the secure NGELP
-              reference printed on the signed guarantee.
+            </h2>
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-[#64748B]">
+              Confirm authenticity, issuing institution, validity dates, and current registry
+              status using the verification reference printed on the signed certificate.
             </p>
-            <div className="mx-auto mt-8 max-w-2xl rounded-xl bg-white p-2 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
-              <div className="flex flex-col gap-2 sm:flex-row">
+
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                verify();
+              }}
+              className="mt-7"
+            >
+              <div className="flex flex-col gap-2.5 sm:flex-row">
                 <div className="relative min-w-0 flex-1">
-                  <Search className="absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#94A3B8]" />
                   <Input
                     value={reference}
-                    onChange={(event) => setReference(event.target.value)}
-                    onKeyDown={(event) => event.key === "Enter" && verify()}
-                    className="h-12 border-transparent bg-white pl-11 font-mono text-sm focus:border-transparent"
-                    placeholder="EDGN-V-2026-004871"
+                    onChange={(event) => {
+                      setReference(event.target.value);
+                      if (validationError) setValidationError("");
+                    }}
+                    className="h-11 rounded-lg border-[#CBD5E1] pl-10 font-mono text-sm"
+                    placeholder="Enter verification reference (e.g. EDGN-V-2026-...)"
                     aria-label="Verification reference"
                   />
                 </div>
-                <Button size="lg" className="h-12 px-6" onClick={verify}>
+                <Button type="submit" size="lg" className="h-11 rounded-lg px-6">
                   Verify authenticity
                   <ArrowRight className="size-4" />
                 </Button>
               </div>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-slate-400">
-              <button
-                type="button"
-                onClick={() => setShowScanner((value) => !value)}
-                className="inline-flex items-center gap-2 font-semibold text-[#8FB7DD] hover:underline"
-              >
-                <Camera className="size-4" />
-                Scan sample QR
-              </button>
-              <span className="hidden sm:inline">•</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setReference("EDGN-V-NOT-FOUND");
-                  router.push("/verify/EDGN-V-NOT-FOUND");
-                }}
-                className="hover:text-white"
-              >
-                Demonstrate an invalid result
-              </button>
-            </div>
+              {validationError ? (
+                <p className="mt-2 text-left text-xs font-medium text-[#DC2626]">
+                  {validationError}
+                </p>
+              ) : null}
+            </form>
           </div>
-        </section>
 
-        {showScanner ? (
-          <section className="relative z-10 mx-auto -mt-20 max-w-sm px-4">
-            <Card className="border-[#103B63]/20 shadow-xl">
-              <CardContent className="flex flex-col items-center p-6 text-center">
-                <div className="overflow-hidden rounded-xl border border-[#103B63]/30 bg-slate-950 p-5">
-                  <QrMark size={170} />
+          <div className="mt-10 grid gap-4 border-t border-[#F1F5F9] pt-8 md:grid-cols-3">
+            {[
+              {
+                icon: FileSearch,
+                title: "Registry match",
+                description:
+                  "Confirms the reference exists in the authoritative NGELP guarantee registry.",
+              },
+              {
+                icon: LockKeyhole,
+                title: "Document integrity",
+                description:
+                  "Validates that the signed instrument version matches its cryptographic hash.",
+              },
+              {
+                icon: CheckCircle2,
+                title: "Current status",
+                description:
+                  "Displays active, claimed, expired, released, or discharged registry state.",
+              },
+            ].map((item) => (
+              <div key={item.title} className="bg-[#F8FAFC] p-5">
+                <div className="flex size-10 items-center justify-center rounded-lg bg-[#EEF4FA] text-[#093566]">
+                  <item.icon className="size-5" />
                 </div>
-                <p className="mt-4 text-sm font-semibold text-slate-900">
-                  Sample QR detected
+                <h3 className="mt-3.5 text-sm font-semibold text-[#0F172A]">
+                  {item.title}
+                </h3>
+                <p className="mt-1.5 text-xs leading-5 text-[#64748B]">
+                  {item.description}
                 </p>
-                <p className="mt-1 font-mono text-xs text-slate-500">
-                  {publicDemoReference}
-                </p>
-                <Button
-                  className="mt-4 w-full"
-                  onClick={() => router.push("/verify/" + publicDemoReference)}
-                >
-                  Open verification result
-                </Button>
-              </CardContent>
-            </Card>
-          </section>
-        ) : null}
-
-        <section className={showScanner ? "pb-16 pt-12" : "pb-16 pt-16"}>
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid gap-4 md:grid-cols-3">
-              {[
-                {
-                  icon: FileSearch,
-                  title: "Registry match",
-                  description:
-                    "Confirms the reference exists in the controlled NGELP registry.",
-                },
-                {
-                  icon: LockKeyhole,
-                  title: "Document integrity",
-                  description:
-                    "Validates that the signed version has not been changed.",
-                },
-                {
-                  icon: CheckCircle2,
-                  title: "Current status",
-                  description:
-                    "Shows active, expired, released, or other approved public status.",
-                },
-              ].map((item) => (
-                <Card key={item.title}>
-                  <CardContent className="p-6">
-                    <div className="flex size-10 items-center justify-center rounded-lg bg-[#EFF6FC] text-[#103B63]">
-                      <item.icon className="size-5" />
-                    </div>
-                    <h2 className="mt-4 text-sm font-semibold text-slate-900">
-                      {item.title}
-                    </h2>
-                    <p className="mt-2 text-sm leading-6 text-slate-500">
-                      {item.description}
-                    </p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <div className="mt-10 flex flex-col items-center text-center">
-              <QrCode className="size-5 text-[#103B63]" />
-              <p className="mt-3 max-w-2xl text-xs leading-6 text-slate-500">
-                Public verification intentionally excludes collateral, applicant banking
-                details, private evidence, internal notes, and audit records.
-              </p>
-            </div>
+              </div>
+            ))}
           </div>
-        </section>
-      </main>
-      <footer className="border-t border-slate-200 bg-white py-6">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>NGELP · National Guarantee Exchange and Lifecycle Platform</span>
-          <span>NEXT-LEVEL TECHNOLOGIES PLC · Public Verification Registry</span>
+
+          <div className="mt-7 flex items-center justify-center gap-2 text-center text-xs text-[#64748B]">
+            <QrCode className="size-4 shrink-0 text-[#093566]" />
+            <span>
+              Public verification excludes confidential collateral, banking instructions, private
+              evidence, and internal audit logs.
+            </span>
+          </div>
         </div>
-      </footer>
-    </div>
+      </div>
+    </AuthShell>
   );
 }

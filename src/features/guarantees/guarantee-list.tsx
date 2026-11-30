@@ -12,14 +12,16 @@ import { EmptyState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Checkbox } from "@/components/ui/form-controls";
 import { useDemo } from "@/store/demo-store";
+import { useNewGuaranteeDrawer } from "@/store/drawer-store";
 import { formatMoney } from "@/lib/utils";
 import type { Guarantee, PortalId } from "@/types";
 
 export function GuaranteeList({ portal }: { portal: PortalId }) {
   const { guarantees, currentUser, addToast, signGuaranteeAsApplicant } = useDemo();
+  const { openNewGuarantee } = useNewGuaranteeDrawer();
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [status, setStatus] = useState("all");
@@ -145,7 +147,7 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 border-[#103B63] text-xs font-medium text-[#103B63] hover:bg-[#103B63] hover:text-white"
+                    className="h-7 border-[#093566] text-xs font-medium text-[#093566] hover:bg-[#093566] hover:text-white"
                     onClick={() => {
                       setSignTarget(item);
                       setSignConfirmed(false);
@@ -187,13 +189,7 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
   return (
     <>
       <PageHeader
-        eyebrow={portal === "admin" ? "Network registry" : "Guarantee management"}
         title={title}
-        description={
-          portal === "beneficiary"
-            ? "Monitor coverage, authenticity, and initiate lifecycle actions."
-            : "Search issued guarantees, versions, and related contract references."
-        }
         actions={
           <>
             <Button
@@ -210,13 +206,10 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
               Export
             </Button>
             {portal === "applicant" ? (
-              <Link
-                href="/applicant/applications/new"
-                className={buttonStyles("primary")}
-              >
+              <Button onClick={openNewGuarantee}>
                 <FilePlus2 className="size-4" />
                 New request
-              </Link>
+              </Button>
             ) : null}
           </>
         }
@@ -353,24 +346,24 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
           <span>{filtered.length} records</span>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="size-3.5 text-[#103B63]" />
+            <ShieldCheck className="size-3.5 text-[#093566]" />
             Scoped by role and organization
           </div>
         </div>
       </Card>
 
-      {/* PKI Attestation Modal for Applicant */}
-      <Modal
+      {/* PKI Attestation Drawer for Applicant */}
+      <DetailDrawer
         open={signTarget !== null}
         onClose={() => {
           setSignTarget(null);
           setSignConfirmed(false);
         }}
-        title="Confirm applicant PKI digital signature"
+        title="Confirm applicant PKI signature"
         description={
           signTarget
-            ? `Apply institutional cryptographic signature to ${signTarget.reference} (${signTarget.type})`
-            : ""
+            ? `${signTarget.reference} · ${signTarget.type}`
+            : undefined
         }
         size="lg"
         footer={
@@ -395,7 +388,7 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
           <div className="space-y-5">
             <div className="rounded-lg border border-slate-200 p-4">
               <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-[#103B63]/10 text-[#103B63]">
+                <div className="flex size-10 items-center justify-center rounded-lg bg-[#093566]/10 text-[#093566]">
                   <FileSignature className="size-5" />
                 </div>
                 <div>
@@ -433,7 +426,7 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
 
             <div className="rounded-lg border border-slate-200 bg-white p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                PKI Certificate & Cryptographic Profile
+                Signer profile
               </p>
               <div className="mt-2.5 grid gap-2.5 text-xs sm:grid-cols-2">
                 <div>
@@ -445,12 +438,12 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
                   <p className="font-semibold text-slate-800">{currentUser.title}</p>
                 </div>
                 <div>
-                  <span className="text-slate-400">Certificate Authority:</span>
-                  <p className="font-semibold text-slate-800">Institutional PKI Service (Demo)</p>
+                  <span className="text-slate-400">Authority:</span>
+                  <p className="font-semibold text-slate-800">Institutional PKI Service</p>
                 </div>
                 <div>
                   <span className="text-slate-400">Algorithm & Hash:</span>
-                  <p className="font-mono text-slate-800">RSA-4096 / SHA-256 Digest</p>
+                  <p className="font-mono text-slate-800">RSA-4096 / SHA-256</p>
                 </div>
               </div>
             </div>
@@ -458,12 +451,11 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
             <Checkbox
               checked={signConfirmed}
               onChange={setSignConfirmed}
-              label="I certify and confirm this applicant digital signature for the guarantee instrument"
-              description="Applies cryptographic attestation to counterparty records. This demonstration simulates an enterprise PKI token signing event."
+              label="I certify and confirm this applicant digital signature"
             />
           </div>
         ) : null}
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

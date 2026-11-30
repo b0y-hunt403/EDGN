@@ -44,11 +44,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Account"
-        title="Profile & organization"
-        description="Representative details, organization verification, and preferences."
-      />
+      <PageHeader title="Profile & organization" />
       <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
         <Card className="h-fit">
           <CardContent className="p-6 text-center">
@@ -76,7 +72,7 @@ export function ProfilePage() {
         </Card>
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Representative details" description="Information used for authorized workflow communication." />
+            <CardHeader title="Representative details" />
             <CardContent className="grid gap-5 sm:grid-cols-2">
               <Field label="Full name">
                 <Input value={fullName} onChange={(e) => setFullName(e.target.value)} />
@@ -122,7 +118,7 @@ export function ProfilePage() {
                   const IconComponent = Icon as typeof Check;
                   return (
                     <div key={String(label)} className="rounded-lg border border-slate-200 p-4">
-                      <IconComponent className="size-4 text-[#103B63]" />
+                      <IconComponent className="size-4 text-[#093566]" />
                       <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         {String(label)}
                       </p>

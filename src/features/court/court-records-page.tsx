@@ -154,7 +154,7 @@ function RecordRow({ icon: Icon, tone, title, reference, detail, status, action,
       <div className={"flex size-11 shrink-0 items-center justify-center rounded-lg " + tones[tone]}><Icon className="size-5" /></div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-slate-900">{title}</p>
-        <p className="mt-1 font-mono text-[11px] font-semibold text-[#103B63]">{reference}</p>
+        <p className="mt-1 font-mono text-[11px] font-semibold text-[#093566]">{reference}</p>
         <p className="mt-1 text-xs leading-5 text-slate-500">{detail}</p>
       </div>
       <StatusBadge status={status} />

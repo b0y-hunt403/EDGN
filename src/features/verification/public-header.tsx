@@ -1,20 +1,20 @@
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
 
 export function PublicHeader() {
   return (
     <header className="border-b border-white/10 bg-[#07182C]">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6">
         <Link href="/verify" className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-[10px] border border-white/15 bg-white/10 text-[#8FB7DD]">
-            <ShieldCheck className="size-5" />
+          <div className="flex items-center rounded-lg bg-white px-2.5 py-1.5 shadow-xs">
+            <img
+              src="/ngelp-logo.png"
+              alt="NGELP"
+              className="h-6 w-auto object-contain"
+            />
           </div>
-          <div>
-            <p className="text-base font-bold tracking-[0.12em] text-white">NGELP</p>
-            <p className="text-[9px] uppercase tracking-[0.13em] text-slate-400">
-              Public Verification
-            </p>
-          </div>
+          <p className="hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-300 sm:block">
+            Public Verification
+          </p>
         </Link>
         <nav className="flex items-center gap-1">
           <Link

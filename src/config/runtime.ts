@@ -21,17 +21,22 @@ export interface RuntimeConfig {
   requestTimeoutMs: number;
 }
 
-function readEnv(key: string): string | undefined {
-  const value = process.env[key];
+function nonEmpty(value: string | undefined): string | undefined {
   return value && value.length > 0 ? value : undefined;
 }
 
 export const config: RuntimeConfig = {
-  apiBaseUrl: (readEnv("NEXT_PUBLIC_NGELP_API_BASE_URL") ?? "http://localhost:8080").replace(/\/+$/, ""),
-  oidcIssuer: readEnv("NEXT_PUBLIC_NGELP_OIDC_ISSUER") ?? "http://localhost:8180/realms/ngelp",
-  oidcClientId: readEnv("NEXT_PUBLIC_NGELP_OIDC_CLIENT_ID") ?? "ngelp-web",
-  useDevTokens: readEnv("NEXT_PUBLIC_NGELP_USE_DEV_TOKENS") === "true",
-  requestTimeoutMs: Number(readEnv("NEXT_PUBLIC_NGELP_REQUEST_TIMEOUT_MS") ?? "30000"),
+  apiBaseUrl: (
+    nonEmpty(process.env.NEXT_PUBLIC_NGELP_API_BASE_URL) ?? "http://localhost:8080"
+  ).replace(/\/+$/, ""),
+  oidcIssuer:
+    nonEmpty(process.env.NEXT_PUBLIC_NGELP_OIDC_ISSUER) ?? "http://localhost:8180/realms/ngelp",
+  oidcClientId:
+    nonEmpty(process.env.NEXT_PUBLIC_NGELP_OIDC_CLIENT_ID) ?? "ngelp-web",
+  useDevTokens: nonEmpty(process.env.NEXT_PUBLIC_NGELP_USE_DEV_TOKENS) === "true",
+  requestTimeoutMs: Number(
+    nonEmpty(process.env.NEXT_PUBLIC_NGELP_REQUEST_TIMEOUT_MS) ?? "30000",
+  ),
 };
 
 export const API_BASE_URL = config.apiBaseUrl;

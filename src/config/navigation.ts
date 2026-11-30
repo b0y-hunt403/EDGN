@@ -1,7 +1,6 @@
 import {
   Archive,
   BadgeCheck,
-  Bell,
   Building2,
   ChartNoAxesCombined,
   ClipboardCheck,
@@ -10,7 +9,6 @@ import {
   FileClock,
   FileSignature,
   FileSearch,
-  Fingerprint,
   GitBranch,
   Landmark,
   LayoutDashboard,
@@ -61,19 +59,6 @@ export const navigation: Record<DemoRoleId, NavSection[]> = {
         },
       ],
     },
-    {
-      label: "Account",
-      items: [
-        {
-          label: "Notifications",
-          href: "/applicant/notifications",
-          icon: Bell,
-          badge: "3",
-        },
-        { label: "Profile", href: "/applicant/profile", icon: Building2 },
-        { label: "Security", href: "/applicant/security", icon: Fingerprint },
-      ],
-    },
   ],
   beneficiary: [
     {
@@ -95,18 +80,6 @@ export const navigation: Record<DemoRoleId, NavSection[]> = {
           href: "/beneficiary/documents",
           icon: Archive,
         },
-      ],
-    },
-    {
-      label: "Account",
-      items: [
-        {
-          label: "Notifications",
-          href: "/beneficiary/notifications",
-          icon: Bell,
-          badge: "3",
-        },
-        { label: "Profile", href: "/beneficiary/profile", icon: Building2 },
       ],
     },
   ],
@@ -146,14 +119,7 @@ export const navigation: Record<DemoRoleId, NavSection[]> = {
         { label: "Bank Branches", href: "/bank/admin/branches", icon: Network },
         { label: "Approval Matrix", href: "/bank/admin/approval-matrix", icon: GitBranch },
         { label: "SLA Rules", href: "/bank/admin/sla", icon: Clock3 },
-      ],
-    },
-    {
-      label: "Account",
-      items: [
         { label: "Reports", href: "/bank/reports", icon: ChartNoAxesCombined },
-        { label: "Notifications", href: "/bank/notifications", icon: Bell, badge: "3" },
-        { label: "Profile", href: "/bank/profile", icon: Building2 },
       ],
     },
   ],
@@ -167,13 +133,6 @@ export const navigation: Record<DemoRoleId, NavSection[]> = {
         { label: "Drafts", href: "/bank/drafts", icon: FileClock },
       ],
     },
-    {
-      label: "Account",
-      items: [
-        { label: "Notifications", href: "/bank/notifications", icon: Bell, badge: "3" },
-        { label: "Profile", href: "/bank/profile", icon: Building2 },
-      ],
-    },
   ],
   "bank-checker": [
     {
@@ -182,13 +141,6 @@ export const navigation: Record<DemoRoleId, NavSection[]> = {
         { label: "Dashboard", href: "/bank", icon: LayoutDashboard },
         { label: "Pending Reviews", href: "/bank/pending-reviews", icon: ClipboardCheck },
         { label: "Guarantees", href: "/bank/registry", icon: ShieldCheck },
-      ],
-    },
-    {
-      label: "Account",
-      items: [
-        { label: "Notifications", href: "/bank/notifications", icon: Bell, badge: "3" },
-        { label: "Profile", href: "/bank/profile", icon: Building2 },
       ],
     },
   ],
@@ -200,13 +152,6 @@ export const navigation: Record<DemoRoleId, NavSection[]> = {
         { label: "Pending Approvals", href: "/bank/pending-approvals", icon: BadgeCheck },
         { label: "Digital Signatures", href: "/bank/signatures", icon: FileSignature },
         { label: "Guarantees", href: "/bank/registry", icon: ShieldCheck },
-      ],
-    },
-    {
-      label: "Account",
-      items: [
-        { label: "Notifications", href: "/bank/notifications", icon: Bell, badge: "3" },
-        { label: "Profile", href: "/bank/profile", icon: Building2 },
       ],
     },
   ],

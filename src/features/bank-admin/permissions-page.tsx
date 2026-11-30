@@ -18,21 +18,14 @@ export function BankPermissionsPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Development Bank of Example · User management"
-        title="Role permissions"
-        description="Matrix of bank-level permissions by role and module. Non-editable in the prototype."
-      />
+      <PageHeader title="Role permissions" />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Permission model" value="ABAC" icon={KeyRound} tone="navy" helper="Attribute-based access control" />
         <StatCard label="Roles enforced" value={String(bankRoles.length)} icon={ShieldCheck} tone="teal" />
         <StatCard label="Modules secured" value={String(modules.length)} icon={SlidersHorizontal} tone="amber" />
       </div>
       <Card className="mt-6">
-        <CardHeader
-          title="Permission matrix"
-          description="Checkmarks indicate granted bank-level permissions in the demo configuration."
-        />
+        <CardHeader title="Permission matrix" />
         <CardContent className="p-0">
           <div className="w-full overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-left">

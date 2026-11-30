@@ -151,7 +151,7 @@ export function ApplicantApplicationDetail({
                     key={observation}
                     className="flex gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600"
                   >
-                    <FileCheck2 className="mt-0.5 size-3.5 shrink-0 text-[#103B63]" />
+                    <FileCheck2 className="mt-0.5 size-3.5 shrink-0 text-[#093566]" />
                     {observation}
                   </li>
                 ))}

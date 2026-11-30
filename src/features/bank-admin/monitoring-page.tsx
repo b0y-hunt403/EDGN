@@ -27,7 +27,7 @@ export function GuaranteeMonitoring() {
     .reduce((sum, g) => sum + g.amount, 0);
 
   const donutData = [
-    { label: "Active", value: Math.round((byStatus.ACTIVE / total) * 100), color: "#103B63" },
+    { label: "Active", value: Math.round((byStatus.ACTIVE / total) * 100), color: "#093566" },
     { label: "Pending approval", value: Math.round((byStatus.PENDING_APPROVAL / total) * 100), color: "#D97706" },
     { label: "Pending signature", value: Math.round((byStatus.PENDING_SIGNATURE / total) * 100), color: "#07182C" },
     { label: "Expiring soon", value: Math.round((byStatus.EXPIRING_SOON / total) * 100), color: "#DC2626" },
@@ -46,9 +46,7 @@ export function GuaranteeMonitoring() {
   return (
     <>
       <PageHeader
-        eyebrow="Development Bank of Example · Monitoring"
         title="Guarantee monitoring"
-        description="Live portfolio state and issuance pipeline for the connected demo bank."
         actions={
           <Link href="/bank/registry" className={buttonStyles("outline")}>
             <ShieldCheck className="size-4" />
@@ -64,7 +62,7 @@ export function GuaranteeMonitoring() {
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Card>
-          <CardHeader title="Status distribution" description="Share of the guarantee book by workflow state." />
+          <CardHeader title="Status distribution" />
           <CardContent className="p-6">
             <DonutChart
               data={donutData}
@@ -74,14 +72,14 @@ export function GuaranteeMonitoring() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader title="By guarantee type" description="Issued instruments per product line." />
+          <CardHeader title="By guarantee type" />
           <CardContent className="p-6">
             <BarChart data={byType} />
           </CardContent>
         </Card>
       </div>
       <Card className="mt-6">
-        <CardHeader title="Recent activity" description="Latest signed and registered instruments." />
+        <CardHeader title="Recent activity" />
         <CardContent className="p-0">
           <div className="divide-y divide-slate-100">
             {recent.map((item) => (

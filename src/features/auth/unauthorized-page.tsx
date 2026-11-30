@@ -29,7 +29,7 @@ export function UnauthorizedPage() {
           {user ? (
             <Link
               href={roleHome[user.roleId]}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#103B63] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#164B78]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#093566] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0E447E]"
             >
               <Home className="size-4" />
               Go to my dashboard
@@ -37,7 +37,7 @@ export function UnauthorizedPage() {
           ) : (
             <Link
               href="/login"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#103B63] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#164B78]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#093566] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0E447E]"
             >
               <ArrowLeft className="size-4" />
               Sign in with a different account

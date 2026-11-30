@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Input, Select, Textarea, Checkbox } from "@/components/ui/form-controls";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
@@ -60,9 +60,7 @@ export default function ApplicantClaimsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Claims & disputes"
         title="Claims and disputes"
-        description="Monitor beneficiary demands, decisions, and any escalated disputes handled by the NGELP desk or courts."
         actions={
           <Button
             onClick={() => {
@@ -97,23 +95,15 @@ export default function ApplicantClaimsPage() {
           detailPath={() => "/applicant/disputes"}
         />
       )}
-      <Card className="mt-6">
-        <CardContent className="p-5">
-          <p className="text-xs leading-6 text-slate-500">
-            Dispute and claim events also appear in your notifications and the
-            guarantee timeline when they change the application state.
-          </p>
-        </CardContent>
-      </Card>
 
-      <Modal
+      <DetailDrawer
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={submitted ? "Claim submitted" : "Lodge / submit guarantee claim"}
+        title={submitted ? "Claim submitted" : "Submit guarantee claim"}
         description={
           submitted
-            ? "The issuing bank and beneficiary have been formally notified."
-            : `Step ${step + 1} of 3 · Digital guarantee claim entry`
+            ? undefined
+            : `Step ${step + 1} of 3`
         }
         size="lg"
         footer={
@@ -195,7 +185,7 @@ export default function ApplicantClaimsPage() {
         ) : step === 1 ? (
           <div>
             <div className="flex w-full flex-col items-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-6 py-8 text-center">
-              <FileUp className="size-6 text-[#103B63]" />
+              <FileUp className="size-6 text-[#093566]" />
               <span className="mt-3 text-sm font-semibold text-slate-800">
                 Claim notice & supporting evidence
               </span>
@@ -224,18 +214,17 @@ export default function ApplicantClaimsPage() {
                 <p><span className="text-slate-400">Issuing Bank:</span> <strong className="text-slate-800">Development Bank of Example</strong></p>
               </div>
             </div>
-            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 text-xs leading-5 text-blue-800">
-              The issuing bank will verify the claim conditions and examine the submitted documentation before deciding on settlement.
+            <div className="rounded-lg border border-[#C7D9EC] bg-[#EEF4FA] p-3 text-xs leading-5 text-[#093566]">
+              The issuing bank verifies claim conditions and documentation before settlement.
             </div>
             <Checkbox
               checked={declared}
               onChange={setDeclared}
-              label="I declare that this claim demand is submitted in accordance with the terms of the guarantee"
-              description="Knowingly submitting fraudulent demands will be recorded in the audit trail."
+              label="I declare that this claim demand is accurate and authorized"
             />
           </div>
         )}
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

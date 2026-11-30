@@ -457,9 +457,9 @@ export interface WebhookDelivery {
 export type ManagementCell = string | number | boolean;
 
 export interface ManagementDataset {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   primaryAction: string;
   columns: { key: string; label: string }[];
   rows: Array<Record<string, ManagementCell>>;

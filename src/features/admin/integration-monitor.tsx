@@ -23,9 +23,7 @@ export function IntegrationMonitor() {
   return (
     <>
       <PageHeader
-        eyebrow="Integration operations"
         title="Integration health"
-        description="Bank, identity, signature, and judicial adapter status with telemetry."
         actions={
           <Button
             variant="outline"
@@ -42,7 +40,7 @@ export function IntegrationMonitor() {
         {[
           ["Healthy integrations", "5", CheckCircle2, "text-emerald-700 bg-emerald-50"],
           ["Degraded", "1", Activity, "text-amber-700 bg-amber-50"],
-          ["Maintenance", "1", ServerCog, "text-blue-700 bg-blue-50"],
+          ["Maintenance", "1", ServerCog, "text-[#093566] bg-[#EEF4FA]"],
         ].map(([label, value, Icon, style]) => {
           const IconComponent = Icon as typeof Activity;
           return (

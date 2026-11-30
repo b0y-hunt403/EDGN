@@ -107,9 +107,7 @@ export function SignatureList() {
   return (
     <>
       <PageHeader
-        eyebrow="Authorized issuance · Digital signatures"
         title="Digital signature manager"
-        description="Signer-certified records for issued guarantees and amendments. Prototype only — no real INSA PKI integration is simulated."
         actions={
           <Button
             variant="outline"
@@ -137,7 +135,7 @@ export function SignatureList() {
       <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#103B63]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#093566]">
               Digital Signature & Attestation Lifecycle
             </p>
             <p className="text-xs text-slate-500">
@@ -155,7 +153,7 @@ export function SignatureList() {
             <span className="text-slate-400">→</span>
             <span className="rounded bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">Signed</span>
             <span className="text-slate-400">→</span>
-            <span className="rounded bg-[#103B63]/10 px-2 py-1 font-semibold text-[#103B63]">Guarantee Activated</span>
+            <span className="rounded bg-[#093566]/10 px-2 py-1 font-semibold text-[#093566]">Guarantee Activated</span>
           </div>
         </div>
       </div>
@@ -261,7 +259,7 @@ export function SignatureList() {
           <div className="space-y-5">
             <div className="rounded-lg border border-slate-200 p-4">
               <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-[#103B63]/10 text-[#103B63]">
+                <div className="flex size-10 items-center justify-center rounded-lg bg-[#093566]/10 text-[#093566]">
                   <FileSignature className="size-5" />
                 </div>
                 <div>

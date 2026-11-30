@@ -41,9 +41,7 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
     return (
       <>
         <PageHeader
-          eyebrow="Risk & reporting"
           title={view === "exposure" ? "Contract exposure" : "Guarantee reporting"}
-          description="Operational portfolio analytics using the role-authorized demonstration dataset."
           actions={
             <Button
               variant="outline"
@@ -105,9 +103,7 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
     return (
       <>
         <PageHeader
-          eyebrow="Collateral & reserve"
           title="Collateral coordination"
-          description="Track reserve requests and confirmations. The bank core remains the financial system of record."
           actions={
             <Button variant="outline">
               <RefreshCw className="size-4" />
@@ -119,7 +115,7 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
           {applications.slice(0, 5).map((item) => (
             <Card key={item.id}>
               <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center">
-                <div className="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+                <div className="flex size-11 items-center justify-center rounded-lg bg-[#EEF4FA] text-[#093566]">
                   <CircleDollarSign className="size-5" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -146,11 +142,7 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
   if (view === "instructions") {
     return (
       <>
-        <PageHeader
-          eyebrow="Authorized judicial communication"
-          title="Court instructions"
-          description="Authenticated instructions are recorded separately from bank execution status."
-        />
+        <PageHeader title="Court instructions" />
         <Card>
           <CardContent className="p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
@@ -184,11 +176,7 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
   if (view === "history") {
     return (
       <>
-        <PageHeader
-          eyebrow="Authorization history"
-          title="Approval & issuance history"
-          description="A traceable view of completed bank decisions and issued guarantee records."
-        />
+        <PageHeader title="Approval & issuance history" />
         <Card className="overflow-hidden">
           {guarantees.slice(0, 7).map((item) => (
             <div key={item.id} className="flex items-center gap-4 border-b border-slate-100 px-5 py-4 last:border-0">
@@ -236,11 +224,7 @@ export function BankOperationsPage({ view }: { view: BankOperationsView }) {
   ];
   return (
     <>
-      <PageHeader
-        eyebrow="Operations monitoring"
-        title="Operational alerts"
-        description="SLA, integration, fraud, collateral, and workflow attention requiring bank action."
-      />
+      <PageHeader title="Operational alerts" />
       <div className="grid gap-4">
         {alerts.map((item) => (
           <Card key={item.title}>

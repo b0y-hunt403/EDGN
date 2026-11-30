@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CalendarDays, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/form-controls";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { guaranteeService } from "@/services/guarantee.service";
 import { useDemo } from "@/store/demo-store";
 import type { Guarantee } from "@/types";
@@ -49,15 +49,11 @@ export function LifecycleDialog({
   };
 
   return (
-    <Modal
+    <DetailDrawer
       open={open}
       onClose={onClose}
       title={"Request " + kind.toLowerCase()}
-      description={
-        guarantee.reference +
-        " · Current status " +
-        guarantee.status.replaceAll("_", " ").toLowerCase()
-      }
+      description={guarantee.reference}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -88,11 +84,7 @@ export function LifecycleDialog({
             </Field>
           </div>
         ) : null}
-        <Field
-          label="Reason"
-          required
-          hint="This statement becomes part of the auditable request record."
-        >
+        <Field label="Reason" required>
           <Textarea
             value={reason}
             onChange={(event) => setReason(event.target.value)}
@@ -101,9 +93,9 @@ export function LifecycleDialog({
         </Field>
         <button
           type="button"
-          className="flex w-full items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-left hover:border-[#103B63]/50 hover:bg-[#EFF6FC]"
+          className="flex w-full items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-left hover:border-[#093566]/50 hover:bg-[#EEF4FA]"
         >
-          <div className="flex size-9 items-center justify-center rounded-lg bg-white text-[#103B63] shadow-sm">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-white text-[#093566] shadow-sm">
             <FileUp className="size-4" />
           </div>
           <div>
@@ -111,11 +103,11 @@ export function LifecycleDialog({
               Add supporting document
             </p>
             <p className="mt-0.5 text-xs text-slate-500">
-              PDF, DOCX, JPG or PNG · demonstration interaction
+              PDF, DOCX, JPG or PNG
             </p>
           </div>
         </button>
       </div>
-    </Modal>
+    </DetailDrawer>
   );
 }

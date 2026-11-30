@@ -15,31 +15,31 @@ export function PageHeader({
   breadcrumbs?: string[];
 }) {
   return (
-    <div className="mb-6">
+    <div className="mb-5">
       {breadcrumbs && breadcrumbs.length > 0 ? (
-        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-500">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#667085]">
           {breadcrumbs.map((item, index) => (
             <span key={item} className="flex items-center gap-1.5">
               {index > 0 ? <ChevronRight className="size-3" /> : null}
-              <span className={index === breadcrumbs.length - 1 ? "text-slate-700" : ""}>
+              <span className={index === breadcrumbs.length - 1 ? "text-[#344054]" : ""}>
                 {item}
               </span>
             </span>
           ))}
         </div>
       ) : null}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           {eyebrow ? (
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#103B63]">
+            <p className="mb-1 text-[11.5px] font-medium text-[#667085]">
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
+          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#101828] sm:text-[24px]">
             {title}
           </h1>
           {description ? (
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
+            <p className="mt-1 max-w-3xl text-[13px] leading-5 text-[#667085]">
               {description}
             </p>
           ) : null}

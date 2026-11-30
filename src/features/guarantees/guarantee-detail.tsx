@@ -21,6 +21,7 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Modal } from "@/components/ui/modal";
 import { Checkbox } from "@/components/ui/form-controls";
 import { PageHeader } from "@/components/shared/page-header";
@@ -158,13 +159,13 @@ export function GuaranteeDetail({
                   className={cn(
                     "relative h-12 whitespace-nowrap px-4 text-xs font-semibold transition",
                     tab === item.id
-                      ? "text-[#103B63]"
+                      ? "text-[#093566]"
                       : "text-slate-500 hover:text-slate-900",
                   )}
                 >
                   {item.label}
                   {tab === item.id ? (
-                    <span className="absolute inset-x-3 bottom-0 h-0.5 bg-[#103B63]" />
+                    <span className="absolute inset-x-3 bottom-0 h-0.5 bg-[#093566]" />
                   ) : null}
                 </button>
               ))}
@@ -175,7 +176,7 @@ export function GuaranteeDetail({
                 <CardContent className="border-b border-slate-100 p-5 sm:p-6">
                   <div className="mb-6 flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="text-xs font-semibold text-[#103B63]">
+                      <p className="text-xs font-semibold text-[#093566]">
                         {guarantee.type}
                       </p>
                       <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-950">
@@ -378,7 +379,7 @@ export function GuaranteeDetail({
         <div className="space-y-5">
           <Card className="overflow-hidden">
             <CardContent className="flex flex-col items-center px-5 py-6 text-center">
-              <div className="flex size-11 items-center justify-center rounded-full border border-[#103B63]/20 bg-[#EFF6FC] text-[#103B63]">
+              <div className="flex size-11 items-center justify-center rounded-full border border-[#093566]/20 bg-[#EEF4FA] text-[#093566]">
                 <ShieldCheck className="size-5" />
               </div>
               <h2 className="mt-3 text-sm font-semibold text-slate-900">Digitally verified</h2>
@@ -393,7 +394,7 @@ export function GuaranteeDetail({
               </p>
               <Link
                 href={"/verify/" + guarantee.verificationReference}
-                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#103B63] hover:underline"
+                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#093566] hover:underline"
               >
                 Open public verification
                 <ExternalLink className="size-3" />
@@ -446,7 +447,7 @@ export function GuaranteeDetail({
             <CardHeader title="Signature integrity" />
             <CardContent className="space-y-3">
               <div className="flex items-center gap-3">
-                <Stamp className="size-4 text-[#103B63]" />
+                <Stamp className="size-4 text-[#093566]" />
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
                     Signature valid
@@ -457,7 +458,7 @@ export function GuaranteeDetail({
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <LockKeyhole className="size-4 text-[#103B63]" />
+                <LockKeyhole className="size-4 text-[#093566]" />
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
                     Document unchanged
@@ -468,7 +469,7 @@ export function GuaranteeDetail({
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <QrCode className="size-4 text-[#103B63]" />
+                <QrCode className="size-4 text-[#093566]" />
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
                     Verification active
@@ -492,20 +493,14 @@ export function GuaranteeDetail({
         />
       ) : null}
 
-      <Modal
+      <DetailDrawer
         open={signing}
         onClose={() => {
           setSigning(false);
           setSignConfirmed(false);
         }}
         title="Confirm and sign as applicant"
-        description={
-          "PKI-style attestation for " +
-          guarantee.reference +
-          " · " +
-          guarantee.type +
-          "."
-        }
+        description={guarantee.reference + " · " + guarantee.type}
         size="lg"
         footer={
           <>
@@ -535,7 +530,7 @@ export function GuaranteeDetail({
         <div className="space-y-5">
           <div className="rounded-lg border border-slate-200 p-4">
             <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-[#103B63]/10 text-[#103B63]">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-[#093566]/10 text-[#093566]">
                 <FileSignature className="size-5" />
               </div>
               <div>
@@ -555,19 +550,13 @@ export function GuaranteeDetail({
             <p><span className="text-slate-400">Issuing bank:</span> <strong className="text-slate-800">{guarantee.bank}</strong></p>
             <p><span className="text-slate-400">Expiry:</span> <strong className="text-slate-800">{guarantee.expiryDate}</strong></p>
           </div>
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 text-xs leading-5 text-emerald-800">
-            <ShieldCheck className="mr-1 inline size-4 align-text-bottom" />
-            The prototype demonstrates a PKI-style confirm signature. No real
-            certificate authority, INSA, or trust provider is contacted.
-          </div>
           <Checkbox
             checked={signConfirmed}
             onChange={setSignConfirmed}
             label="I confirm this applicant signature is authorized for this guarantee"
-            description="Reviewing and attesting does not alter the bank's issued guarantee record."
           />
         </div>
-      </Modal>
+      </DetailDrawer>
       <Modal
         open={showingCertificate}
         onClose={() => setShowingCertificate(false)}

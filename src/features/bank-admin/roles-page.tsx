@@ -11,11 +11,7 @@ export function BankRolesPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Development Bank of Example · User management"
-        title="Bank roles"
-        description="Role definitions governing who can create, review, approve, and sign guarantee records."
-      />
+      <PageHeader title="Bank roles" />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Defined roles" value={String(bankRoles.length)} icon={UserRoundCog} tone="navy" />
         <StatCard label="Assigned users" value={String(bankRoles.reduce((sum, role) => sum + role.userCount, 0))} icon={Users} tone="teal" />
@@ -39,7 +35,7 @@ export function BankRolesPage() {
                 {role.permissions.map((permission) => (
                   <span
                     key={permission}
-                    className="rounded-md bg-[#103B63]/10 px-2 py-0.5 text-[11px] font-semibold text-[#103B63]"
+                    className="rounded-md bg-[#093566]/10 px-2 py-0.5 text-[11px] font-semibold text-[#093566]"
                   >
                     {permission}
                   </span>

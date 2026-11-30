@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { ChevronLeft, HelpCircle, LogOut, X } from "lucide-react";
+import { PanelLeft, X } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { navigation } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 import { useDemo } from "@/store/demo-store";
-import { useAuth } from "@/store/auth-store";
+import { useNewGuaranteeDrawer } from "@/store/drawer-store";
+
+const DRAWER_ROUTES = new Set(["/applicant/applications/new", "/bank/create"]);
 
 export function Sidebar({
   open,
@@ -23,42 +24,44 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const { role } = useDemo();
-  const { logout } = useAuth();
+  const { openNewGuarantee } = useNewGuaranteeDrawer();
   const sections = navigation[role];
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  async function handleLogout() {
-    setLoggingOut(true);
-    await logout();
-    window.location.href = "/login";
-  }
 
   return (
     <>
       {open ? (
         <button
-          className="fixed inset-0 z-40 bg-slate-950/45 lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-[1px] lg:hidden"
           onClick={onClose}
           aria-label="Close navigation"
         />
       ) : null}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/5 bg-[#07182C] text-slate-200 shadow-2xl transition-[width,transform] duration-200 lg:translate-x-0 lg:shadow-none",
-          open ? "translate-x-0" : "-translate-x-full",
-          collapsed ? "lg:w-[76px]" : "w-[268px] lg:w-[248px]",
+          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[#EAECF0] bg-white text-[#475467] transition-[width,transform] duration-200 lg:translate-x-0",
+          open ? "translate-x-0 shadow-xl" : "-translate-x-full lg:shadow-none",
+          collapsed ? "lg:w-[72px]" : "w-[260px] lg:w-[244px]",
         )}
       >
         <div
           className={cn(
-            "flex h-[72px] shrink-0 items-center border-b border-white/8 px-5",
-            collapsed ? "lg:justify-center lg:px-3" : "justify-between",
+            "flex h-16 shrink-0 items-center border-b border-[#F2F4F7] px-4",
+            collapsed ? "lg:justify-center lg:px-2" : "justify-between",
           )}
         >
           <Brand compact={collapsed} />
           <button
             type="button"
-            className="flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
+            onClick={onToggleCollapsed}
+            className="hidden size-8 items-center justify-center rounded-lg text-[#667085] transition hover:bg-[#F2F4F7] hover:text-[#101828] lg:flex"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <PanelLeft className="size-[17px]" />
+          </button>
+          <button
+            type="button"
+            className="flex size-8 items-center justify-center rounded-lg text-[#667085] hover:bg-[#F2F4F7] hover:text-[#101828] lg:hidden"
             onClick={onClose}
             aria-label="Close sidebar"
           >
@@ -66,16 +69,18 @@ export function Sidebar({
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
+        <nav className="flex-1 overflow-y-auto px-3 py-3">
           {sections.map((section, sectionIndex) => (
             <div
               key={section.label ?? String(sectionIndex)}
-              className={sectionIndex > 0 ? "mt-6" : ""}
+              className={cn(
+                sectionIndex > 0 && "mt-3 border-t border-[#F2F4F7] pt-3",
+              )}
             >
               {section.label ? (
                 <p
                   className={cn(
-                    "mb-2 px-3 text-[9px] font-bold uppercase tracking-[0.16em] text-slate-500",
+                    "mb-1.5 px-2.5 text-[10.5px] font-medium tracking-[0.04em] text-[#98A2B3]",
                     collapsed && "lg:hidden",
                   )}
                 >
@@ -88,33 +93,57 @@ export function Sidebar({
                     pathname === item.href ||
                     (item.href !== "/" && pathname.startsWith(item.href + "/"));
                   const Icon = item.icon;
+                  const isNumericBadge = item.badge && /^\d+$/.test(item.badge);
+                  const isDrawerItem = DRAWER_ROUTES.has(item.href);
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       title={collapsed ? item.label : undefined}
-                      onClick={onClose}
+                      onClick={(event) => {
+                        if (isDrawerItem) {
+                          event.preventDefault();
+                          openNewGuarantee();
+                        }
+                        onClose();
+                      }}
                       className={cn(
-                        "group flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition",
+                        "group relative flex h-9.5 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition",
                         active
-                          ? "bg-white/11 text-white shadow-[inset_3px_0_0_#8FB7DD]"
-                          : "text-slate-400 hover:bg-white/6 hover:text-slate-100",
+                          ? "bg-[#EEF4FA] font-semibold text-[#093566]"
+                          : "font-medium text-[#475467] hover:bg-[#F9FAFB] hover:text-[#101828]",
                         collapsed && "lg:justify-center lg:px-2",
                       )}
                     >
+                      {active && !collapsed ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#093566]"
+                        />
+                      ) : null}
                       <Icon
                         className={cn(
-                          "size-[17px] shrink-0",
-                          active ? "text-[#8FB7DD]" : "text-slate-500 group-hover:text-slate-300",
+                          "size-[17px] shrink-0 transition",
+                          active
+                            ? "text-[#093566]"
+                            : "text-[#667085] group-hover:text-[#344054]",
                         )}
                       />
-                      <span className={cn("min-w-0 flex-1 truncate", collapsed && "lg:hidden")}>
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 truncate",
+                          collapsed && "lg:hidden",
+                        )}
+                      >
                         {item.label}
                       </span>
                       {item.badge ? (
                         <span
                           className={cn(
-                            "rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300",
+                            "rounded-full px-2 py-0.5 text-[10.5px] font-semibold",
+                            isNumericBadge
+                              ? "bg-[#ECFDF3] text-[#027A48]"
+                              : "bg-[#F2F4F7] text-[#667085]",
                             collapsed && "lg:hidden",
                           )}
                         >
@@ -128,44 +157,6 @@ export function Sidebar({
             </div>
           ))}
         </nav>
-
-        <div className="border-t border-white/8 p-3">
-          <Link
-            href="/help"
-            className={cn(
-              "flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-medium text-slate-400 hover:bg-white/6 hover:text-white",
-              collapsed && "lg:justify-center lg:px-2",
-            )}
-          >
-            <HelpCircle className="size-[17px]" />
-            <span className={cn(collapsed && "lg:hidden")}>Help & guidance</span>
-          </Link>
-          <button
-            type="button"
-            disabled={loggingOut}
-            onClick={handleLogout}
-            className={cn(
-              "mt-1 flex h-9 w-full items-center gap-3 rounded-lg px-3 text-xs font-medium text-slate-400 hover:bg-white/6 hover:text-white disabled:opacity-50",
-              collapsed && "lg:justify-center lg:px-2",
-            )}
-          >
-            <LogOut className="size-[17px]" />
-            <span className={cn(collapsed && "lg:hidden")}>Sign out</span>
-          </button>
-          <button
-            type="button"
-            onClick={onToggleCollapsed}
-            className={cn(
-              "mt-1 hidden h-9 w-full items-center gap-3 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-white/6 hover:text-slate-300 lg:flex",
-              collapsed && "justify-center px-2",
-            )}
-          >
-            <ChevronLeft
-              className={cn("size-[17px] transition", collapsed && "rotate-180")}
-            />
-            <span className={cn(collapsed && "hidden")}>Collapse navigation</span>
-          </button>
-        </div>
       </aside>
     </>
   );

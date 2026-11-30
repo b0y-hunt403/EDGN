@@ -19,9 +19,7 @@ export function NotificationsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Communication center"
         title="Notifications"
-        description="Workflow, expiry, security, and integration notices for your current role."
         actions={
           <Button
             variant="outline"
@@ -46,7 +44,7 @@ export function NotificationsPage() {
                 onClick={() => markNotificationRead(item.id)}
                 className={cn(
                   "flex w-full gap-4 px-5 py-4 text-left transition hover:bg-slate-50",
-                  !item.read && "bg-[#EFF6FC]/70",
+                  !item.read && "bg-[#EEF4FA]/70",
                 )}
               >
                 <div
@@ -57,7 +55,7 @@ export function NotificationsPage() {
                       : item.category === "security"
                         ? "bg-slate-100 text-slate-700"
                         : item.category === "integration"
-                          ? "bg-blue-50 text-blue-700"
+                          ? "bg-[#EEF4FA] text-[#093566]"
                           : "bg-emerald-50 text-emerald-700",
                   )}
                 >
@@ -67,7 +65,7 @@ export function NotificationsPage() {
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-semibold text-slate-900">{item.title}</p>
                     {!item.read ? (
-                      <span className="rounded bg-[#103B63]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#103B63]">
+                      <span className="rounded bg-[#093566]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#093566]">
                         Unread
                       </span>
                     ) : null}

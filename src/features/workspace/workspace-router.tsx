@@ -73,6 +73,7 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (first === "disputes") return <DisputesPage portal="beneficiary" />;
     if (first === "notifications") return <NotificationsPage />;
     if (first === "profile") return <ProfilePage />;
+    if (first === "security") return <SecurityPage />;
   }
 
   if (portal === "bank") {
@@ -107,6 +108,7 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (first === "reports") return <BankOperationsPage view="reports" />;
     if (first === "notifications") return <NotificationsPage />;
     if (first === "profile") return <ProfilePage />;
+    if (first === "security") return <SecurityPage />;
   }
 
   if (portal === "admin") {
@@ -118,6 +120,9 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (first === "webhooks") return <WebhookMonitor />;
     if (first === "audit") return <AuditPage />;
     if (first === "reports") return <AdminReportsPage />;
+    if (first === "notifications") return <NotificationsPage />;
+    if (first === "profile") return <ProfilePage />;
+    if (first === "security") return <SecurityPage />;
     if (["organizations", "users", "roles", "banks", "branches", "guarantee-types", "templates", "rules", "approvals", "sla", "notifications", "fraud", "api-clients", "feature-flags"].includes(first)) return <ManagementPage datasetKey={first} />;
   }
 

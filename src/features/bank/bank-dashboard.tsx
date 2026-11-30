@@ -13,50 +13,52 @@ import {
   ShieldCheck,
   Stamp,
 } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable, type DataColumn } from "@/components/shared/data-table";
 import { StatusBadge, PriorityBadge } from "@/components/ui/status-badge";
-import { DonutChart, BarChart } from "@/components/shared/charts";
-import { PageHeader } from "@/components/shared/page-header";
-import { guaranteeTypeDistribution, bankExposure } from "@/mocks/dashboard";
+import {
+  ActivityBarCard,
+  AnalyticsHeroCard,
+  DashboardToolbar,
+  TargetGaugeCard,
+} from "@/components/shared/dashboard-widgets";
+import {
+  issuanceTrendSeries,
+  monthlyIssuance,
+} from "@/mocks/dashboard";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
 import type { Application } from "@/types";
 
 export function BankDashboard() {
-  const { role, currentUser, applications, guarantees, claims } = useDemo();
+  const { role, applications, guarantees, claims } = useDemo();
   const router = useRouter();
   const roleConfig =
     role === "bank-approver"
       ? {
-          title: "Authorization overview",
-          description: "Review approved guarantee records awaiting final signature.",
+          title: "Dashboard",
           queue: "Signature queue",
           queueHref: "/bank/signatures",
           statuses: ["APPROVED", "PENDING_SIGNATURE"],
         }
       : role === "bank-checker"
         ? {
-            title: "Credit approval overview",
-            description: "Review prepared guarantee applications and approval exposure.",
+            title: "Dashboard",
             queue: "Approval queue",
             queueHref: "/bank/pending-reviews",
             statuses: ["PENDING_CHECKER"],
           }
         : role === "bank-admin"
           ? {
-              title: "Bank administration overview",
-              description:
-                "Bank configuration, guarantee operations, and user management at a glance.",
-              queue: "Platform overview",
+              title: "Dashboard",
+              queue: "All guarantees",
               queueHref: "/bank/admin/guarantees",
               statuses: ["SUBMITTED", "UNDER_REVIEW", "MORE_INFORMATION_REQUIRED"],
             }
           : {
-              title: "Guarantee operations overview",
-              description: "Prioritized maker work, applicant information, and SLA attention.",
+              title: "Dashboard",
               queue: "Open work queue",
               queueHref: "/bank/my-guarantees",
               statuses: ["SUBMITTED", "UNDER_REVIEW", "MORE_INFORMATION_REQUIRED"],
@@ -70,10 +72,10 @@ export function BankDashboard() {
       render: (item) => (
         <div>
           <div className="flex items-center gap-2">
-            <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
+            <p className="font-mono text-xs font-semibold text-[#101828]">{item.reference}</p>
             <PriorityBadge priority={item.priority} />
           </div>
-          <p className="mt-0.5 text-[11px] text-slate-400">{item.type}</p>
+          <p className="mt-0.5 text-[11px] text-[#667085]">{item.type}</p>
         </div>
       ),
     },
@@ -82,8 +84,8 @@ export function BankDashboard() {
       header: "Applicant / beneficiary",
       render: (item) => (
         <div>
-          <p className="font-semibold text-slate-800">{item.applicant}</p>
-          <p className="mt-0.5 max-w-60 truncate text-[11px] text-slate-400">
+          <p className="font-medium text-[#101828]">{item.applicant}</p>
+          <p className="mt-0.5 max-w-60 truncate text-[11px] text-[#667085]">
             {item.beneficiary}
           </p>
         </div>
@@ -93,7 +95,9 @@ export function BankDashboard() {
       key: "amount",
       header: "Amount",
       render: (item) => (
-        <span className="font-mono text-xs font-semibold">{formatMoney(item.amount)}</span>
+        <span className="font-mono text-xs font-semibold text-[#101828] tabular-nums">
+          {formatMoney(item.amount)}
+        </span>
       ),
     },
     {
@@ -107,10 +111,10 @@ export function BankDashboard() {
       render: (item) => (
         <span
           className={
-            "text-xs font-semibold " +
+            "text-xs font-semibold tabular-nums " +
             (item.sla.startsWith("00") || item.sla.startsWith("01")
-              ? "text-rose-700"
-              : "text-slate-600")
+              ? "text-[#B42318]"
+              : "text-[#475467]")
           }
         >
           {item.sla}
@@ -141,28 +145,34 @@ export function BankDashboard() {
   const activeGuaranteesCount = guarantees.filter((g) => g.status === "ACTIVE").length;
 
   return (
-    <>
-      <PageHeader
-        eyebrow={`${currentUser.organization} · Guarantee Operations`}
+    <div className="space-y-5">
+      <DashboardToolbar
         title={roleConfig.title}
-        description={roleConfig.description}
-        actions={
+        secondaryAction={
+          <Link href="/bank/registry" className={buttonStyles("outline")}>
+            Registry
+          </Link>
+        }
+        primaryAction={
           <Link href={roleConfig.queueHref} className={buttonStyles("primary")}>
             <ListChecks className="size-4" />
             {roleConfig.queue}
           </Link>
         }
       />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Applications awaiting review"
+          label="Awaiting review"
           value={String(awaitingReviewCount)}
+          change="14.1%"
+          trend="up"
           helper={`${applications.length} total applications`}
           icon={ListChecks}
           tone="navy"
         />
         <StatCard
-          label="Pending checker approval"
+          label="Pending checker"
           value={String(pendingCheckerCount)}
           helper={formatMoney(pendingCheckerValue, "ETB", true) + " total"}
           icon={ClipboardCheck}
@@ -171,6 +181,8 @@ export function BankDashboard() {
         <StatCard
           label="Pending signatures"
           value={String(pendingSignaturesCount)}
+          change={pendingSignaturesCount > 0 ? "SLA active" : "Clear"}
+          trend={pendingSignaturesCount > 0 ? "down" : "up"}
           helper="Awaiting authorized signatory"
           icon={Stamp}
           tone="rose"
@@ -178,23 +190,60 @@ export function BankDashboard() {
         <StatCard
           label="Active guarantees"
           value={String(activeGuaranteesCount)}
+          change="6.8%"
+          trend="up"
           helper={`${guarantees.length} registry records`}
           icon={ShieldCheck}
           tone="teal"
         />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_340px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.85fr)]">
+        <AnalyticsHeroCard
+          title="Issued portfolio exposure"
+          heroValue="ETB 2.86B"
+          delta="18.4%"
+          deltaPositive
+          deltaLabel="vs. last month"
+          trendData={issuanceTrendSeries}
+          currentLabel="This month"
+          previousLabel="Last month"
+          valueFormatter={(val) => `${val} instruments`}
+          breakdownTitle="Exposure by guarantee type"
+          moreHref="/bank/reports"
+          segments={[
+            { label: "Performance", value: "38%", color: "#093566" },
+            { label: "Advance payment", value: "25%", color: "#22C55E" },
+            { label: "Payment & bid", value: "37%", color: "#F59E0B" },
+          ]}
+        />
+
+        <div className="grid gap-5">
+          <ActivityBarCard
+            title="Monthly issuance"
+            data={monthlyIssuance}
+            moreHref="/bank/reports"
+          />
+          <TargetGaugeCard
+            title="SLA compliance rate"
+            percentage={92}
+            subtitle="On track for 95% target"
+            actionLabel="Show details"
+            actionHref={roleConfig.queueHref}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.85fr)]">
         <Card className="overflow-hidden">
           <CardHeader
             title={roleConfig.queue}
-            description="Highest-priority records for your current demonstration role."
             action={
               <Link
                 href={roleConfig.queueHref}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63]"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#093566] hover:underline"
               >
-                View all <ArrowRight className="size-3" />
+                View all <ArrowRight className="size-3.5" />
               </Link>
             }
           />
@@ -203,69 +252,52 @@ export function BankDashboard() {
             columns={columns}
             getRowKey={(item) => item.id}
             onRowClick={(item) => router.push(routeFor(item))}
+            compact
           />
         </Card>
-        <Card>
+
+        <Card className="overflow-hidden">
           <CardHeader title="Operational attention" />
-          <CardContent className="space-y-3">
+          <div className="divide-y divide-[#F2F4F7]">
             {[
               {
                 title: "Signature SLA approaching",
-                detail: "APP-2026-00937 · 48 minutes",
+                detail: "APP-2026-00937 · 48 minutes remaining",
                 icon: FileClock,
-                tone: "bg-rose-50 text-rose-700",
+                tone: "bg-[#FEF3F2] text-[#B42318]",
               },
               {
                 title: "Collateral response pending",
                 detail: "3 requests awaiting core confirmation",
                 icon: CircleDollarSign,
-                tone: "bg-amber-50 text-amber-700",
+                tone: "bg-[#FFFAEB] text-[#B54708]",
               },
               {
                 title: "Claims awaiting decision",
                 detail: claims.length + " active claim records",
                 icon: ReceiptText,
-                tone: "bg-blue-50 text-blue-700",
+                tone: "bg-[#EEF4FA] text-[#093566]",
               },
               {
                 title: "Adapter latency alert",
                 detail: "Bank of Abyssinia · 1.4 s",
                 icon: AlertTriangle,
-                tone: "bg-violet-50 text-violet-700",
+                tone: "bg-[#F4F3FF] text-[#6941C6]",
               },
             ].map((item) => (
-              <div key={item.title} className="flex gap-3 rounded-lg border border-slate-200 p-3">
-                <div className={"flex size-9 shrink-0 items-center justify-center rounded-lg " + item.tone}>
+              <div key={item.title} className="flex items-start gap-3 px-5 py-3.5">
+                <div className={"flex size-8 shrink-0 items-center justify-center rounded-lg " + item.tone}>
                   <item.icon className="size-4" />
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-900">{item.title}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">{item.detail}</p>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#101828]">{item.title}</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#667085]">{item.detail}</p>
                 </div>
               </div>
             ))}
-          </CardContent>
+          </div>
         </Card>
       </div>
-
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Card>
-          <CardHeader title="Outstanding exposure by type" />
-          <CardContent>
-            <DonutChart
-              data={guaranteeTypeDistribution}
-              centerLabel="Total"
-              centerValue="ETB 2.86B"
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader title="Network exposure comparison" description="Top participating banks in the demo registry." />
-          <CardContent>
-            <BarChart data={bankExposure} />
-          </CardContent>
-        </Card>
-      </div>
-    </>
+    </div>
   );
 }

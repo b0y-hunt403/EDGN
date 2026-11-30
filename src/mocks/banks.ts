@@ -9,7 +9,7 @@ export const banks: Bank[] = [
     branches: 1948,
     integrationStatus: "Healthy",
     responseTime: "182 ms",
-    logoTone: "#103B63",
+    logoTone: "#093566",
   },
   {
     id: "bank-awash",

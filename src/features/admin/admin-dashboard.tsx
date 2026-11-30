@@ -10,15 +10,21 @@ import {
   Landmark,
   LockKeyhole,
   Network,
+  ScrollText,
   ServerCog,
   ShieldCheck,
 } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
+import { buttonStyles } from "@/components/ui/button";
 import { StatCard } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { DonutChart, VerticalBars } from "@/components/shared/charts";
-import { PageHeader } from "@/components/shared/page-header";
-import { guaranteeStatusDistribution, monthlyIssuance } from "@/mocks/dashboard";
+import {
+  ActivityBarCard,
+  AnalyticsHeroCard,
+  DashboardToolbar,
+  TargetGaugeCard,
+} from "@/components/shared/dashboard-widgets";
+import { issuanceTrendSeries, monthlyIssuance } from "@/mocks/dashboard";
 import { useDemo } from "@/store/demo-store";
 
 export function AdminDashboard() {
@@ -33,24 +39,33 @@ export function AdminDashboard() {
   const degradedIntegrations = integrations.filter(
     (item) => item.status !== "Healthy",
   ).length;
+  const healthyAdapters = banks.filter((b) => b.integrationStatus === "Healthy").length;
+  const healthRate = banks.length ? Math.round((healthyAdapters / banks.length) * 100) : 96;
 
   return (
-    <>
-      <PageHeader
-        eyebrow="NGELP platform operations"
-        title="Network operations overview"
-        description="System health, institutional participation, guarantee registry, integration, and security posture."
-        actions={
-          <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-            <Check className="size-3.5 text-emerald-700" />
-            Core registry services operational
-          </div>
+    <div className="space-y-5">
+      <DashboardToolbar
+        title="Dashboard"
+        secondaryAction={
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#ABEFC6] bg-[#ECFDF3] px-3 text-[12px] font-medium text-[#027A48]">
+            <Check className="size-3.5" />
+            Core services operational
+          </span>
+        }
+        primaryAction={
+          <Link href="/admin/audit" className={buttonStyles("primary")}>
+            <ScrollText className="size-4" />
+            Audit logs
+          </Link>
         }
       />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Registered institutions"
           value={String(totalInstitutions)}
+          change="4.8%"
+          trend="up"
           helper={
             pendingInstitutions > 0
               ? `${pendingInstitutions} awaiting verification`
@@ -62,13 +77,15 @@ export function AdminDashboard() {
         <StatCard
           label="Participating banks"
           value={String(banks.length)}
-          helper={`${banks.filter((b) => b.integrationStatus === "Healthy").length} healthy adapters`}
+          helper={`${healthyAdapters} healthy adapters`}
           icon={Landmark}
           tone="teal"
         />
         <StatCard
           label="Active guarantees"
           value={String(activeGuarantees.length)}
+          change="15.5%"
+          trend="up"
           helper={`${activeExposure > 0 ? "ETB " + (activeExposure / 1_000_000).toFixed(2) + "M" : "ETB 0"} active value`}
           icon={ShieldCheck}
           tone="teal"
@@ -76,50 +93,72 @@ export function AdminDashboard() {
         <StatCard
           label="Integration alerts"
           value={String(degradedIntegrations)}
+          trend={degradedIntegrations > 0 ? "down" : "up"}
+          change={degradedIntegrations > 0 ? `${degradedIntegrations} alert` : "Healthy"}
           helper={`${auditLogs.length} audit events recorded`}
           icon={AlertTriangle}
           tone="rose"
         />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-        <Card>
-          <CardHeader title="Monthly issuance trend" description="Successfully issued registry records." />
-          <CardContent>
-            <VerticalBars data={monthlyIssuance} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader title="Guarantees by status" />
-          <CardContent>
-            <DonutChart
-              data={guaranteeStatusDistribution}
-              centerLabel="Registry"
-              centerValue="4,862"
-            />
-          </CardContent>
-        </Card>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.85fr)]">
+        <AnalyticsHeroCard
+          title="Registry issuance volume"
+          heroValue="4,862"
+          delta="24.4%"
+          deltaPositive
+          deltaLabel="vs. last period"
+          trendData={issuanceTrendSeries}
+          currentLabel="This month"
+          previousLabel="Last month"
+          valueFormatter={(val) => `${val} issued`}
+          breakdownTitle="Registry status breakdown"
+          moreHref="/admin/guarantees"
+          segments={[
+            { label: "Active (68%)", value: "3,306", color: "#093566" },
+            { label: "In review (14%)", value: "681", color: "#22C55E" },
+            { label: "Pending & expiring (18%)", value: "875", color: "#F59E0B" },
+          ]}
+        />
+
+        <div className="grid gap-5">
+          <ActivityBarCard
+            title="Monthly issuance"
+            data={monthlyIssuance}
+            moreHref="/admin/reports"
+          />
+          <TargetGaugeCard
+            title="Adapter health rate"
+            percentage={healthRate}
+            subtitle={`${healthyAdapters} of ${banks.length} bank adapters healthy`}
+            actionLabel="Show details"
+            actionHref="/admin/integrations"
+          />
+        </div>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-2">
         <Card className="overflow-hidden">
           <CardHeader
             title="Integration health"
             action={
-              <Link href="/admin/integrations" className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63]">
-                Open monitor <ArrowRight className="size-3" />
+              <Link
+                href="/admin/integrations"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#093566] hover:underline"
+              >
+                Open monitor <ArrowRight className="size-3.5" />
               </Link>
             }
           />
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#F2F4F7]">
             {integrations.slice(0, 6).map((item) => (
               <div key={item.id} className="flex items-center gap-3 px-5 py-3.5">
-                <div className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-[#F2F4F7] text-[#475467]">
                   <Network className="size-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-slate-900">{item.name}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
+                  <p className="truncate text-[13px] font-medium text-[#101828]">{item.name}</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#667085]">
                     {item.category} · {item.latency}
                   </p>
                 </div>
@@ -128,26 +167,30 @@ export function AdminDashboard() {
             ))}
           </div>
         </Card>
+
         <Card className="overflow-hidden">
           <CardHeader
             title="Recent security & audit activity"
             action={
-              <Link href="/admin/audit" className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63]">
-                View audit <ArrowRight className="size-3" />
+              <Link
+                href="/admin/audit"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#093566] hover:underline"
+              >
+                View audit <ArrowRight className="size-3.5" />
               </Link>
             }
           />
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#F2F4F7]">
             {auditLogs.slice(0, 5).map((item) => (
               <div key={item.id} className="flex items-center gap-3 px-5 py-3.5">
                 <div
                   className={
-                    "flex size-9 items-center justify-center rounded-lg " +
+                    "flex size-8 items-center justify-center rounded-lg " +
                     (item.result === "Denied"
-                      ? "bg-rose-50 text-rose-700"
+                      ? "bg-[#FEF3F2] text-[#B42318]"
                       : item.result === "Warning"
-                        ? "bg-amber-50 text-amber-700"
-                        : "bg-emerald-50 text-emerald-700")
+                        ? "bg-[#FFFAEB] text-[#B54708]"
+                        : "bg-[#ECFDF3] text-[#027A48]")
                   }
                 >
                   {item.result === "Denied" ? (
@@ -159,8 +202,8 @@ export function AdminDashboard() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-slate-900">{item.action}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
+                  <p className="truncate text-[13px] font-medium text-[#101828]">{item.action}</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#667085]">
                     {item.actor} · {item.timestamp}
                   </p>
                 </div>
@@ -170,6 +213,6 @@ export function AdminDashboard() {
           </div>
         </Card>
       </div>
-    </>
+    </div>
   );
 }

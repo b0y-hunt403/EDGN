@@ -203,7 +203,7 @@ export function CourtCaseDetail({ caseId }: { caseId: string }) {
                     const IconComponent = Icon as typeof Gavel;
                     return (
                       <div key={String(label)} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                        <IconComponent className="size-4 text-[#103B63]" />
+                        <IconComponent className="size-4 text-[#093566]" />
                         <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{String(label)}</p>
                         <p className="mt-1 text-xs font-semibold leading-5 text-slate-800">{String(value)}</p>
                       </div>

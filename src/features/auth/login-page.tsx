@@ -11,26 +11,13 @@ import {
   KeyRound,
   LoaderCircle,
   QrCode,
-  ShieldCheck,
 } from "lucide-react";
 
 import { AuthShell } from "@/components/auth/auth-shell";
+import { Select } from "@/components/ui/form-controls";
 import { useAuth } from "@/store/auth-store";
 import { roleHome } from "@/config/roles";
 import { cn } from "@/lib/utils";
-
-const DEMO_PASSWORD = "Demo#2026";
-
-const DEMO_ACCOUNTS = [
-  { label: "Applicant", email: "applicant@ecwexample.test", phone: "911000006" },
-  { label: "Beneficiary", email: "beneficiary@erpaexample.test", phone: "911000007" },
-  { label: "Issuer maker", email: "maker@dbexample.test", phone: "911000002" },
-  { label: "Issuer checker", email: "checker@dbexample.test", phone: "911000003" },
-  { label: "Issuer approver", email: "approver@dbexample.test", phone: "911000004" },
-  { label: "Issuer signatory", email: "signatory@dbexample.test", phone: "911000005" },
-  { label: "Platform operator", email: "operator@ngelp.local", phone: "911000001" },
-  { label: "Regulator", email: "regulator@eraexample.test", phone: "911000008" },
-] as const;
 
 const DIAL_CODES = [
   { code: "+251", label: "ET +251" },
@@ -43,7 +30,6 @@ type LoginMode = "email" | "phone";
 export function LoginPage() {
   const router = useRouter();
   const {
-    usesIdentityProvider,
     beginLogin,
     loginWithCredentials,
     error,
@@ -133,18 +119,6 @@ export function LoginPage() {
     }
   }
 
-  function fillDemoAccount(account: (typeof DEMO_ACCOUNTS)[number]) {
-    if (mode === "email") {
-      setIdentifierInput(account.email);
-    } else {
-      setCountryCode("+251");
-      setPhone(account.phone);
-    }
-    setPassword(DEMO_PASSWORD);
-    setFieldErrors({});
-    clearError();
-  }
-
   return (
     <AuthShell maxWidth="max-w-[1160px]">
       <div className="space-y-7">
@@ -152,7 +126,7 @@ export function LoginPage() {
           <h1 className="text-[30px] font-bold tracking-[0.14em] text-[#0F172A] uppercase sm:text-[32px]">
             WELCOME
           </h1>
-          <div className="mx-auto mt-2.5 h-[3px] w-12 rounded-full bg-[#0B4A7D]" />
+          <div className="mx-auto mt-2.5 h-[3px] w-12 rounded-full bg-[#093566]" />
         </div>
 
         <div className="bg-white shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)]">
@@ -176,7 +150,7 @@ export function LoginPage() {
                     className={cn(
                       "rounded-full px-3 py-1 font-medium transition",
                       mode === "email"
-                        ? "bg-[#0B4A7D] text-white"
+                        ? "bg-[#093566] text-white"
                         : "text-[#64748B] hover:text-[#1E293B]",
                     )}
                   >
@@ -190,7 +164,7 @@ export function LoginPage() {
                     className={cn(
                       "rounded-full px-3 py-1 font-medium transition",
                       mode === "phone"
-                        ? "bg-[#0B4A7D] text-white"
+                        ? "bg-[#093566] text-white"
                         : "text-[#64748B] hover:text-[#1E293B]",
                     )}
                   >
@@ -240,7 +214,7 @@ export function LoginPage() {
                         "h-11 w-full rounded-full border bg-white px-5 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8]",
                         fieldErrors.identifier
                           ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-3 focus:ring-[#DC2626]/10"
-                          : "border-[#94A3B8]/80 focus:border-[#0B4A7D] focus:ring-3 focus:ring-[#0B4A7D]/10",
+                          : "border-[#94A3B8]/80 focus:border-[#093566] focus:ring-3 focus:ring-[#093566]/10",
                       )}
                     />
                     {fieldErrors.identifier ? (
@@ -269,21 +243,22 @@ export function LoginPage() {
                         "flex h-11 w-full overflow-hidden rounded-full border bg-white transition",
                         fieldErrors.identifier
                           ? "border-[#DC2626] focus-within:border-[#DC2626] focus-within:ring-3 focus-within:ring-[#DC2626]/10"
-                          : "border-[#94A3B8]/80 focus-within:border-[#0B4A7D] focus-within:ring-3 focus-within:ring-[#0B4A7D]/10",
+                          : "border-[#94A3B8]/80 focus-within:border-[#093566] focus-within:ring-3 focus-within:ring-[#093566]/10",
                       )}
                     >
-                      <select
+                      <Select
                         aria-label="Country dial code"
                         value={countryCode}
                         onChange={(event) => setCountryCode(event.target.value)}
-                        className="h-full shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] pl-4 pr-2.5 text-xs font-semibold text-[#1E293B] outline-none"
+                        menuMinWidth={130}
+                        className="h-full w-auto shrink-0 rounded-none border-0 border-r border-[#E2E8F0] bg-[#F8FAFC] pl-4 pr-2.5 text-xs font-semibold text-[#1E293B] focus-visible:ring-0"
                       >
                         {DIAL_CODES.map((dial) => (
                           <option key={dial.code} value={dial.code}>
                             {dial.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                       <input
                         id="phone"
                         name="phone"
@@ -345,14 +320,14 @@ export function LoginPage() {
                         "h-11 w-full rounded-full border bg-white pl-5 pr-12 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8]",
                         fieldErrors.password
                           ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-3 focus:ring-[#DC2626]/10"
-                          : "border-[#94A3B8]/80 focus:border-[#0B4A7D] focus:ring-3 focus:ring-[#0B4A7D]/10",
+                          : "border-[#94A3B8]/80 focus:border-[#093566] focus:ring-3 focus:ring-[#093566]/10",
                       )}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((value) => !value)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-2.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#0B4A7D]"
+                      className="absolute right-2.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#093566]"
                     >
                       {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
@@ -371,7 +346,7 @@ export function LoginPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                   <Link
                     href="/forgot-password"
-                    className="text-xs font-medium text-[#0B4A7D] underline underline-offset-2 transition hover:text-[#083861]"
+                    className="text-xs font-medium text-[#093566] underline underline-offset-2 transition hover:text-[#062447]"
                   >
                     Forgot password?
                   </Link>
@@ -381,7 +356,7 @@ export function LoginPage() {
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(event) => setRememberMe(event.target.checked)}
-                      className="size-3.5 rounded border-[#CBD5E1] accent-[#0B4A7D]"
+                      className="size-3.5 rounded border-[#CBD5E1] accent-[#093566]"
                     />
                     Keep me signed in
                   </label>
@@ -391,7 +366,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={busy || ssoBusy}
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0B4A7D] px-8 text-sm font-semibold text-white shadow-xs transition hover:bg-[#083861] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#0B4A7D]/20 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#093566] px-8 text-sm font-semibold text-white shadow-xs transition hover:bg-[#062447] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#093566]/20 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {busy ? (
                       <>
@@ -421,7 +396,7 @@ export function LoginPage() {
                     type="button"
                     onClick={handleIdentityProviderLogin}
                     disabled={busy || ssoBusy}
-                    className="group flex w-full items-center justify-between gap-3 border border-[#E2E8F0] bg-white px-4 py-3.5 text-left text-[13px] font-medium text-[#0B4A7D] transition hover:border-[#0B4A7D]/40 hover:bg-[#F3F8FD] disabled:opacity-60"
+                    className="group flex w-full items-center justify-between gap-3 border border-[#E2E8F0] bg-white px-4 py-3.5 text-left text-[13px] font-medium text-[#093566] transition hover:border-[#093566]/40 hover:bg-[#F3F8FD] disabled:opacity-60"
                   >
                     <span className="flex items-center gap-2.5">
                       {ssoBusy ? (
@@ -431,7 +406,7 @@ export function LoginPage() {
                       )}
                       <span>Sign in with your organisation SSO</span>
                     </span>
-                    <ArrowRight className="size-4 shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#0B4A7D]" />
+                    <ArrowRight className="size-4 shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#093566]" />
                   </button>
                 </div>
 
@@ -443,25 +418,13 @@ export function LoginPage() {
                     <li>
                       <Link
                         href="/verify"
-                        className="group flex w-full items-center justify-between gap-3 border border-[#E2E8F0] bg-white px-4 py-3.5 font-medium text-[#0B4A7D] transition hover:border-[#0B4A7D]/40 hover:bg-[#F3F8FD]"
+                        className="group flex w-full items-center justify-between gap-3 border border-[#E2E8F0] bg-white px-4 py-3.5 font-medium text-[#093566] transition hover:border-[#093566]/40 hover:bg-[#F3F8FD]"
                       >
                         <span className="flex items-center gap-2.5">
                           <QrCode className="size-4 shrink-0" />
                           <span>Verify a guarantee certificate</span>
                         </span>
-                        <ArrowRight className="size-4 shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#0B4A7D]" />
-                      </Link>
-                    </li>
-                    <li>
-                      <Link
-                        href="/verify/help"
-                        className="group flex w-full items-center justify-between gap-3 border border-[#E2E8F0] bg-white px-4 py-3.5 font-medium text-[#0B4A7D] transition hover:border-[#0B4A7D]/40 hover:bg-[#F3F8FD]"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <ShieldCheck className="size-4 shrink-0" />
-                          <span>Verification guide</span>
-                        </span>
-                        <ArrowRight className="size-4 shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#0B4A7D]" />
+                        <ArrowRight className="size-4 shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#093566]" />
                       </Link>
                     </li>
                   </ul>
@@ -476,51 +439,12 @@ export function LoginPage() {
           New here?{" "}
           <Link
             href="/signup"
-            className="font-semibold text-[#0B4A7D] underline underline-offset-2 hover:text-[#083861]"
+            className="font-semibold text-[#093566] underline underline-offset-2 hover:text-[#062447]"
           >
             Create an account
           </Link>{" "}
           to connect to NGELP services.
         </p>
-
-        {/* Demo Stakeholder Quick-Fill (Local Dev Only) */}
-        {!usesIdentityProvider ? (
-          <details className="group rounded-xl border border-[#E2E8F0] bg-white px-5 py-3.5">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-semibold text-[#1E293B]">
-              <span>Demo stakeholder credentials (local sandbox)</span>
-              <span className="text-[11px] font-medium text-[#0B4A7D] group-open:hidden">
-                Show accounts
-              </span>
-              <span className="hidden text-[11px] font-medium text-[#64748B] group-open:inline">
-                Hide
-              </span>
-            </summary>
-            <p className="mt-2 text-[11px] leading-5 text-[#64748B]">
-              Click an identity below to populate credentials (password:{" "}
-              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[11px] text-[#1E293B]">
-                {DEMO_PASSWORD}
-              </code>
-              ).
-            </p>
-            <div className="mt-2.5 grid gap-1.5 sm:grid-cols-4">
-              {DEMO_ACCOUNTS.map((account) => (
-                <button
-                  key={account.email}
-                  type="button"
-                  onClick={() => fillDemoAccount(account)}
-                  className="rounded-lg border border-[#E2E8F0]/70 px-2.5 py-2 text-left transition hover:border-[#0B4A7D]/40 hover:bg-[#F8FAFC]"
-                >
-                  <span className="block text-[11px] font-semibold text-[#1E293B]">
-                    {account.label}
-                  </span>
-                  <span className="block truncate text-[10px] text-[#64748B]">
-                    {mode === "email" ? account.email : `+251 ${account.phone}`}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </details>
-        ) : null}
       </div>
     </AuthShell>
   );

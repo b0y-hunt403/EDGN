@@ -10,11 +10,18 @@ import {
   ReceiptText,
   ShieldCheck,
 } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
+import { buttonStyles } from "@/components/ui/button";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable, type DataColumn } from "@/components/shared/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { PageHeader } from "@/components/shared/page-header";
+import {
+  ActivityBarCard,
+  AnalyticsHeroCard,
+  DashboardToolbar,
+  TargetGaugeCard,
+} from "@/components/shared/dashboard-widgets";
+import { portfolioTrendSeries, weeklyActivity } from "@/mocks/dashboard";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
 import type { Guarantee } from "@/types";
@@ -33,8 +40,8 @@ export function BeneficiaryDashboard() {
       header: "Reference",
       render: (item) => (
         <div>
-          <p className="font-mono text-xs font-bold text-[#07182C]">{item.reference}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">{item.bank}</p>
+          <p className="font-mono text-xs font-semibold text-[#101828]">{item.reference}</p>
+          <p className="mt-0.5 text-[11px] text-[#667085]">{item.bank}</p>
         </div>
       ),
     },
@@ -43,8 +50,8 @@ export function BeneficiaryDashboard() {
       header: "Applicant",
       render: (item) => (
         <div>
-          <p className="font-semibold text-slate-800">{item.applicant}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">{item.type}</p>
+          <p className="font-medium text-[#101828]">{item.applicant}</p>
+          <p className="mt-0.5 text-[11px] text-[#667085]">{item.type}</p>
         </div>
       ),
     },
@@ -52,7 +59,9 @@ export function BeneficiaryDashboard() {
       key: "amount",
       header: "Amount",
       render: (item) => (
-        <span className="font-mono text-xs font-semibold">{formatMoney(item.amount)}</span>
+        <span className="font-mono text-xs font-semibold text-[#101828] tabular-nums">
+          {formatMoney(item.amount)}
+        </span>
       ),
     },
     {
@@ -60,7 +69,13 @@ export function BeneficiaryDashboard() {
       header: "Status",
       render: (item) => <StatusBadge status={item.status} />,
     },
-    { key: "expiry", header: "Expiry", render: (item) => item.expiryDate },
+    {
+      key: "expiry",
+      header: "Expiry",
+      render: (item) => (
+        <span className="text-xs text-[#667085] tabular-nums">{item.expiryDate}</span>
+      ),
+    },
   ];
 
   const activeCount = received.filter((item) => item.status === "ACTIVE").length;
@@ -69,16 +84,28 @@ export function BeneficiaryDashboard() {
   const scopedDisputes = disputes.filter((d) => d.beneficiary === currentUser.organization);
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Beneficiary workspace"
-        title={`Guarantees received · ${currentUser.organization}`}
-        description="Monitor coverage, verify authenticity, and manage claims and release actions."
+    <div className="space-y-5">
+      <DashboardToolbar
+        title="Dashboard"
+        secondaryAction={
+          <Link href="/beneficiary/guarantees" className={buttonStyles("outline")}>
+            Registry
+          </Link>
+        }
+        primaryAction={
+          <Link href="/verify" className={buttonStyles("primary")}>
+            <QrCode className="size-4" />
+            Verify guarantee
+          </Link>
+        }
       />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Active guarantees"
           value={String(activeCount)}
+          change="9.5%"
+          trend="up"
           helper={`${received.length} total received`}
           icon={ShieldCheck}
           tone="teal"
@@ -86,6 +113,8 @@ export function BeneficiaryDashboard() {
         <StatCard
           label="Covered amount"
           value={formatMoney(totalAmount, "ETB", true)}
+          change="11.2%"
+          trend="up"
           helper="Across received instruments"
           icon={ReceiptText}
           tone="navy"
@@ -105,16 +134,65 @@ export function BeneficiaryDashboard() {
           tone="rose"
         />
       </div>
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_340px]">
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.85fr)]">
+        <AnalyticsHeroCard
+          title="Covered guarantee value"
+          heroValue={formatMoney(totalAmount, "ETB", true)}
+          delta="11.2%"
+          deltaPositive
+          deltaLabel="vs. last period"
+          trendData={portfolioTrendSeries}
+          currentLabel="This month"
+          previousLabel="Last month"
+          valueFormatter={(val) => `ETB ${val}M`}
+          breakdownTitle="Coverage status"
+          moreHref="/beneficiary/guarantees"
+          segments={[
+            {
+              label: "Active instruments",
+              value: String(activeCount),
+              color: "#093566",
+            },
+            {
+              label: "Expiring soon",
+              value: String(expiringCount),
+              color: "#22C55E",
+            },
+            {
+              label: "Claims & disputes",
+              value: String(scopedClaims.length + scopedDisputes.length),
+              color: "#F59E0B",
+            },
+          ]}
+        />
+
+        <div className="grid gap-5">
+          <ActivityBarCard
+            title="Weekly QR verifications"
+            data={weeklyActivity}
+            moreHref="/verify"
+          />
+          <TargetGaugeCard
+            title="Registry authenticity"
+            percentage={100}
+            subtitle="184 QR checks matched signed records"
+            actionLabel="Show details"
+            actionHref="/beneficiary/guarantees"
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.85fr)]">
         <Card className="overflow-hidden">
           <CardHeader
             title="Recently received guarantees"
             action={
               <Link
                 href="/beneficiary/guarantees"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#103B63]"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#093566] hover:underline"
               >
-                View registry <ArrowRight className="size-3" />
+                View registry <ArrowRight className="size-3.5" />
               </Link>
             }
           />
@@ -125,55 +203,48 @@ export function BeneficiaryDashboard() {
             onRowClick={(item) =>
               router.push("/beneficiary/guarantees/" + item.id)
             }
+            compact
           />
         </Card>
-        <div className="space-y-6">
-          <Card>
-            <CardHeader title="Priority actions" />
-            <CardContent className="space-y-3">
-              <Link
-                href="/beneficiary/claims"
-                className="block rounded-lg border border-rose-200 bg-rose-50/50 p-4 hover:bg-rose-50"
-              >
-                <p className="text-xs font-semibold text-rose-900">
+
+        <Card className="overflow-hidden">
+          <CardHeader title="Priority actions" />
+          <div className="divide-y divide-[#F2F4F7]">
+            <Link
+              href="/beneficiary/claims"
+              className="flex items-start gap-3 px-5 py-4 transition hover:bg-[#F9FAFB]"
+            >
+              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF3F2] text-[#B42318]">
+                <FileWarning className="size-4" />
+              </div>
+              <div>
+                <p className="text-[13px] font-medium text-[#101828]">
                   Claim response due
                 </p>
-                <p className="mt-1 text-[11px] leading-5 text-rose-700">
-                  CLM-2026-00184 · bank review closes 04 September
+                <p className="mt-0.5 text-[11.5px] text-[#667085]">
+                  CLM-2026-00184 · bank review closes 04 Sep
                 </p>
-              </Link>
-              <Link
-                href="/beneficiary/extensions"
-                className="block rounded-lg border border-amber-200 bg-amber-50/50 p-4 hover:bg-amber-50"
-              >
-                <p className="text-xs font-semibold text-amber-900">
+              </div>
+            </Link>
+            <Link
+              href="/beneficiary/extensions"
+              className="flex items-start gap-3 px-5 py-4 transition hover:bg-[#F9FAFB]"
+            >
+              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#FFFAEB] text-[#B54708]">
+                <CalendarClock className="size-4" />
+              </div>
+              <div>
+                <p className="text-[13px] font-medium text-[#101828]">
                   Extension decision
                 </p>
-                <p className="mt-1 text-[11px] leading-5 text-amber-700">
+                <p className="mt-0.5 text-[11.5px] text-[#667085]">
                   EDGN-2026-004867 expires in 8 days
                 </p>
-              </Link>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader title="Verification activity" />
-            <CardContent>
-              <div className="flex items-center gap-4">
-                <div className="flex size-12 items-center justify-center rounded-xl bg-[#EFF6FC] text-[#103B63]">
-                  <QrCode className="size-6" />
-                </div>
-                <div>
-                  <p className="text-2xl font-semibold text-slate-950">184</p>
-                  <p className="text-xs text-slate-500">QR checks this month</p>
-                </div>
               </div>
-              <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">
-                All verified records matched a signed NGELP registry version.
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+            </Link>
+          </div>
+        </Card>
       </div>
-    </>
+    </div>
   );
 }
