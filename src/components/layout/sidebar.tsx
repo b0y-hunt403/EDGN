@@ -6,6 +6,7 @@ import { PanelLeft, X } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { navigation } from "@/config/navigation";
 import { cn } from "@/lib/utils";
+import { hasPermission } from "@/config/permissions";
 import { useDemo } from "@/store/demo-store";
 import { useNewGuaranteeDrawer } from "@/store/drawer-store";
 
@@ -89,6 +90,11 @@ export function Sidebar({
               ) : null}
               <div className="space-y-0.5">
                 {section.items.map((item) => {
+                  // Permission-aware nav: items declaring a module + permission are hidden
+                  // for roles that lack it (backend remains the authoritative RBAC enforcer).
+                  const isAllowed =
+                    !item.permission || !item.module || hasPermission(role, item.module, item.permission);
+                  if (!isAllowed) return null;
                   const active =
                     pathname === item.href ||
                     (item.href !== "/" && pathname.startsWith(item.href + "/"));

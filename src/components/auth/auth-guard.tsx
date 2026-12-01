@@ -30,7 +30,11 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     }
   }, [isLoading, isAuthenticated, isPublicRoute, router]);
 
-  if (isLoading) {
+  // Only block non-public routes while the session bootstraps. Public routes
+  // (login/signup) keep their children mounted during in-flight auth calls:
+  // otherwise isLoading flipping around a login attempt would unmount the form,
+  // wiping typed credentials and the error banner on remount.
+  if (isLoading && !isPublicRoute) {
     return <LoadingState full />;
   }
 

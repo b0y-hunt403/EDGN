@@ -16,7 +16,6 @@ export function ExpiringGuarantees() {
       <PageHeader
         eyebrow="Expiry monitoring"
         title="Guarantees approaching expiry"
-        description="Review coverage continuity and initiate an extension request where required."
       />
       <div className="grid gap-4">
         {records.map((item) => (

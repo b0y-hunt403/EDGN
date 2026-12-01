@@ -19,7 +19,6 @@ export function BeneficiaryVerification() {
       <PageHeader
         eyebrow="Authenticity verification"
         title="Verify a guarantee"
-        description="Use an NGELP reference or QR verification token to inspect the live registry record."
       />
       <div className="mx-auto grid max-w-4xl gap-6 lg:grid-cols-2">
         <Card>

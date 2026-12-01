@@ -1,11 +1,3 @@
-import {
-  AlertTriangle,
-  Check,
-  Clock3,
-  Info,
-  ShieldCheck,
-  X,
-} from "lucide-react";
 import { cn, humanizeStatus } from "@/lib/utils";
 
 type Tone = "success" | "warning" | "danger" | "info" | "neutral" | "judicial";
@@ -80,15 +72,6 @@ const styles: Record<Tone, string> = {
   judicial: "border-slate-300 bg-slate-100 text-slate-800",
 };
 
-function ToneIcon({ tone }: { tone: Tone }) {
-  if (tone === "success") return <Check className="size-3" />;
-  if (tone === "warning") return <Clock3 className="size-3" />;
-  if (tone === "danger") return <X className="size-3" />;
-  if (tone === "judicial") return <ShieldCheck className="size-3" />;
-  if (tone === "info") return <Info className="size-3" />;
-  return <AlertTriangle className="size-3" />;
-}
-
 export function StatusBadge({
   status,
   label,
@@ -99,15 +82,15 @@ export function StatusBadge({
   className?: string;
 }) {
   const tone = toneForStatus(status);
+  // Standardized rectangular status pill: plain rectangle, soft tint background, no icon.
   return (
     <span
       className={cn(
-        "inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+        "inline-flex w-fit items-center whitespace-nowrap rounded-md border px-2.5 py-1 text-[11px] font-semibold",
         styles[tone],
         className,
       )}
     >
-      <ToneIcon tone={tone} />
       {label ?? humanizeStatus(status)}
     </span>
   );

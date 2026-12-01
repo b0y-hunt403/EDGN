@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BadgeCheck,
   Building2,
@@ -9,6 +9,7 @@ import {
   MapPin,
   Save,
   UserRound,
+  Upload,
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useDemo } from "@/store/demo-store";
 import { useAuth } from "@/store/auth-store";
+import { authService } from "@/services/auth.service";
 
 export function ProfilePage() {
   const { currentUser, language, setLanguage, addToast } = useDemo();
@@ -25,6 +27,72 @@ export function ProfilePage() {
   const [jobTitle, setJobTitle] = useState(user?.title || currentUser.title);
   const [phone, setPhone] = useState(user?.phone ?? "+251911000006");
   const [saving, setSaving] = useState(false);
+  const [avatarObjectUrl, setAvatarObjectUrl] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    async function loadAvatar() {
+      const avatar = await authService.getAvatar(user?.id ?? currentUser.id);
+      if (!active || !avatar) return;
+      objectUrl = URL.createObjectURL(avatar.blob);
+      setAvatarObjectUrl(objectUrl);
+    }
+    void loadAvatar();
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [user?.id, currentUser.id]);
+
+  async function handleUpload(file: File) {
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      addToast("Upload failed", "Profile picture must be a PNG, JPEG, or WebP image.", "danger");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      addToast("Upload failed", "Profile picture must be 5 MB or smaller.", "danger");
+      return;
+    }
+    setAvatarBusy(true);
+    try {
+      await authService.uploadAvatar(file);
+      const refreshed = await authService.refreshUser();
+      const avatar = await authService.getAvatar(refreshed.id);
+      setAvatarObjectUrl(avatar ? URL.createObjectURL(avatar.blob) : null);
+      addToast("Profile picture updated", "Your new profile picture was uploaded.");
+    } catch (cause) {
+      addToast(
+        "Upload failed",
+        cause instanceof Error ? cause.message : "Could not upload the profile picture.",
+        "danger",
+      );
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setAvatarBusy(true);
+    try {
+      await authService.removeAvatar();
+      const refreshed = await authService.refreshUser();
+      const avatar = await authService.getAvatar(refreshed.id);
+      setAvatarObjectUrl(avatar ? URL.createObjectURL(avatar.blob) : null);
+      addToast("Profile picture removed", "Your profile picture was removed.");
+    } catch (cause) {
+      addToast(
+        "Remove failed",
+        cause instanceof Error ? cause.message : "Could not remove the profile picture.",
+        "danger",
+      );
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
 
   async function handleSave() {
     setSaving(true);
@@ -48,8 +116,13 @@ export function ProfilePage() {
       <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
         <Card className="h-fit">
           <CardContent className="p-6 text-center">
-            <div className="mx-auto flex size-20 items-center justify-center rounded-xl bg-[#07182C] text-xl font-bold text-white">
-              {currentUser.initials}
+            <div className="mx-auto flex size-20 items-center justify-center overflow-hidden rounded-xl bg-[#093566] text-xl font-bold text-white">
+              {avatarObjectUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatarObjectUrl} alt={`${fullName} profile`} className="size-full object-cover" />
+              ) : (
+                currentUser.initials
+              )}
             </div>
             <h2 className="mt-4 text-lg font-semibold text-slate-950">{fullName}</h2>
             <p className="mt-1 text-sm text-slate-500">{jobTitle}</p>
@@ -67,6 +140,28 @@ export function ProfilePage() {
                 <MapPin className="size-4 text-slate-400" />
                 {currentUser.location}
               </p>
+            </div>
+            <div className="mt-6 space-y-2">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void handleUpload(file);
+                  event.target.value = "";
+                }}
+              />
+              <Button variant="outline" loading={avatarBusy} onClick={() => fileRef.current?.click()}>
+                <Upload className="size-4" />
+                Upload profile picture
+              </Button>
+              {avatarObjectUrl ? (
+                <Button variant="ghost" className="text-rose-700 hover:bg-rose-50" loading={avatarBusy} onClick={() => void handleRemoveAvatar()}>
+                  Remove picture
+                </Button>
+              ) : null}
             </div>
           </CardContent>
         </Card>

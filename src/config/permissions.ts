@@ -82,13 +82,13 @@ export const rolePermissions: Record<DemoRoleId, ModulePermissions> = {
 export function hasPermission(
   role: DemoRoleId,
   module: string,
-  permission: Permission,
+  permission: string,
 ): boolean {
   const modules = rolePermissions[role];
   if (!modules) return false;
   const perms = modules[module];
   if (!perms) return false;
-  return perms.includes(permission);
+  return perms.includes(permission as Permission);
 }
 
 export function getModulePermissions(

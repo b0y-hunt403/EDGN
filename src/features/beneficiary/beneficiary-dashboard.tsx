@@ -201,7 +201,6 @@ export function BeneficiaryDashboard() {
           <TargetGaugeCard
             title="Receipt acknowledgement rate"
             percentage={ackRate}
-            subtitle={`${dashboardReport?.verifiedChecksCount ?? 0} QR/registry verifications logged`}
             actionLabel="Open guarantees"
             actionHref="/beneficiary/guarantees"
           />

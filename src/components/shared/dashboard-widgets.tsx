@@ -220,7 +220,7 @@ export function TargetGaugeCard({
 }: {
   title: string;
   percentage: number;
-  subtitle: string;
+  subtitle?: string;
   actionLabel?: string;
   actionHref?: string;
 }) {

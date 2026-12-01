@@ -33,6 +33,7 @@ export function BankUsersPage() {
   const [form, setForm] = useState({
     fullName: "",
     email: "",
+    password: "",
     role: "maker" as BankUserRole,
     branchId: "",
     phone: "",
@@ -48,13 +49,14 @@ export function BankUsersPage() {
   }, [bankUsers, query, roleFilter]);
 
   const openCreate = () => {
-    setForm({ fullName: "", email: "", role: "maker", branchId: bankBranches[0]?.id ?? "", phone: "" });
+    setForm({ fullName: "", email: "", password: "", role: "maker", branchId: bankBranches[0]?.id ?? "", phone: "" });
     setEditor({ mode: "create" });
   };
   const openEdit = (user: BankUser) => {
     setForm({
       fullName: user.fullName,
       email: user.email,
+      password: "",
       role: user.role,
       branchId: user.branchId ?? "",
       phone: user.phone,
@@ -64,8 +66,14 @@ export function BankUsersPage() {
   const save = () => {
     if (!form.fullName || !form.email) return;
     if (editor?.mode === "edit") {
-      void updateBankUser(editor.user.id, form);
+      void updateBankUser(editor.user.id, {
+        fullName: form.fullName,
+        phone: form.phone,
+        role: form.role,
+        status: editor.user.status,
+      });
     } else {
+      if (form.password.length < 8) return;
       void createBankUser({
         fullName: form.fullName,
         email: form.email,
@@ -73,9 +81,10 @@ export function BankUsersPage() {
         bankId: "bk-cbe",
         branchId: form.branchId || undefined,
         phone: form.phone,
+        password: form.password,
         status: "ACTIVE",
         lastLogin: "Never",
-        createdAt: "07 Sep 2026",
+        createdAt: "Created",
       });
     }
     setEditor(null);
@@ -207,7 +216,7 @@ export function BankUsersPage() {
             <Button variant="outline" onClick={() => setEditor(null)}>
               Cancel
             </Button>
-            <Button disabled={!form.fullName || !form.email || busyAction !== null} onClick={save}>
+            <Button disabled={!form.fullName || !form.email || (editor?.mode === "create" && form.password.length < 8) || busyAction !== null} onClick={save}>
               {editor?.mode === "edit" ? "Save changes" : "Create user"}
             </Button>
           </>
@@ -235,6 +244,16 @@ export function BankUsersPage() {
               placeholder="+251 91 000 0000"
             />
           </Field>
+          {editor?.mode === "create" ? (
+            <Field label="Password" required>
+              <Input
+                type="password"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder="Min. 8 characters"
+              />
+            </Field>
+          ) : null}
           <Field label="Role">
             <Select
               value={form.role}

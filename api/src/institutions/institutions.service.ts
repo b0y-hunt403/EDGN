@@ -167,6 +167,7 @@ export class InstitutionsService {
       );
 
       let administrator: { email: string; status: string; created: boolean } | null = null;
+      let administratorUserId: string | null = null;
       if (input.administrator) {
         const resolvedName =
           input.administrator.fullName?.trim() ||
@@ -203,6 +204,7 @@ export class InstitutionsService {
               "The primary contact email is already registered. Use a different address or contact the platform operator.",
           });
         }
+        administratorUserId = userResult.rows[0].id;
         administrator = {
           email: input.administrator.email.trim().toLowerCase(),
           status: "PENDING",
@@ -227,12 +229,76 @@ export class InstitutionsService {
         client,
       );
 
+      // Local demo convenience (DEMO_AUTO_ACTIVATE=true): activate the institution and its
+      // administrator inside the same transaction so the new account can sign in immediately.
+      // Production deployments leave the flag unset and keep the operator approval workflow.
+      const demoAutoActivate = ["true", "1", "yes"].includes(
+        String(this.config.get("DEMO_AUTO_ACTIVATE") ?? "").toLowerCase(),
+      );
+      if (demoAutoActivate) {
+        const actorEmail =
+          input.administrator?.email?.trim().toLowerCase() ??
+          input.contactEmail.trim().toLowerCase();
+
+        await client.query(
+          `UPDATE institution
+              SET status = 'ACTIVE', onboarding_status = 'ACTIVE', updated_at = now()
+            WHERE id = $1`,
+          [rows[0].id],
+        );
+        await client.query(
+          `UPDATE institution_onboarding
+              SET stage = 'ACTIVE', decided_at = now(), updated_at = now()
+            WHERE institution_id = $1`,
+          [rows[0].id],
+        );
+        await client.query(
+          `INSERT INTO institution_onboarding_event
+             (institution_id, from_stage, to_stage, actor_email, note, correlation_id)
+           VALUES ($1, 'PENDING_REVIEW', 'ACTIVE', $2, 'Demo auto-activation on self-service signup', $3)`,
+          [rows[0].id, actorEmail, correlationId ?? null],
+        );
+
+        if (administratorUserId) {
+          await this.activatePendingUsersForInstitution(
+            client,
+            {
+              id: rows[0].id,
+              tenant_id: tenantId,
+              institution_type: input.institutionType,
+              legal_name: input.legalName.trim(),
+            },
+            null,
+          );
+        }
+
+        await this.audit.record(
+          {
+            actorEmail,
+            institutionId: rows[0].id,
+            tenantId,
+            action: "INSTITUTION_ONBOARDING_ACTIVE",
+            entityType: "institution",
+            entityId: rows[0].id,
+            detail: `${input.legalName.trim()} auto-activated on self-service signup (demo mode)`,
+            correlationId,
+            resultingState: "ACTIVE",
+          },
+          client,
+        );
+      }
+
       await client.query("COMMIT");
       return {
         ...rows[0],
-        administrator,
-        message:
-          "Registration recorded. The institution and its administrator remain pending until verification and approval are complete.",
+        status: demoAutoActivate ? "ACTIVE" : rows[0].status,
+        onboarding_status: demoAutoActivate ? "ACTIVE" : rows[0].onboarding_status,
+        administrator: administrator
+          ? { ...administrator, status: demoAutoActivate ? "ACTIVE" : administrator.status }
+          : null,
+        message: demoAutoActivate
+          ? "Registration complete. Your institution and administrator account are active — you can sign in now."
+          : "Registration recorded. The institution and its administrator remain pending until verification and approval are complete.",
       };
     } catch (error) {
       await client.query("ROLLBACK");
@@ -663,9 +729,9 @@ export class InstitutionsService {
       await client.query(
         `UPDATE institution
          SET status = $2,
-             onboarding_status = $3,
-             approved_by_user_id = CASE WHEN $3 IN ('APPROVED','ACTIVE') THEN $4 ELSE approved_by_user_id END,
-             approved_at = CASE WHEN $3 IN ('APPROVED','ACTIVE') THEN COALESCE(approved_at, now()) ELSE approved_at END,
+             onboarding_status = $3::varchar,
+             approved_by_user_id = CASE WHEN $3::varchar IN ('APPROVED','ACTIVE') THEN $4 ELSE approved_by_user_id END,
+             approved_at = CASE WHEN $3::varchar IN ('APPROVED','ACTIVE') THEN COALESCE(approved_at, now()) ELSE approved_at END,
              updated_at = now()
          WHERE id = $1`,
         [inst.id, dbStatus, input.targetStatus, actor.sub],
@@ -673,9 +739,9 @@ export class InstitutionsService {
 
       await client.query(
         `UPDATE institution_onboarding
-         SET stage = $2,
+         SET stage = $2::varchar,
              reviewed_by = COALESCE(reviewed_by, $3),
-             approved_by = CASE WHEN $2 IN ('APPROVED','ACTIVE') THEN $3 ELSE approved_by END,
+             approved_by = CASE WHEN $2::varchar IN ('APPROVED','ACTIVE') THEN $3 ELSE approved_by END,
              checklist_json = COALESCE($4::jsonb, checklist_json),
              decision_note = COALESCE($5, decision_note),
              decided_at = now(),
@@ -792,7 +858,7 @@ export class InstitutionsService {
   private async activatePendingUsersForInstitution(
     client: import("pg").PoolClient,
     inst: { id: string; tenant_id: string | null; institution_type: string; legal_name: string },
-    actorSub: string,
+    actorSub: string | null,
   ) {
     const defaultRole = INITIAL_ROLE_BY_TYPE[inst.institution_type] ?? "APPLICANT";
     const updatedUsers = await client.query<{ id: string }>(

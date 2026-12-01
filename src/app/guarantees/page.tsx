@@ -7,7 +7,6 @@ export default function GuaranteesPage() {
       <PageHeader
         eyebrow="Registry"
         title="Guarantees"
-        description="Guarantees you are authorised to see, as recorded in the NGELP national registry."
       />
       <GuaranteeRegistryList />
     </div>

@@ -36,12 +36,12 @@ interface StepProps {
 }
 
 const FALLBACK_GUARANTEE_OPTIONS: SelectOption[] = [
-  { value: "Bid Guarantee", label: "Bid Guarantee", description: "Secures tender / bid participation" },
-  { value: "Performance Guarantee", label: "Performance Guarantee", description: "Secures contract execution and delivery" },
-  { value: "Advance Payment Guarantee", label: "Advance Payment Guarantee", description: "Protects mobilization or advance funds" },
-  { value: "Retention Guarantee", label: "Retention Guarantee", description: "Replaces cash retention during defects liability" },
-  { value: "Payment Guarantee", label: "Payment Guarantee", description: "Assures scheduled payment obligations" },
-  { value: "Customs Duty Guarantee", label: "Customs Duty Guarantee", description: "Secures customs duties or temporary imports" },
+  { value: "Bid Guarantee", label: "Bid Guarantee" },
+  { value: "Performance Guarantee", label: "Performance Guarantee" },
+  { value: "Advance Payment Guarantee", label: "Advance Payment Guarantee" },
+  { value: "Retention Guarantee", label: "Retention Guarantee" },
+  { value: "Payment Guarantee", label: "Payment Guarantee" },
+  { value: "Customs Duty Guarantee", label: "Customs Duty Guarantee" },
 ];
 
 export function RequestContextStep({ draft, update, errors }: StepProps) {
@@ -52,7 +52,6 @@ export function RequestContextStep({ draft, update, errors }: StepProps) {
     ? products.map((p) => ({
         value: p.name,
         label: p.name,
-        description: p.description || `${p.category} · ${p.code}`,
       }))
     : FALLBACK_GUARANTEE_OPTIONS;
 

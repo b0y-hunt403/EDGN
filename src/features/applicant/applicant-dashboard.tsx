@@ -199,7 +199,6 @@ export function ApplicantDashboard() {
           <TargetGaugeCard
             title="Active portfolio rate"
             percentage={approvalRate}
-            subtitle="Active vs. total registered instruments"
             actionLabel="View registry"
             actionHref="/applicant/guarantees"
           />

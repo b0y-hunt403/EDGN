@@ -528,6 +528,7 @@ export interface NavItem {
   icon: LucideIcon;
   badge?: string;
   permission?: string;
+  module?: string;
 }
 
 export interface NavSection {

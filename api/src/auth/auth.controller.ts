@@ -11,7 +11,10 @@ import {
   Req,
   Res,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import type { Request, Response } from "express";
 import {
   AuthenticatedRequest,
@@ -240,6 +243,42 @@ export class AuthController {
     @Body() body: UpdateProfileDto,
   ) {
     return this.authService.updateProfile(request.user!.sub, body);
+  }
+
+  @Post("avatar/upload")
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 5 * 1024 * 1024 } }))
+  uploadAvatar(
+    @Req() request: AuthenticatedRequest,
+    @UploadedFile()
+    file: { originalname: string; mimetype: string; size: number; buffer: Buffer } | undefined,
+  ) {
+    return this.authService.uploadAvatar(
+      request.user!.sub,
+      request.user!.institutionId ?? null,
+      file,
+    );
+  }
+
+  @Get("avatar/:userId")
+  async getAvatar(
+    @Param("userId") userId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const avatar = await this.authService.getAvatarBinary(userId);
+    if (!avatar) {
+      response.status(404).json({ code: "NOT_FOUND", detail: "Profile picture not found." });
+      return;
+    }
+    response.setHeader("Content-Type", avatar.mimeType);
+    response.setHeader("Content-Disposition", `inline; filename="avatar-${userId}"`);
+    response.send(avatar.buffer);
+  }
+
+  @Delete("avatar")
+  @UseGuards(JwtAuthGuard)
+  removeAvatar(@Req() request: AuthenticatedRequest) {
+    return this.authService.removeAvatar(request.user!.sub);
   }
 
   private setAuthCookies(

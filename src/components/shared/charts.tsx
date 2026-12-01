@@ -187,7 +187,7 @@ export function SegmentedGauge({
   actionHref,
 }: {
   percentage: number;
-  subtitle: string;
+  subtitle?: string;
   actionLabel?: string;
   actionHref?: string;
 }) {
@@ -229,9 +229,10 @@ export function SegmentedGauge({
           <p className="text-[30px] font-semibold leading-none tracking-[-0.03em] text-[#101828] tabular-nums">
             {clamped}%
           </p>
-          <p className="mt-1.5 text-[11.5px] text-[#667085]">{subtitle}</p>
-        </div>
-      </div>
+          {subtitle ? (
+            <p className="mt-1.5 text-[11.5px] text-[#667085]">{subtitle}</p>
+          ) : null}
+        </div>      </div>
       {actionLabel && actionHref ? (
         <Link
           href={actionHref}

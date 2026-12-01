@@ -147,7 +147,6 @@ export function SignatureList() {
     <div className="space-y-6">
       <PageHeader
         title="Issuance confirmation & signature console"
-        description="Approved applications awaiting authoritative issuer confirmation and National Registry publication."
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

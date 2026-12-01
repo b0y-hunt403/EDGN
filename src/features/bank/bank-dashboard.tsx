@@ -245,7 +245,6 @@ export function BankDashboard() {
                 ? Math.round((guarantees.length / applications.length) * 100)
                 : 0
             }
-            subtitle="Registered guarantees vs. applications"
             actionLabel="View queue"
             actionHref={roleConfig.queueHref}
           />

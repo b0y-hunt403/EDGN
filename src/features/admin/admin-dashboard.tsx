@@ -164,7 +164,6 @@ export function AdminDashboard() {
           <TargetGaugeCard
             title="Adapter health rate"
             percentage={healthRate}
-            subtitle={`${healthyAdapters} of ${integrations.length || banks.length} adapters healthy`}
             actionLabel="Show details"
             actionHref="/admin/integrations"
           />

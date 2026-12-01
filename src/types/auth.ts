@@ -29,6 +29,8 @@ export interface User {
   phone?: string;
   emailVerified: boolean;
   createdAt: string;
+  /** Profile picture served by the API (`/api/v1/auth/avatar/:userId`). */
+  avatarUrl?: string | null;
   /** Authoritative backend role code, e.g. ISSUER_MAKER. */
   roleCode?: string;
   /** All backend role codes granted to the identity. */

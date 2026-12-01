@@ -22,7 +22,6 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StatusProgress } from "@/components/shared/status-progress";
-import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/shared/page-header";
 import { DetailGrid } from "@/components/shared/detail-grid";
 import { DetailDrawer } from "@/components/shared/detail-drawer";
@@ -180,7 +179,6 @@ export function GuaranteeDetail({
       <PageHeader
         eyebrow={guarantee.type}
         title={guarantee.reference}
-        description={`${guarantee.contractTitle} · Version ${guarantee.version}`}
         actions={
           <>
             <StatusBadge status={guarantee.status} />
@@ -627,12 +625,12 @@ export function GuaranteeDetail({
         </div>
       </DetailDrawer>
 
-      <Modal
+      <DetailDrawer
         open={showingCertificate}
         onClose={() => setShowingCertificate(false)}
-        title="Digital guarantee certificate"
-        description={`Registry certificate for ${guarantee.reference} · ${guarantee.type}.`}
-        size="lg"
+        title="Digital Guarantee Certificate"
+        description={`${guarantee.type} Guarantee Certificate · Ref ${guarantee.reference}`}
+        size="xl"
         footer={
           <>
             <Button variant="outline" onClick={() => setShowingCertificate(false)}>
@@ -646,7 +644,7 @@ export function GuaranteeDetail({
         }
       >
         <GuaranteeCertificate guarantee={guarantee} />
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

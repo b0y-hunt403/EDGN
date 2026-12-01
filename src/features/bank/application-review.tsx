@@ -310,7 +310,6 @@ export function ApplicationReview({
               : "Stage 3 · Issuer Approver decision"
         }
         title={application.reference}
-        description={application.type + " · " + application.contractTitle}
         actions={
           <>
             <PriorityBadge priority={application.priority} />

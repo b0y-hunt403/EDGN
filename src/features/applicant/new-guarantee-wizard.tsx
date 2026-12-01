@@ -32,13 +32,13 @@ import { cn } from "@/lib/utils";
 import type { NewGuaranteeDraft } from "@/types";
 
 const steps = [
-  { title: "Request context", description: "Product and applicant", icon: ShieldCheck },
-  { title: "Beneficiary", description: "Recipient organization", icon: Users },
-  { title: "Contract / tender", description: "Underlying obligation", icon: FileText },
-  { title: "Guarantee terms", description: "Amount and validity", icon: ShieldCheck },
-  { title: "Bank selection", description: "Issuing institution", icon: Landmark },
-  { title: "Documents", description: "Supporting evidence", icon: FileText },
-  { title: "Review & submit", description: "Final declaration", icon: Send },
+  { title: "Request context", icon: ShieldCheck },
+  { title: "Beneficiary", icon: Users },
+  { title: "Contract / tender", icon: FileText },
+  { title: "Guarantee terms", icon: ShieldCheck },
+  { title: "Bank selection", icon: Landmark },
+  { title: "Documents", icon: FileText },
+  { title: "Review & submit", icon: Send },
 ];
 
 function createEmptyDraft(orgName: string): NewGuaranteeDraft {

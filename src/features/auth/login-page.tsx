@@ -14,16 +14,13 @@ import {
 } from "lucide-react";
 
 import { AuthShell } from "@/components/auth/auth-shell";
-import { Select } from "@/components/ui/form-controls";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { useAuth } from "@/store/auth-store";
+import { useDemo } from "@/store/demo-store";
 import { roleHome } from "@/config/roles";
+import { dialCodeFor } from "@/config/countries";
+import { ApiClientError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-
-const DIAL_CODES = [
-  { code: "+251", label: "ET +251" },
-  { code: "+254", label: "KE +254" },
-  { code: "+234", label: "NG +234" },
-] as const;
 
 type LoginMode = "email" | "phone";
 
@@ -35,10 +32,11 @@ export function LoginPage() {
     error,
     clearError,
   } = useAuth();
+  const { addToast } = useDemo();
 
   const [mode, setMode] = useState<LoginMode>("email");
   const [identifierInput, setIdentifierInput] = useState("");
-  const [countryCode, setCountryCode] = useState("+251");
+  const [countryIso, setCountryIso] = useState("ET");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
@@ -97,11 +95,27 @@ export function LoginPage() {
       const identifier =
         mode === "email"
           ? identifierInput.trim()
-          : `${countryCode}${phone.replace(/\D/g, "").replace(/^0+/, "")}`;
+          : `${dialCodeFor(countryIso)}${phone.replace(/\D/g, "").replace(/^0+/, "")}`;
       const user = await loginWithCredentials(identifier, password, rememberMe);
+      addToast("Login Success", `Welcome back, ${user.name || user.email}.`, "success");
       router.replace(roleHome[user.roleId] ?? "/applicant");
-    } catch {
-      // Auth store exposes the normalized API error message.
+    } catch (cause) {
+      // The auth store also renders the normalized message as an inline alert.
+      if (cause instanceof ApiClientError && cause.status === 401) {
+        addToast(
+          "Incorrect email/phone or password",
+          "Check your credentials and try again.",
+          "danger",
+        );
+      } else if (cause instanceof ApiClientError && cause.status === 403) {
+        addToast("Sign-in blocked", cause.message, "warning");
+      } else {
+        addToast(
+          "Sign-in failed",
+          cause instanceof Error ? cause.message : "Please try again.",
+          "danger",
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -238,46 +252,24 @@ export function LoginPage() {
                     >
                       Phone number
                     </label>
-                    <div
-                      className={cn(
-                        "flex h-11 w-full overflow-hidden rounded-full border bg-white transition",
-                        fieldErrors.identifier
-                          ? "border-[#DC2626] focus-within:border-[#DC2626] focus-within:ring-3 focus-within:ring-[#DC2626]/10"
-                          : "border-[#94A3B8]/80 focus-within:border-[#093566] focus-within:ring-3 focus-within:ring-[#093566]/10",
-                      )}
-                    >
-                      <Select
-                        aria-label="Country dial code"
-                        value={countryCode}
-                        onChange={(event) => setCountryCode(event.target.value)}
-                        menuMinWidth={130}
-                        className="h-full w-auto shrink-0 rounded-none border-0 border-r border-[#E2E8F0] bg-[#F8FAFC] pl-4 pr-2.5 text-xs font-semibold text-[#1E293B] focus-visible:ring-0"
-                      >
-                        {DIAL_CODES.map((dial) => (
-                          <option key={dial.code} value={dial.code}>
-                            {dial.label}
-                          </option>
-                        ))}
-                      </Select>
-                      <input
-                        id="phone"
-                        name="phone"
-                        type="tel"
-                        autoComplete="tel"
-                        inputMode="tel"
-                        value={phone}
-                        onChange={(event) => {
-                          setPhone(event.target.value);
-                          if (fieldErrors.identifier) {
-                            setFieldErrors((current) => ({ ...current, identifier: undefined }));
-                          }
-                        }}
-                        placeholder="911000006"
-                        aria-invalid={Boolean(fieldErrors.identifier)}
-                        aria-describedby={fieldErrors.identifier ? "identifier-error" : undefined}
-                        className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
-                      />
-                    </div>
+                    <PhoneInput
+                      id="phone"
+                      name="phone"
+                      country={countryIso}
+                      onCountryChange={setCountryIso}
+                      value={phone}
+                      onValueChange={(next) => {
+                        setPhone(next);
+                        if (fieldErrors.identifier) {
+                          setFieldErrors((current) => ({ ...current, identifier: undefined }));
+                        }
+                      }}
+                      placeholder="911000006"
+                      hasError={Boolean(fieldErrors.identifier)}
+                      tone="strong"
+                      rounded="full"
+                      describedBy={fieldErrors.identifier ? "identifier-error" : undefined}
+                    />
                     {fieldErrors.identifier ? (
                       <p
                         id="identifier-error"

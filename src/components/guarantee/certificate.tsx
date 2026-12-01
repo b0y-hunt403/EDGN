@@ -16,9 +16,9 @@ export function GuaranteeCertificate({ guarantee }: { guarantee: Guarantee }) {
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <div className="flex items-center justify-between gap-4 bg-[#07182C] px-6 py-4">
+      <div className="flex items-center justify-between gap-4 bg-white px-6 py-4">
         <div className="flex items-center gap-3.5">
-          <div className="flex items-center rounded-lg bg-white px-2.5 py-1.5 shadow-xs">
+          <div className="flex items-center rounded-lg bg-[#F2F4F7] px-2.5 py-1.5 shadow-xs">
             <img
               src="/ngelp-logo.png"
               alt="NGELP"
@@ -26,15 +26,15 @@ export function GuaranteeCertificate({ guarantee }: { guarantee: Guarantee }) {
             />
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-200/80">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
               Central Guarantee Registry
             </p>
-            <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-white">
+            <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-[#07182C]">
               Digital Guarantee Certificate
             </h2>
           </div>
         </div>
-        <div className="flex size-11 items-center justify-center rounded-lg bg-white/10 font-mono text-sm font-bold text-white">
+        <div className="flex size-11 items-center justify-center rounded-lg bg-[#F2F4F7] font-mono text-sm font-bold text-[#093566]">
           {guarantee.bank.slice(0, 3).toUpperCase()}
         </div>
       </div>

@@ -169,13 +169,14 @@ export class ApiClient {
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const method = options.method ?? "GET";
     const correlationId = newCorrelationId();
+    const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
     const headers: Record<string, string> = {
       Accept: "application/json",
       "X-Correlation-ID": correlationId,
       ...options.headers,
     };
     if (options.body !== undefined) {
-      headers["Content-Type"] = "application/json";
+      headers["Content-Type"] = isFormData ? "multipart/form-data" : "application/json";
     }
     if (!options.anonymous && !this.anonymousByDefault) {
       const token = this.getToken();
@@ -195,11 +196,13 @@ export class ApiClient {
     }
 
     let response: Response;
+    const body: BodyInit | undefined =
+      options.body === undefined || isFormData ? (options.body as BodyInit | undefined) : JSON.stringify(options.body);
     try {
       response = await this.fetchImpl(url, {
         method,
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body,
         credentials: "include",
         signal: controller.signal,
         cache: "no-store",
@@ -238,6 +241,28 @@ export class ApiClient {
 
   get<T>(path: string, options: Omit<RequestOptions, "method" | "body"> = {}): Promise<T> {
     return this.request<T>(path, { ...options, method: "GET" });
+  }
+
+  async getAvatar(userId: string): Promise<{ blob: Blob; mimeType: string } | null> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), config.requestTimeoutMs);
+    try {
+      const response = await this.fetchImpl(`${this.baseUrl}/api/v1/auth/avatar/${encodeURIComponent(userId)}`, {
+        method: "GET",
+        headers: {
+          Accept: "image/*",
+          ...(this.getToken() ? { Authorization: `Bearer ${this.getToken()}` } : {}),
+        },
+        credentials: "include",
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      return { blob, mimeType: blob.type || "image/png" };
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   post<T>(path: string, body?: unknown, options: Omit<RequestOptions, "method" | "body"> = {}): Promise<T> {

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 export function ToastStack() {
   const { toasts, dismissToast } = useDemo();
   return (
-    <div className="pointer-events-none fixed right-4 top-4 z-[120] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2">
+    <div className="pointer-events-none fixed left-1/2 top-5 z-[120] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2">
       {toasts.map((toast) => {
         const Icon =
           toast.tone === "success"

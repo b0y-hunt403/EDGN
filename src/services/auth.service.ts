@@ -47,6 +47,7 @@ interface BackendUser {
   institutionId?: string | null;
   institutionName?: string | null;
   institutionType?: string | null;
+  avatarUrl?: string | null;
 }
 
 interface BackendLoginResponse {
@@ -73,6 +74,7 @@ const ROLE_PORTAL: Record<string, { roleId: UserRole; portal: PortalId }> = {
   PLATFORM_AUDITOR: { roleId: "regulator", portal: "admin" },
   REGULATOR: { roleId: "regulator", portal: "admin" },
   INSTITUTION_ADMIN: { roleId: "bank-admin", portal: "bank" },
+  BRANCH_MANAGER: { roleId: "bank-admin", portal: "bank" },
   ISSUER_MAKER: { roleId: "bank-maker", portal: "bank" },
   ISSUER_CHECKER: { roleId: "bank-checker", portal: "bank" },
   ISSUER_APPROVER: { roleId: "bank-approver", portal: "bank" },
@@ -188,6 +190,7 @@ function userFromBackend(backend: BackendUser): User {
     phone: backend.phone ?? undefined,
     emailVerified: true,
     createdAt: new Date().toISOString(),
+    avatarUrl: backend.avatarUrl ?? null,
   };
 }
 
@@ -195,6 +198,57 @@ export const authService = {
   /** True when the browser should use the identity-provider redirect flow. */
   usesIdentityProvider(): boolean {
     return !config.useDevTokens;
+  },
+
+  /** Refreshes the current user from the backend (picks up profile / avatar changes). */
+  async refreshUser(): Promise<User> {
+    const client = new ApiClient({
+      baseUrl: config.apiBaseUrl,
+      getToken: currentAccessToken,
+    });
+    const me = await client.get<BackendUser>("/api/v1/auth/me");
+    const mapped = userFromBackend(me);
+    const raw = isBrowser() ? window.sessionStorage.getItem(SESSION_KEY) : null;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Session;
+        persistSession({ ...parsed, user: mapped, token: currentAccessToken() ?? "" });
+      } catch {
+        // ignore parse error
+      }
+    }
+    return mapped;
+  },
+
+  /** Fetches the current user's profile picture as a blob (same-origin object URL). */
+  async getAvatar(userId: string): Promise<{ blob: Blob; mimeType: string } | null> {
+    const client = new ApiClient({
+      baseUrl: config.apiBaseUrl,
+      getToken: currentAccessToken,
+    });
+    return client.getAvatar(userId);
+  },
+
+  /** Uploads a profile picture (PNG/JPEG/WebP, max 5 MB) for the current user. */
+  async uploadAvatar(file: File): Promise<BackendUser> {
+    const client = new ApiClient({
+      baseUrl: config.apiBaseUrl,
+      getToken: currentAccessToken,
+    });
+    const form = new FormData();
+    form.append("file", file);
+    return client.post<BackendUser>("/api/v1/auth/avatar/upload", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+
+  /** Removes the current user's profile picture. */
+  async removeAvatar(): Promise<BackendUser> {
+    const client = new ApiClient({
+      baseUrl: config.apiBaseUrl,
+      getToken: currentAccessToken,
+    });
+    return client.delete<BackendUser>("/api/v1/auth/avatar");
   },
 
   /**
@@ -438,7 +492,11 @@ export const authService = {
    */
   async register(request: RegistrationRequest): Promise<RegistrationResponse> {
     const client = new ApiClient({ baseUrl: config.apiBaseUrl, anonymous: true });
-    const created = await client.post<{ id: string; code: string }>("/api/v1/institutions", {
+    const created = await client.post<{
+      id: string;
+      code: string;
+      message?: string;
+    }>("/api/v1/institutions", {
       code: request.organization.registrationNumber || `PENDING-${Date.now()}`,
       legalName: request.organization.name,
       institutionType:
@@ -470,9 +528,10 @@ export const authService = {
       success: true,
       reference: created.code,
       message:
+        created.message ??
         "Your organization registration has been recorded and remains pending verification and " +
-        "approval. Sign-in is enabled only after the platform operator activates the institution " +
-        "and issues the first administrator role.",
+          "approval. Sign-in is enabled only after the platform operator activates the institution " +
+          "and issues the first administrator role.",
     };
   },
 };

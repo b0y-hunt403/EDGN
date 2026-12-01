@@ -494,7 +494,7 @@ interface DemoContextValue {
     documentName?: string;
   }) => Promise<Claim>;
   signGuaranteeAsApplicant: (guaranteeId: string) => Promise<void>;
-  createBankUser: (user: Omit<BankUser, "id">) => Promise<BankUser>;
+  createBankUser: (user: Omit<BankUser, "id"> & { password: string }) => Promise<BankUser>;
   inviteBankUser: (input: {
     email: string;
     fullName: string;
@@ -1691,7 +1691,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   );
 
   const createBankUser = useCallback(
-    async (user: Omit<BankUser, "id">): Promise<BankUser> => {
+    async (user: Omit<BankUser, "id"> & { password: string }): Promise<BankUser> => {
       setBusyAction("create-user");
       try {
         const roleCode =
@@ -1702,27 +1702,28 @@ export function DemoProvider({ children }: { children: ReactNode }) {
               : user.role === "approver"
                 ? "ISSUER_APPROVER"
                 : "ISSUER_MAKER";
-        const res = await apiClient().post<Record<string, unknown>>(
-          "/api/v1/institutions/my/invitations",
-          {
-            email: user.email,
-            fullName: user.fullName,
-            phone: user.phone,
-            roleCode,
-            branchId: user.branchId,
-          },
-        );
+        const res = await apiClient().post<{
+          id: string;
+          email: string;
+          fullName: string;
+          roleCode: string;
+          status: string;
+        }>("/api/v1/institutions/my/users", {
+          email: user.email,
+          fullName: user.fullName,
+          phone: user.phone,
+          password: user.password,
+          roleCode,
+          branchId: user.branchId || undefined,
+        });
         await refreshWorkspaceData();
-        addToast(
-          "Invitation issued",
-          `${user.fullName} invited as ${roleCode}. Activation link: ${String(res.invitationUrl ?? "sent")}`,
-        );
+        addToast("User created", `${user.fullName} added as ${roleCode}. Password set.`);
         return {
           ...user,
-          id: String(res.id ?? Date.now()),
-          status: "INACTIVE",
-          createdAt: "Invited",
-          lastLogin: "Pending activation",
+          id: res.id,
+          status: "ACTIVE",
+          createdAt: "Created",
+          lastLogin: "Never",
         };
       } finally {
         setBusyAction(null);

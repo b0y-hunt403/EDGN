@@ -189,9 +189,9 @@ export const navigation: Record<DemoRoleId, NavSection[]> = {
     {
       label: "Bank Configuration",
       items: [
-        { label: "Bank Branches", href: "/admin/branches", icon: Network, permission: "read", badge: "View/Review" },
-        { label: "Approval Matrix", href: "/admin/approvals", icon: GitBranch, permission: "read", badge: "View/Review" },
-        { label: "SLA Rules", href: "/admin/sla", icon: Clock3, permission: "read", badge: "View/Review" },
+        { label: "Bank Branches", href: "/admin/branches", icon: Network, permission: "read", badge: "View/Review", module: "branches" },
+        { label: "Approval Matrix", href: "/admin/approvals", icon: GitBranch, permission: "read", badge: "View/Review", module: "approvalMatrix" },
+        { label: "SLA Rules", href: "/admin/sla", icon: Clock3, permission: "read", badge: "View/Review", module: "slaRules" },
       ],
     },
     {

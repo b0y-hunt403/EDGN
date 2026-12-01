@@ -401,7 +401,6 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
       <PageHeader
         eyebrow="Claim management"
         title={claim.reference}
-        description="Beneficiary demand record linked to an active guarantee instrument."
         breadcrumbs={["Claims", claim.reference]}
         actions={
           <div className="flex items-center gap-2">
@@ -481,7 +480,6 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
           <Card>
             <CardHeader
               title="Claim summary"
-              description="Recorded demand state and decision obligations."
             />
             <CardContent className="p-6">
               <DetailGrid columns={3} items={summaryItems} />
@@ -505,7 +503,6 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
           <Card>
             <CardHeader
               title="Claim documents"
-              description="Beneficiary demand submissions and verification evidence."
             />
             <CardContent className="p-0">
               {displayDocs.length > 0 ? (
@@ -574,7 +571,6 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
             <Card>
               <CardHeader
                 title="Adjudication & settlement register"
-                description="Official issuer claim decisions and payment settlement records."
               />
               <CardContent className="space-y-4 p-6">
                 {decisions.map((d) => (
@@ -624,7 +620,6 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
             <Card>
               <CardHeader
                 title="Decision actions"
-                description="Adjudicate this claim through the issuer workflow."
               />
               <CardContent className="space-y-2.5 p-6">
                 {nextActions.map((action) => (
@@ -679,7 +674,7 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
             </Card>
           ) : null}
           <Card>
-            <CardHeader title="Activity timeline" description="Claim lifecycle events." />
+            <CardHeader title="Activity timeline" />
             <CardContent className="p-6">
               <Timeline events={liveTimeline} compact />
             </CardContent>

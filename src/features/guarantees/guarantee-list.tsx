@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle2, Download, FilePlus2, FileSignature, ShieldCheck, KeyRound } from "lucide-react";
+import { Check, Download, FilePlus2, FileSignature, ShieldCheck, KeyRound } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchAndFilterBar } from "@/components/shared/search-filter-bar";
@@ -139,8 +139,7 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
                 onClick={(e) => e.stopPropagation()}
               >
                 {item.signatureStatus === "SIGNED" ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-                    <CheckCircle2 className="size-3.5" />
+                  <span className="inline-flex items-center rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                     PKI Attested
                   </span>
                 ) : (

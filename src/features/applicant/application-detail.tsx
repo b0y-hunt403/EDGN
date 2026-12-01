@@ -214,7 +214,6 @@ export function ApplicantApplicationDetail({
       <PageHeader
         eyebrow={application.type}
         title={application.reference}
-        description={application.contractTitle}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={application.status} />

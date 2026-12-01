@@ -141,7 +141,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const message =
           cause instanceof Error ? cause.message : "Sign-in failed. Please try again.";
         setError(message);
-        throw new Error(message);
+        // Rethrow the original error so callers can inspect status/code (e.g. 401 vs 403).
+        throw cause instanceof Error ? cause : new Error(message);
       } finally {
         setIsLoading(false);
       }

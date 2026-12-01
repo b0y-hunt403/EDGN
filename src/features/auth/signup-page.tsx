@@ -2,13 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   Building2,
   Check,
-  CheckCircle2,
   Eye,
   EyeOff,
   FileCheck2,
@@ -18,7 +18,10 @@ import {
 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Select } from "@/components/ui/form-controls";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { useAuth } from "@/store/auth-store";
+import { useDemo } from "@/store/demo-store";
+import { dialCodeFor } from "@/config/countries";
 import { cn } from "@/lib/utils";
 
 type AccountType = "applicant" | "beneficiary" | "bank";
@@ -27,53 +30,19 @@ type Step = 1 | 2 | 3 | 4;
 const ACCOUNT_CATEGORIES: {
   value: AccountType;
   label: string;
-  description: string;
   icon: typeof Building2;
 }[] = [
-  {
-    value: "applicant",
-    label: "Applicant organization",
-    description: "Request and manage guarantees from NGELP-registered issuers.",
-    icon: Building2,
-  },
-  {
-    value: "beneficiary",
-    label: "Beneficiary organization",
-    description: "Receive, verify and claim guarantees issued through NGELP.",
-    icon: FileCheck2,
-  },
-  {
-    value: "bank",
-    label: "Issuer institution",
-    description: "Process, approve and issue guarantees on the NGELP platform.",
-    icon: Landmark,
-  },
+  { value: "applicant", label: "Applicant organization", icon: Building2 },
+  { value: "beneficiary", label: "Beneficiary organization", icon: FileCheck2 },
+  { value: "bank", label: "Issuer institution", icon: Landmark },
 ];
 
-const STEP_META: Record<Step, { title: string; subtitle: string }> = {
-  1: {
-    title: "Select Account Type",
-    subtitle: "Choose the type of organization you represent.",
-  },
-  2: {
-    title: "Account Information",
-    subtitle: "Provide authorized representative details and sign-in credentials.",
-  },
-  3: {
-    title: "Organization Details",
-    subtitle: "Enter your legal registration and institutional address information.",
-  },
-  4: {
-    title: "Verification & Consent",
-    subtitle: "Review your onboarding details and confirm authorization.",
-  },
+const STEP_META: Record<Step, { title: string }> = {
+  1: { title: "Select Account Type" },
+  2: { title: "Account Information" },
+  3: { title: "Organization Details" },
+  4: { title: "Verification & Consent" },
 };
-
-const DIAL_CODES = [
-  { code: "+251", label: "ET +251" },
-  { code: "+254", label: "KE +254" },
-  { code: "+234", label: "NG +234" },
-] as const;
 
 const COUNTRIES = ["Ethiopia", "Kenya", "Nigeria", "South Africa", "Ghana"];
 const REGIONS: Record<string, string[]> = {
@@ -104,14 +73,12 @@ function inputClass(hasError: boolean, extra?: string) {
 }
 
 export function SignupPage() {
+  const router = useRouter();
   const { register } = useAuth();
+  const { addToast } = useDemo();
   const [step, setStep] = useState<Step>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [successData, setSuccessData] = useState<{
-    reference: string;
-    message: string;
-  } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -120,7 +87,7 @@ export function SignupPage() {
   const [lastName, setLastName] = useState("");
   const [position, setPosition] = useState("Authorized Representative");
   const [email, setEmail] = useState("");
-  const [countryDial, setCountryDial] = useState("+251");
+  const [countryIso, setCountryIso] = useState("ET");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -203,7 +170,7 @@ export function SignupPage() {
     setErrors({});
     setIsSubmitting(true);
 
-    const normalizedPhone = `${countryDial}${phone.replace(/\D/g, "").replace(/^0+/, "")}`;
+    const normalizedPhone = `${dialCodeFor(countryIso)}${phone.replace(/\D/g, "").replace(/^0+/, "")}`;
     const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
 
     try {
@@ -229,7 +196,12 @@ export function SignupPage() {
           password,
         },
       });
-      setSuccessData(result);
+      addToast(
+        "Account created successfully",
+        result.message || `Registration ${result.reference} received.`,
+        "success",
+      );
+      setTimeout(() => router.push("/login"), 1600);
     } catch (cause) {
       setApiError(
         cause instanceof Error ? cause.message : "Registration could not be completed.",
@@ -237,70 +209,6 @@ export function SignupPage() {
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  if (successData) {
-    return (
-      <AuthShell maxWidth="max-w-[1160px]">
-        <div className="space-y-7">
-          <div className="text-center">
-            <h1 className="text-[30px] font-bold tracking-[0.14em] text-[#0F172A] uppercase sm:text-[32px]">
-              REGISTRATION RECEIVED
-            </h1>
-            <div className="mx-auto mt-2.5 h-[3px] w-12 rounded-full bg-[#093566]" />
-          </div>
-          <div className="bg-white p-8 text-center shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)] sm:px-14 sm:py-12">
-            <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#E7F5EC] text-[#15803D]">
-              <CheckCircle2 className="size-7" />
-            </div>
-            <h2 className="mt-5 text-2xl font-bold text-[#0F172A]">
-              Registration Submitted
-            </h2>
-            <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-6 text-[#64748B]">
-              {successData.message}
-            </p>
-            <div className="mx-auto mt-6 max-w-md bg-[#F8FAFC] p-4">
-              <p className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
-                Onboarding Reference
-              </p>
-              <p className="mt-1 font-mono text-lg font-bold text-[#093566]">
-                {successData.reference}
-              </p>
-            </div>
-            <div className="mx-auto mt-6 max-w-lg space-y-2.5 text-left text-xs text-[#64748B]">
-              <div className="flex items-center gap-3 border border-[#E2E8F0] px-3.5 py-2.5">
-                <span className="flex size-5 items-center justify-center rounded-full bg-[#093566] text-[10px] font-bold text-white">
-                  1
-                </span>
-                <span className="font-medium text-[#1E293B]">Application recorded</span>
-                <span className="ml-auto font-semibold text-[#15803D]">Complete</span>
-              </div>
-              <div className="flex items-center gap-3 border border-[#E2E8F0] px-3.5 py-2.5">
-                <span className="flex size-5 items-center justify-center rounded-full bg-[#FEF3E2] text-[10px] font-bold text-[#D97706]">
-                  2
-                </span>
-                <span>Institutional verification &amp; role approval</span>
-                <span className="ml-auto font-semibold text-[#D97706]">Pending</span>
-              </div>
-              <div className="flex items-center gap-3 border border-[#E2E8F0] px-3.5 py-2.5">
-                <span className="flex size-5 items-center justify-center rounded-full bg-[#F1F5F9] text-[10px] font-bold text-[#64748B]">
-                  3
-                </span>
-                <span>Account activation &amp; sign-in access</span>
-                <span className="ml-auto text-[#94A3B8]">Awaiting</span>
-              </div>
-            </div>
-            <Link
-              href="/login"
-              className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#093566] px-10 text-sm font-semibold text-white transition hover:bg-[#062447]"
-            >
-              Return to Sign In
-              <ArrowRight className="size-4" />
-            </Link>
-          </div>
-        </div>
-      </AuthShell>
-    );
   }
 
   return (
@@ -374,9 +282,6 @@ export function SignupPage() {
           <h1 className="mt-1 text-xl font-bold tracking-tight text-[#0F172A]">
             {STEP_META[step].title}
           </h1>
-          <p className="mt-1 text-[13px] text-[#64748B]">
-            {STEP_META[step].subtitle}
-          </p>
         </div>
 
         {apiError ? (
@@ -430,9 +335,6 @@ export function SignupPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-[#0F172A]">
                         {category.label}
-                      </span>
-                      <span className="mt-0.5 block text-xs leading-5 text-[#64748B]">
-                        {category.description}
                       </span>
                     </span>
                     <span
@@ -537,40 +439,28 @@ export function SignupPage() {
                   <label className="mb-1.5 block text-xs font-semibold text-[#334155]">
                     Phone number <span className="text-[#DC2626]">*</span>
                   </label>
-                  <div
-                    className={cn(
-                      "flex h-11 w-full overflow-hidden rounded-lg border bg-white transition",
-                      errors.phone
-                        ? "border-[#DC2626] focus-within:border-[#DC2626] focus-within:ring-3 focus-within:ring-[#DC2626]/10"
-                        : "border-[#CBD5E1] hover:border-[#94A3B8] focus-within:border-[#093566] focus-within:ring-3 focus-within:ring-[#093566]/10",
-                    )}
-                  >
-                    <Select
-                      aria-label="Country dial code"
-                      value={countryDial}
-                      onChange={(e) => setCountryDial(e.target.value)}
-                      menuMinWidth={130}
-                      className="h-full w-auto shrink-0 rounded-none border-0 border-r border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#1E293B] focus-visible:ring-0"
-                    >
-                      {DIAL_CODES.map((dial) => (
-                        <option key={dial.code} value={dial.code}>
-                          {dial.label}
-                        </option>
-                      ))}
-                    </Select>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => {
-                        setPhone(e.target.value);
-                        clearFieldError("phone");
-                      }}
-                      placeholder="91 123 4567"
-                      className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
-                    />
-                  </div>
+                  <PhoneInput
+                    id="phone"
+                    name="phone"
+                    country={countryIso}
+                    onCountryChange={(iso) => {
+                      setCountryIso(iso);
+                      clearFieldError("phone");
+                    }}
+                    value={phone}
+                    onValueChange={(next) => {
+                      setPhone(next);
+                      clearFieldError("phone");
+                    }}
+                    placeholder="91 123 4567"
+                    hasError={Boolean(errors.phone)}
+                    describedBy={errors.phone ? "phone-error" : undefined}
+                  />
                   {errors.phone ? (
-                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]">
+                    <p
+                      id="phone-error"
+                      className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#DC2626]"
+                    >
                       <AlertCircle className="size-3 shrink-0" />
                       {errors.phone}
                     </p>
@@ -919,7 +809,7 @@ export function SignupPage() {
                     <div className="flex justify-between gap-2">
                       <dt className="text-[#64748B]">Phone</dt>
                       <dd className="font-mono font-medium text-[#0F172A]">
-                        {countryDial} {phone}
+                        {dialCodeFor(countryIso)} {phone}
                       </dd>
                     </div>
                   </dl>
