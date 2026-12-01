@@ -17,8 +17,19 @@ import { NotificationPanel } from "@/components/layout/notification-panel";
 import { useDemo } from "@/store/demo-store";
 import { useAuth } from "@/store/auth-store";
 import { translate } from "@/i18n/dictionaries";
-import { roleLabels } from "@/mocks/users";
 import { cn } from "@/lib/utils";
+import type { DemoRoleId } from "@/types";
+
+const roleLabels: Record<DemoRoleId, string> = {
+  "super-admin": "Platform Operator",
+  regulator: "Regulator",
+  "bank-admin": "Institution Admin",
+  "bank-maker": "Issuer Maker",
+  "bank-checker": "Issuer Checker",
+  "bank-approver": "Issuer Approver",
+  applicant: "Applicant",
+  beneficiary: "Beneficiary",
+};
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { currentUser, role, language, setLanguage } = useDemo();

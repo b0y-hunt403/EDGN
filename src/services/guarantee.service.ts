@@ -1,8 +1,6 @@
-import { mockApi, mockMutation } from "@/lib/mock-api";
 import { ApiClient, ApiClientError } from "@/lib/api-client";
 import { config } from "@/config/runtime";
 import { currentAccessToken } from "@/services/auth.service";
-import { guarantees } from "@/mocks/guarantees";
 import type { Guarantee, GuaranteeStatus } from "@/types";
 
 interface PublicVerificationPayload {
@@ -32,23 +30,17 @@ function formatIsoDate(value?: string | null): string {
 }
 
 export const guaranteeService = {
-  list(): Promise<Guarantee[]> {
-    return mockApi(guarantees);
-  },
-
-  getByReference(reference: string): Promise<Guarantee | null> {
-    const normalized = reference.trim().toUpperCase();
-    const guarantee =
-      guarantees.find(
-        (item) =>
-          item.reference.toUpperCase() === normalized ||
-          item.verificationReference.toUpperCase() === normalized,
-      ) ?? null;
-    return mockApi(guarantee, { delay: 520 });
+  async list(): Promise<Guarantee[]> {
+    const client = new ApiClient({
+      baseUrl: config.apiBaseUrl,
+      getToken: currentAccessToken,
+    });
+    const res = await client.get<{ content: Guarantee[] }>("/api/v1/guarantees");
+    return res.content ?? [];
   },
 
   async verify(
-    collection: Guarantee[],
+    _collection: Guarantee[],
     reference: string,
   ): Promise<Guarantee | null> {
     const normalized = reference.trim().toUpperCase();
@@ -85,44 +77,27 @@ export const guaranteeService = {
       if (error instanceof ApiClientError && error.status === 404) {
         return null;
       }
-      // Fall back to local collection only when API is unreachable.
-      const guarantee =
-        collection.find(
-          (item) =>
-            item.reference.toUpperCase() === normalized ||
-            item.verificationReference.toUpperCase() === normalized,
-        ) ?? null;
-      return guarantee;
+      throw error;
     }
   },
 
   async saveLifecycleRequest(
     label: string,
-    guaranteeIdOrRef?: string,
+    guaranteeIdOrRef: string,
     requestedValue?: string,
     reason?: string,
   ): Promise<{ reference: string }> {
-    const token = currentAccessToken();
-    if (guaranteeIdOrRef && (token || config.useDevTokens)) {
-      try {
-        const client = new ApiClient({
-          baseUrl: config.apiBaseUrl,
-          getToken: currentAccessToken,
-        });
-        return await client.post<{ reference: string }>(
-          `/api/v1/guarantees/${encodeURIComponent(guaranteeIdOrRef)}/lifecycle-requests`,
-          {
-            requestType: label,
-            requestedValue,
-            reason: reason || `Requested ${label.toLowerCase()}`,
-          },
-        );
-      } catch {
-        // Fallback for non-persisted fixture guarantees.
-      }
-    }
-    return mockMutation({
-      reference: label.toUpperCase().slice(0, 3) + "-2026-" + String(Math.floor(100 + Math.random() * 899)),
+    const client = new ApiClient({
+      baseUrl: config.apiBaseUrl,
+      getToken: currentAccessToken,
     });
+    return client.post<{ reference: string }>(
+      `/api/v1/guarantees/${encodeURIComponent(guaranteeIdOrRef)}/lifecycle-requests`,
+      {
+        requestType: label,
+        requestedValue,
+        reason: reason || `Requested ${label.toLowerCase()}`,
+      },
+    );
   },
 };

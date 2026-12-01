@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   ArrowRight,
-  CircleDollarSign,
   ClipboardCheck,
   FileClock,
   ListChecks,
@@ -24,45 +22,62 @@ import {
   DashboardToolbar,
   TargetGaugeCard,
 } from "@/components/shared/dashboard-widgets";
-import {
-  issuanceTrendSeries,
-  monthlyIssuance,
-} from "@/mocks/dashboard";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
 import type { Application } from "@/types";
 
 export function BankDashboard() {
-  const { role, applications, guarantees, claims } = useDemo();
+  const { role, applications, guarantees, claims, dashboardReport } = useDemo();
   const router = useRouter();
+
   const roleConfig =
     role === "bank-approver"
       ? {
-          title: "Dashboard",
-          queue: "Signature queue",
-          queueHref: "/bank/signatures",
-          statuses: ["APPROVED", "PENDING_SIGNATURE"],
+          title: "Issuer Approver & Confirmation Desk",
+          queue: "Pending approvals",
+          queueHref: "/bank/pending-approvals",
+          statuses: [
+            "PENDING_APPROVER",
+            "APPROVER_IN_REVIEW",
+            "PENDING_ISSUANCE_CONFIRMATION",
+            "ISSUER_APPROVED",
+            "REGISTRY_EXCEPTION",
+          ],
         }
       : role === "bank-checker"
         ? {
-            title: "Dashboard",
-            queue: "Approval queue",
+            title: "Issuer Checker Desk",
+            queue: "Checker queue",
             queueHref: "/bank/pending-reviews",
-            statuses: ["PENDING_CHECKER"],
+            statuses: ["PENDING_CHECKER", "CHECKER_IN_REVIEW"],
           }
         : role === "bank-admin"
           ? {
-              title: "Dashboard",
+              title: "Issuer Institution Administration",
               queue: "All guarantees",
               queueHref: "/bank/admin/guarantees",
-              statuses: ["SUBMITTED", "UNDER_REVIEW", "MORE_INFORMATION_REQUIRED"],
+              statuses: [
+                "PENDING_MAKER",
+                "MAKER_IN_REVIEW",
+                "PENDING_CHECKER",
+                "PENDING_APPROVER",
+                "PENDING_ISSUANCE_CONFIRMATION",
+              ],
             }
           : {
-              title: "Dashboard",
-              queue: "Open work queue",
-              queueHref: "/bank/my-guarantees",
-              statuses: ["SUBMITTED", "UNDER_REVIEW", "MORE_INFORMATION_REQUIRED"],
+              title: "Issuer Maker Desk",
+              queue: "Maker work queue",
+              queueHref: "/bank/drafts",
+              statuses: [
+                "SUBMITTED",
+                "ROUTED_TO_ISSUER",
+                "PENDING_MAKER",
+                "MAKER_IN_REVIEW",
+                "RETURNED_TO_MAKER",
+                "RETURNED_TO_APPLICANT",
+              ],
             };
+
   const queue = applications.filter((item) => roleConfig.statuses.includes(item.status));
 
   const columns: DataColumn<Application>[] = [
@@ -105,44 +120,51 @@ export function BankDashboard() {
       header: "Status",
       render: (item) => <StatusBadge status={item.status} />,
     },
-    {
-      key: "sla",
-      header: "SLA",
-      render: (item) => (
-        <span
-          className={
-            "text-xs font-semibold tabular-nums " +
-            (item.sla.startsWith("00") || item.sla.startsWith("01")
-              ? "text-[#B42318]"
-              : "text-[#475467]")
-          }
-        >
-          {item.sla}
-        </span>
-      ),
-    },
   ];
 
-  const routeFor = (item: Application) =>
-    role === "bank-checker"
-      ? "/bank/applications/" + item.id + "/checker"
-      : role === "bank-approver"
-        ? "/bank/applications/" + item.id + "/sign"
-        : "/bank/applications/" + item.id + "/maker";
+  const routeFor = (item: Application) => {
+    if (["PENDING_ISSUANCE_CONFIRMATION", "ISSUER_APPROVED", "REGISTRY_EXCEPTION", "APPROVED"].includes(item.status)) {
+      return `/bank/applications/${item.id}/sign`;
+    }
+    if (["PENDING_APPROVER", "APPROVER_IN_REVIEW"].includes(item.status)) {
+      return `/bank/applications/${item.id}/approver`;
+    }
+    if (["PENDING_CHECKER", "CHECKER_IN_REVIEW"].includes(item.status)) {
+      return `/bank/applications/${item.id}/checker`;
+    }
+    return `/bank/applications/${item.id}/maker`;
+  };
 
-  const awaitingReviewCount = applications.filter((a) =>
-    ["SUBMITTED", "UNDER_REVIEW", "MORE_INFORMATION_REQUIRED"].includes(a.status),
+  const awaitingMakerCount = applications.filter((a) =>
+    ["SUBMITTED", "ROUTED_TO_ISSUER", "PENDING_MAKER", "MAKER_IN_REVIEW", "RETURNED_TO_MAKER"].includes(a.status),
   ).length;
-  const pendingCheckerCount = applications.filter(
-    (a) => a.status === "PENDING_CHECKER",
+  const pendingCheckerCount = applications.filter((a) =>
+    ["PENDING_CHECKER", "CHECKER_IN_REVIEW"].includes(a.status),
   ).length;
   const pendingCheckerValue = applications
-    .filter((a) => a.status === "PENDING_CHECKER")
+    .filter((a) => ["PENDING_CHECKER", "CHECKER_IN_REVIEW"].includes(a.status))
     .reduce((sum, a) => sum + a.amount, 0);
-  const pendingSignaturesCount = applications.filter((a) =>
-    ["PENDING_APPROVER", "APPROVED", "PENDING_SIGNATURE"].includes(a.status),
+  const pendingApprovalsAndConfCount = applications.filter((a) =>
+    [
+      "PENDING_APPROVER",
+      "APPROVER_IN_REVIEW",
+      "PENDING_ISSUANCE_CONFIRMATION",
+      "ISSUER_APPROVED",
+      "REGISTRY_EXCEPTION",
+    ].includes(a.status),
   ).length;
   const activeGuaranteesCount = guarantees.filter((g) => g.status === "ACTIVE").length;
+  const issuedExposure = dashboardReport?.issuedFaceValue ?? guarantees.reduce((s, g) => s + g.amount, 0);
+
+  const trendData =
+    dashboardReport?.monthlyTrend?.length
+      ? dashboardReport.monthlyTrend.map((m) => ({ label: m.label, current: m.count, previous: 0 }))
+      : [{ label: "Current", current: guarantees.length, previous: 0 }];
+
+  const monthlyBars =
+    dashboardReport?.monthlyTrend?.length
+      ? dashboardReport.monthlyTrend.map((m) => ({ label: m.label, value: m.count }))
+      : [{ label: "Current", value: guarantees.length }];
 
   return (
     <div className="space-y-5">
@@ -163,36 +185,30 @@ export function BankDashboard() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Awaiting review"
-          value={String(awaitingReviewCount)}
-          change="14.1%"
-          trend="up"
-          helper={`${applications.length} total applications`}
+          label="Maker queue"
+          value={String(awaitingMakerCount)}
+          helper={`${applications.length} total institutional apps`}
           icon={ListChecks}
           tone="navy"
         />
         <StatCard
-          label="Pending checker"
+          label="Checker queue"
           value={String(pendingCheckerCount)}
-          helper={formatMoney(pendingCheckerValue, "ETB", true) + " total"}
+          helper={formatMoney(pendingCheckerValue, "ETB", true)}
           icon={ClipboardCheck}
           tone="amber"
         />
         <StatCard
-          label="Pending signatures"
-          value={String(pendingSignaturesCount)}
-          change={pendingSignaturesCount > 0 ? "SLA active" : "Clear"}
-          trend={pendingSignaturesCount > 0 ? "down" : "up"}
-          helper="Awaiting authorized signatory"
+          label="Approvals & confirmations"
+          value={String(pendingApprovalsAndConfCount)}
+          helper="Approver / issuance confirmation"
           icon={Stamp}
           tone="rose"
         />
         <StatCard
-          label="Active guarantees"
+          label="Registered guarantees"
           value={String(activeGuaranteesCount)}
-          change="6.8%"
-          trend="up"
-          helper={`${guarantees.length} registry records`}
+          helper={`${guarantees.length} total instruments`}
           icon={ShieldCheck}
           tone="teal"
         />
@@ -200,35 +216,37 @@ export function BankDashboard() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.85fr)]">
         <AnalyticsHeroCard
-          title="Issued portfolio exposure"
-          heroValue="ETB 2.86B"
-          delta="18.4%"
+          title="Issued guarantee portfolio"
+          heroValue={formatMoney(issuedExposure, "ETB", true)}
+          delta={`${guarantees.length} registered`}
           deltaPositive
-          deltaLabel="vs. last month"
-          trendData={issuanceTrendSeries}
-          currentLabel="This month"
-          previousLabel="Last month"
+          deltaLabel="PostgreSQL registry"
+          trendData={trendData}
+          currentLabel="Issued count"
+          previousLabel="Baseline"
           valueFormatter={(val) => `${val} instruments`}
-          breakdownTitle="Exposure by guarantee type"
+          breakdownTitle="Guarantees by type"
           moreHref="/bank/reports"
-          segments={[
-            { label: "Performance", value: "38%", color: "#093566" },
-            { label: "Advance payment", value: "25%", color: "#22C55E" },
-            { label: "Payment & bid", value: "37%", color: "#F59E0B" },
-          ]}
+          segments={
+            (dashboardReport?.byType ?? []).slice(0, 3).map((t, i) => ({
+              label: t.guaranteeType,
+              value: String(t.count),
+              color: i === 0 ? "#093566" : i === 1 ? "#22C55E" : "#F59E0B",
+            }))
+          }
         />
 
         <div className="grid gap-5">
-          <ActivityBarCard
-            title="Monthly issuance"
-            data={monthlyIssuance}
-            moreHref="/bank/reports"
-          />
+          <ActivityBarCard title="Monthly issuance" data={monthlyBars} moreHref="/bank/reports" />
           <TargetGaugeCard
-            title="SLA compliance rate"
-            percentage={92}
-            subtitle="On track for 95% target"
-            actionLabel="Show details"
+            title="Registry completion"
+            percentage={
+              applications.length
+                ? Math.round((guarantees.length / applications.length) * 100)
+                : 0
+            }
+            subtitle="Registered guarantees vs. applications"
+            actionLabel="View queue"
             actionHref={roleConfig.queueHref}
           />
         </div>
@@ -259,42 +277,41 @@ export function BankDashboard() {
         <Card className="overflow-hidden">
           <CardHeader title="Operational attention" />
           <div className="divide-y divide-[#F2F4F7]">
-            {[
-              {
-                title: "Signature SLA approaching",
-                detail: "APP-2026-00937 · 48 minutes remaining",
-                icon: FileClock,
-                tone: "bg-[#FEF3F2] text-[#B42318]",
-              },
-              {
-                title: "Collateral response pending",
-                detail: "3 requests awaiting core confirmation",
-                icon: CircleDollarSign,
-                tone: "bg-[#FFFAEB] text-[#B54708]",
-              },
-              {
-                title: "Claims awaiting decision",
-                detail: claims.length + " active claim records",
-                icon: ReceiptText,
-                tone: "bg-[#EEF4FA] text-[#093566]",
-              },
-              {
-                title: "Adapter latency alert",
-                detail: "Bank of Abyssinia · 1.4 s",
-                icon: AlertTriangle,
-                tone: "bg-[#F4F3FF] text-[#6941C6]",
-              },
-            ].map((item) => (
-              <div key={item.title} className="flex items-start gap-3 px-5 py-3.5">
-                <div className={"flex size-8 shrink-0 items-center justify-center rounded-lg " + item.tone}>
-                  <item.icon className="size-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[13px] font-medium text-[#101828]">{item.title}</p>
-                  <p className="mt-0.5 text-[11.5px] text-[#667085]">{item.detail}</p>
-                </div>
+            <Link
+              href="/bank/signatures"
+              className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-[#F9FAFB]"
+            >
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF3F2] text-[#B42318]">
+                <FileClock className="size-4" />
               </div>
-            ))}
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium text-[#101828]">
+                  Pending issuance confirmations
+                </p>
+                <p className="mt-0.5 text-[11.5px] text-[#667085]">
+                  {
+                    applications.filter((a) =>
+                      ["PENDING_ISSUANCE_CONFIRMATION", "REGISTRY_EXCEPTION"].includes(a.status),
+                    ).length
+                  }{" "}
+                  approved application(s) awaiting confirmation
+                </p>
+              </div>
+            </Link>
+            <Link
+              href="/bank/claims"
+              className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-[#F9FAFB]"
+            >
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FA] text-[#093566]">
+                <ReceiptText className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium text-[#101828]">Active claims</p>
+                <p className="mt-0.5 text-[11.5px] text-[#667085]">
+                  {claims.length} claim record(s) in database
+                </p>
+              </div>
+            </Link>
           </div>
         </Card>
       </div>

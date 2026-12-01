@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,9 +9,9 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  FileCheck2,
   FilePenLine,
   FilePlus2,
-  FileSignature,
   LockKeyhole,
   QrCode,
   ShieldCheck,
@@ -19,22 +19,23 @@ import {
   View,
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Button, buttonStyles } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { DetailDrawer } from "@/components/shared/detail-drawer";
+import { StatusProgress } from "@/components/shared/status-progress";
 import { Modal } from "@/components/ui/modal";
-import { Checkbox } from "@/components/ui/form-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { DetailGrid } from "@/components/shared/detail-grid";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Timeline } from "@/components/shared/timeline";
 import { DocumentCard } from "@/components/shared/document-card";
 import { EmptyState } from "@/components/shared/states";
 import { QrMark } from "@/components/shared/qr-mark";
+import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { LifecycleDialog } from "@/features/guarantees/lifecycle-dialog";
 import { GuaranteeCertificate } from "@/components/guarantee/certificate";
 import { useDemo } from "@/store/demo-store";
 import { cn, formatMoney } from "@/lib/utils";
-import type { PortalId } from "@/types";
+import type { PortalId, TimelineEvent } from "@/types";
 
 type DetailTab = "overview" | "activity" | "documents" | "versions";
 type LifecycleKind =
@@ -50,13 +51,31 @@ export function GuaranteeDetail({
   portal: PortalId;
   guaranteeId: string;
 }) {
-  const { guarantees, addToast, signGuaranteeAsApplicant } = useDemo();
+  const {
+    guarantees,
+    documents: allDocs,
+    currentUser,
+    acknowledgeReceipt,
+    acceptTerms,
+    dischargeGuarantee,
+    downloadDocument,
+    fetchGuaranteeVersions,
+    fetchGuaranteeHistory,
+    busyAction,
+    addToast,
+  } = useDemo();
   const [tab, setTab] = useState<DetailTab>("overview");
   const [dialog, setDialog] = useState<LifecycleKind | null>(null);
-  const [signing, setSigning] = useState(false);
-  const [signConfirmed, setSignConfirmed] = useState(false);
   const [showingCertificate, setShowingCertificate] = useState(false);
+  const [dischargeOpen, setDischargeOpen] = useState(false);
+  const [dischargeType, setDischargeType] = useState<"RELEASE" | "EXPIRY_DISCHARGE" | "FULL_SETTLEMENT">("RELEASE");
+  const [dischargeRef, setDischargeRef] = useState("");
+  const [dischargeReason, setDischargeReason] = useState("");
+  const [collateralReleased, setCollateralReleased] = useState(true);
+  const [remoteVersions, setRemoteVersions] = useState<Array<Record<string, unknown>>>([]);
+  const [remoteHistory, setRemoteHistory] = useState<Array<Record<string, unknown>>>([]);
   const router = useRouter();
+
   const guarantee = guarantees.find(
     (item) =>
       item.id === guaranteeId ||
@@ -64,12 +83,26 @@ export function GuaranteeDetail({
       item.verificationReference === guaranteeId,
   );
 
+  useEffect(() => {
+    if (!guarantee) return;
+    let active = true;
+    void fetchGuaranteeVersions(guarantee.id)
+      .then((v) => active && setRemoteVersions(v))
+      .catch(() => {});
+    void fetchGuaranteeHistory(guarantee.id)
+      .then((h) => active && setRemoteHistory(h))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [fetchGuaranteeHistory, fetchGuaranteeVersions, guarantee]);
+
   if (!guarantee) {
     return (
       <Card>
         <EmptyState
           title="Guarantee not found"
-          description="The reference may not exist in this demonstration state."
+          description="The requested guarantee reference is outside your institutional scope or does not exist."
           action={
             <Button variant="outline" onClick={() => router.back()}>
               <ArrowLeft className="size-4" />
@@ -84,7 +117,7 @@ export function GuaranteeDetail({
   const listPortal = portal === "admin" ? "admin" : portal;
   const tabs: { id: DetailTab; label: string }[] = [
     { id: "overview", label: "Overview" },
-    { id: "activity", label: "Activity & audit" },
+    { id: "activity", label: "Registry history" },
     { id: "documents", label: "Documents" },
     { id: "versions", label: "Version history" },
   ];
@@ -104,6 +137,36 @@ export function GuaranteeDetail({
           ] as const)
         : [];
 
+  const linkedDocs = allDocs.filter((d) => d.entityId === guarantee.id || d.id === guarantee.signedDocumentId);
+
+  const timelineEvents: TimelineEvent[] =
+    remoteHistory.length > 0
+      ? remoteHistory.map((ev, idx) => ({
+          id: String(ev.id ?? idx),
+          title: String(ev.eventType ?? ev.event_type ?? "Registry Event").replaceAll("_", " "),
+          description: String(ev.detail ?? ev.reason ?? "Recorded in NGELP National Registry"),
+          date: ev.createdAt
+            ? new Date(String(ev.createdAt)).toLocaleString("en-GB")
+            : String(ev.created_at ?? "—"),
+          actor: String(ev.actorEmail ?? ev.actor_email ?? "NGELP Registry"),
+          tone: String(ev.eventType ?? "").includes("REJECT") ? "danger" : "success",
+        }))
+      : guarantee.timeline;
+
+  const versions =
+    remoteVersions.length > 0
+      ? remoteVersions.map((v) => ({
+          version: Number(v.versionNo ?? v.version_no ?? 1),
+          kind: String(v.changeType ?? v.change_type ?? "Original"),
+          effectiveDate: v.effectiveDate
+            ? String(v.effectiveDate).slice(0, 10)
+            : guarantee.issueDate,
+          reason: String(v.changeReason ?? v.change_reason ?? "Registered from issuer confirmation"),
+          signedBy: guarantee.bank,
+          hash: v.documentHash ? String(v.documentHash).slice(0, 16) + "…" : guarantee.documentHash?.slice(0, 16) ?? "sha256",
+        }))
+      : guarantee.versions;
+
   return (
     <>
       <button
@@ -117,35 +180,39 @@ export function GuaranteeDetail({
       <PageHeader
         eyebrow={guarantee.type}
         title={guarantee.reference}
-        description={
-          guarantee.contractTitle + " · Version " + guarantee.version
-        }
+        description={`${guarantee.contractTitle} · Version ${guarantee.version}`}
         actions={
           <>
             <StatusBadge status={guarantee.status} />
-            <Button
-              variant="outline"
-              onClick={() => setShowingCertificate(true)}
-            >
+            <Button variant="outline" onClick={() => setShowingCertificate(true)}>
               <View className="size-4" />
               View certificate
             </Button>
-            <Button
-              variant="outline"
-              onClick={() =>
-                addToast(
-                  "Signed document prepared",
-                  "The demonstration PDF download was recorded.",
-                  "info",
-                )
-              }
-            >
-              <Download className="size-4" />
-              Download signed PDF
-            </Button>
+            {guarantee.signedDocumentId ? (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void downloadDocument(
+                    guarantee.signedDocumentId!,
+                    `${guarantee.reference}-signed.pdf`,
+                  ).catch((err) =>
+                    addToast(
+                      "Download failed",
+                      err instanceof Error ? err.message : "Could not download signed document.",
+                      "danger",
+                    ),
+                  )
+                }
+              >
+                <Download className="size-4" />
+                Download signed PDF
+              </Button>
+            ) : null}
           </>
         }
       />
+
+      <StatusProgress status={guarantee.registryStatus ?? guarantee.status} className="mb-6" />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
         <div className="min-w-0">
@@ -186,7 +253,7 @@ export function GuaranteeDetail({
                     <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
                       <ShieldCheck className="size-4 text-emerald-700" />
                       <p className="text-xs font-semibold text-emerald-700">
-                        Integrity verified
+                        Registry: {guarantee.registryStatus ?? "REGISTERED"}
                       </p>
                     </div>
                   </div>
@@ -199,32 +266,38 @@ export function GuaranteeDetail({
                       { label: "Branch", value: guarantee.branch },
                       { label: "Issue date", value: guarantee.issueDate },
                       { label: "Expiry date", value: guarantee.expiryDate },
+                      { label: "Contract / tender reference", value: guarantee.contractReference },
+                      { label: "Issuer instrument ref", value: guarantee.bankGuaranteeNumber },
+                      { label: "Delivery status", value: guarantee.deliveryStatus ?? "DELIVERED" },
                       {
-                        label: "Contract / tender reference",
-                        value: guarantee.contractReference,
+                        label: "Receipt acknowledged",
+                        value: guarantee.receiptAcknowledgedAt
+                          ? new Date(guarantee.receiptAcknowledgedAt).toLocaleString("en-GB")
+                          : "Pending acknowledgement",
                       },
                       {
-                        label: "Bank guarantee number",
-                        value: guarantee.bankGuaranteeNumber,
+                        label: "Beneficiary acceptance",
+                        value: guarantee.termsAcceptedAt
+                          ? new Date(guarantee.termsAcceptedAt).toLocaleString("en-GB")
+                          : "Pending terms acceptance",
                       },
+                      { label: "Discharge status", value: guarantee.dischargeStatus ?? "NOT_DISCHARGED" },
                     ]}
                   />
                 </CardContent>
                 <CardContent className="p-5 sm:p-6">
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Contract relationship
+                    Registry &amp; Contract Summary
                   </h3>
                   <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                    <p className="text-xs font-semibold text-slate-800">
-                      {guarantee.contractTitle}
-                    </p>
+                    <p className="text-xs font-semibold text-slate-800">{guarantee.contractTitle}</p>
                     <p className="mt-1 font-mono text-[11px] text-slate-500">
                       {guarantee.contractReference}
                     </p>
                     <div className="mt-4 grid gap-3 sm:grid-cols-3">
                       <div>
                         <p className="text-[10px] uppercase tracking-wider text-slate-400">
-                          Original guarantee
+                          Registered face value
                         </p>
                         <p className="mt-1 text-xs font-semibold text-slate-700">
                           {formatMoney(guarantee.amount)}
@@ -232,86 +305,20 @@ export function GuaranteeDetail({
                       </div>
                       <div>
                         <p className="text-[10px] uppercase tracking-wider text-slate-400">
-                          Related guarantees
+                          Registry version
                         </p>
                         <p className="mt-1 text-xs font-semibold text-slate-700">
-                          1 additional
+                          v{guarantee.version}
                         </p>
                       </div>
                       <div>
                         <p className="text-[10px] uppercase tracking-wider text-slate-400">
-                          Active exposure
+                          Confirmation ref
                         </p>
-                        <p className="mt-1 text-xs font-semibold text-slate-700">
-                          {formatMoney(guarantee.amount + 2_000_000)}
+                        <p className="mt-1 font-mono text-xs font-semibold text-slate-700">
+                          {guarantee.issuerConfirmationRef || guarantee.bankGuaranteeNumber}
                         </p>
                       </div>
-                    </div>
-                  </div>
-                </CardContent>
-                <CardContent className="border-t border-slate-100 p-5 sm:p-6">
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Approval & Governance History
-                  </h3>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          1. Maker Action
-                        </span>
-                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                          Prepared
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs font-semibold text-slate-800">
-                        Yonas Bekele
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Guarantee Officer · Maker
-                      </p>
-                      <p className="mt-2 text-[10px] text-slate-400">
-                        {guarantee.issueDate}, 09:30 EAT
-                      </p>
-                    </div>
-
-                    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          2. Checker Review
-                        </span>
-                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                          Validated
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs font-semibold text-slate-800">
-                        Rahel Desta
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Credit Reviewer · Checker
-                      </p>
-                      <p className="mt-2 text-[10px] text-slate-400">
-                        {guarantee.issueDate}, 11:15 EAT
-                      </p>
-                    </div>
-
-                    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          3. Approver Authorization
-                        </span>
-                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                          Approved
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs font-semibold text-slate-800">
-                        Dawit Haile
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Branch Manager · Approver
-                      </p>
-                      <p className="mt-2 text-[10px] text-slate-400">
-                        {guarantee.issueDate}, 14:40 EAT
-                      </p>
                     </div>
                   </div>
                 </CardContent>
@@ -320,53 +327,69 @@ export function GuaranteeDetail({
 
             {tab === "activity" ? (
               <CardContent className="p-6">
-                <Timeline events={guarantee.timeline} />
+                {timelineEvents.length > 0 ? (
+                  <Timeline events={timelineEvents} />
+                ) : (
+                  <EmptyState
+                    title="No registry events yet"
+                    description="Issuance, acknowledgement, acceptance, and amendment events will appear here."
+                  />
+                )}
               </CardContent>
             ) : null}
 
             {tab === "documents" ? (
               <div>
-                {guarantee.documents.map((document) => (
-                  <DocumentCard
-                    key={document.id}
-                    document={document}
-                    onDownload={() =>
-                      addToast(
-                        "Document download recorded",
-                        document.name + " is ready in demo mode.",
-                        "info",
-                      )
-                    }
+                {linkedDocs.length > 0 ? (
+                  linkedDocs.map((doc) => (
+                    <DocumentCard
+                      key={doc.id}
+                      document={{
+                        id: doc.id,
+                        name: doc.originalFilename,
+                        category: `${doc.category}${doc.uploadedByName ? ` · ${doc.uploadedByName}` : ""}`,
+                        size: `${Math.max(1, Math.round(doc.sizeBytes / 1024))} KB`,
+                        date: doc.createdAt ? doc.createdAt.slice(0, 10) : "—",
+                        status: doc.sha256Hash ? "Verified" : "Pending",
+                      }}
+                      onDownload={() =>
+                        void downloadDocument(doc.id, doc.originalFilename).catch((err) =>
+                          addToast(
+                            "Download failed",
+                            err instanceof Error ? err.message : "Could not download file.",
+                            "danger",
+                          ),
+                        )
+                      }
+                    />
+                  ))
+                ) : (
+                  <EmptyState
+                    title="No attached documents"
+                    description="Supporting documents uploaded for this guarantee appear here."
                   />
-                ))}
+                )}
               </div>
             ) : null}
 
             {tab === "versions" ? (
               <div className="divide-y divide-slate-100">
-                {guarantee.versions.map((version) => (
+                {versions.map((version) => (
                   <div key={version.version} className="flex gap-4 px-5 py-5">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 font-mono text-xs font-bold text-slate-700">
                       v{version.version}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-slate-900">
-                          {version.kind}
-                        </p>
+                        <p className="text-sm font-semibold text-slate-900">{version.kind}</p>
                         <StatusBadge
                           status={version.version === guarantee.version ? "ACTIVE" : "SUPERSEDED"}
-                          label={
-                            version.version === guarantee.version
-                              ? "Current"
-                              : "Superseded"
-                          }
+                          label={version.version === guarantee.version ? "Current" : "Superseded"}
                         />
                       </div>
                       <p className="mt-1 text-xs text-slate-500">{version.reason}</p>
                       <p className="mt-2 text-[11px] text-slate-400">
-                        Effective {version.effectiveDate} · Signed by {version.signedBy} ·
-                        Hash {version.hash}
+                        Effective {version.effectiveDate} · Issuer {version.signedBy} · Hash {version.hash}
                       </p>
                     </div>
                   </div>
@@ -384,7 +407,7 @@ export function GuaranteeDetail({
               </div>
               <h2 className="mt-3 text-sm font-semibold text-slate-900">Digitally verified</h2>
               <p className="mt-1 text-xs leading-5 text-slate-500">
-                Signed version linked to the controlled NGELP registry.
+                Registered instrument in the controlled NGELP national registry.
               </p>
               <div className="mt-4">
                 <QrMark size={150} />
@@ -393,7 +416,7 @@ export function GuaranteeDetail({
                 {guarantee.verificationReference}
               </p>
               <Link
-                href={"/verify/" + guarantee.verificationReference}
+                href={"/verify/" + encodeURIComponent(guarantee.verificationReference)}
                 className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#093566] hover:underline"
               >
                 Open public verification
@@ -402,24 +425,68 @@ export function GuaranteeDetail({
             </CardContent>
           </Card>
 
-          {portal === "applicant" ? (
+          {portal === "beneficiary" ? (
             <Card>
-              <CardHeader title="Applicant authorization" />
-              <CardContent className="space-y-2 p-3">
+              <CardHeader title="Beneficiary delivery actions" />
+              <CardContent className="space-y-2.5 p-4">
                 <Button
-                  variant="primary"
                   className="w-full justify-start"
+                  disabled={Boolean(guarantee.receiptAcknowledgedAt)}
+                  loading={busyAction === "ack-receipt-" + guarantee.id}
+                  onClick={() =>
+                    void acknowledgeReceipt(
+                      guarantee.id,
+                      "Delivery receipt acknowledged by beneficiary officer",
+                    )
+                  }
+                >
+                  <FileCheck2 className="size-4" />
+                  {guarantee.receiptAcknowledgedAt
+                    ? "Receipt acknowledged"
+                    : "Acknowledge delivery receipt"}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  disabled={!guarantee.receiptAcknowledgedAt || Boolean(guarantee.termsAcceptedAt)}
+                  loading={busyAction === "accept-terms-" + guarantee.id}
+                  onClick={() =>
+                    void acceptTerms(
+                      guarantee.id,
+                      "Guarantee instrument terms accepted by beneficiary",
+                    )
+                  }
+                >
+                  <CheckCircle2 className="size-4" />
+                  {guarantee.termsAcceptedAt
+                    ? "Terms accepted"
+                    : "Accept guarantee terms"}
+                </Button>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {portal === "bank" &&
+          currentUser.roleId === "bank-approver" &&
+          guarantee.dischargeStatus !== "DISCHARGED" ? (
+            <Card>
+              <CardHeader title="Issuer discharge authority" />
+              <CardContent className="p-4">
+                <Button
+                  variant="outline"
+                  className="w-full justify-start text-emerald-700 hover:bg-emerald-50"
+                  loading={busyAction === "discharge-" + guarantee.id}
                   onClick={() => {
-                    setSigning(true);
-                    setSignConfirmed(false);
+                    setDischargeType("RELEASE");
+                    setDischargeRef(`DIS-ISS-${guarantee.reference.slice(-6)}`);
+                    setDischargeReason("Contractual obligations fulfilled and release confirmed.");
+                    setCollateralReleased(true);
+                    setDischargeOpen(true);
                   }}
                 >
-                  <FileSignature className="size-4" />
-                  Sign as applicant
+                  <CheckCircle2 className="size-4" />
+                  Record discharge / release
                 </Button>
-                <p className="px-1 text-[11px] leading-4 text-slate-500">
-                  Review and attest this guarantee with a PKI-style confirm signature.
-                </p>
               </CardContent>
             </Card>
           ) : null}
@@ -444,16 +511,16 @@ export function GuaranteeDetail({
           ) : null}
 
           <Card>
-            <CardHeader title="Signature integrity" />
+            <CardHeader title="Signature &amp; hash integrity" />
             <CardContent className="space-y-3">
               <div className="flex items-center gap-3">
                 <Stamp className="size-4 text-[#093566]" />
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
-                    Signature valid
+                    Issuer confirmation verified
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Trusted provider reference DS-8841-2026
+                    {guarantee.issuerConfirmationRef || guarantee.bankGuaranteeNumber}
                   </p>
                 </div>
               </div>
@@ -461,10 +528,12 @@ export function GuaranteeDetail({
                 <LockKeyhole className="size-4 text-[#093566]" />
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
-                    Document unchanged
+                    Document digest anchored
                   </p>
-                  <p className="text-[11px] text-slate-500">
-                    SHA-256 hash matches registry version
+                  <p className="font-mono text-[11px] text-slate-500">
+                    {guarantee.documentHash
+                      ? guarantee.documentHash.slice(0, 20) + "…"
+                      : "SHA-256 registry digest"}
                   </p>
                 </div>
               </div>
@@ -472,10 +541,10 @@ export function GuaranteeDetail({
                 <QrCode className="size-4 text-[#093566]" />
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
-                    Verification active
+                    Public verification active
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Last verified 01 Sep 2026, 09:41
+                    Status: {guarantee.registryStatus ?? guarantee.status}
                   </p>
                 </div>
               </div>
@@ -494,97 +563,84 @@ export function GuaranteeDetail({
       ) : null}
 
       <DetailDrawer
-        open={signing}
-        onClose={() => {
-          setSigning(false);
-          setSignConfirmed(false);
-        }}
-        title="Confirm and sign as applicant"
-        description={guarantee.reference + " · " + guarantee.type}
-        size="lg"
+        open={dischargeOpen}
+        onClose={() => setDischargeOpen(false)}
+        title="Discharge / release guarantee"
+        description={guarantee.reference}
         footer={
           <>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSigning(false);
-                setSignConfirmed(false);
-              }}
-            >
+            <Button variant="outline" onClick={() => setDischargeOpen(false)}>
               Cancel
             </Button>
             <Button
-              disabled={!signConfirmed}
-              onClick={async () => {
-                await signGuaranteeAsApplicant(guarantee.id);
-                setSigning(false);
-                setSignConfirmed(false);
-              }}
+              disabled={dischargeReason.trim().length < 5 || dischargeRef.trim().length < 3}
+              loading={busyAction === "discharge-" + guarantee.id}
+              onClick={() =>
+                void dischargeGuarantee(guarantee.id, {
+                  dischargeType,
+                  issuerConfirmationReference: dischargeRef.trim(),
+                  reason: dischargeReason.trim(),
+                  collateralReleased,
+                }).then(() => setDischargeOpen(false))
+              }
             >
-              <FileSignature className="size-4" />
-              Confirm signature
+              Confirm discharge
             </Button>
           </>
         }
       >
-        <div className="space-y-5">
-          <div className="rounded-lg border border-slate-200 p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-[#093566]/10 text-[#093566]">
-                <FileSignature className="size-5" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-slate-900">
-                  {guarantee.reference}
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {guarantee.applicant} · {guarantee.type}
-                </p>
-              </div>
-              <StatusBadge status={guarantee.status} className="ml-auto" />
-            </div>
-          </div>
-          <div className="grid gap-x-8 gap-y-4 rounded-lg border border-slate-200 bg-slate-50/60 p-4 text-xs sm:grid-cols-2">
-            <p><span className="text-slate-400">Beneficiary:</span> <strong className="text-slate-800">{guarantee.beneficiary}</strong></p>
-            <p><span className="text-slate-400">Amount:</span> <strong className="font-mono text-slate-800">{formatMoney(guarantee.amount)}</strong></p>
-            <p><span className="text-slate-400">Issuing bank:</span> <strong className="text-slate-800">{guarantee.bank}</strong></p>
-            <p><span className="text-slate-400">Expiry:</span> <strong className="text-slate-800">{guarantee.expiryDate}</strong></p>
-          </div>
+        <div className="space-y-4">
+          <Field label="Discharge type" required>
+            <Select
+              value={dischargeType}
+              onChange={(e) =>
+                setDischargeType(
+                  e.target.value as "RELEASE" | "EXPIRY_DISCHARGE" | "FULL_SETTLEMENT",
+                )
+              }
+            >
+              <option value="RELEASE">Early Release</option>
+              <option value="EXPIRY_DISCHARGE">Expiry Discharge</option>
+              <option value="FULL_SETTLEMENT">Full Settlement</option>
+            </Select>
+          </Field>
+          <Field label="Issuer confirmation reference" required>
+            <Input
+              value={dischargeRef}
+              onChange={(e) => setDischargeRef(e.target.value)}
+              placeholder="e.g. DIS-ISS-2026-0091"
+            />
+          </Field>
+          <Field label="Discharge reason" required>
+            <Textarea
+              value={dischargeReason}
+              onChange={(e) => setDischargeReason(e.target.value)}
+              placeholder="State the authorized discharge basis..."
+            />
+          </Field>
           <Checkbox
-            checked={signConfirmed}
-            onChange={setSignConfirmed}
-            label="I confirm this applicant signature is authorized for this guarantee"
+            checked={collateralReleased}
+            onChange={setCollateralReleased}
+            label="Collateral released"
+            description="Mark any reserved applicant collateral as released in the registry."
           />
         </div>
       </DetailDrawer>
+
       <Modal
         open={showingCertificate}
         onClose={() => setShowingCertificate(false)}
         title="Digital guarantee certificate"
-        description={
-          "Registry certificate for " +
-          guarantee.reference +
-          " · " +
-          guarantee.type +
-          "."
-        }
+        description={`Registry certificate for ${guarantee.reference} · ${guarantee.type}.`}
         size="lg"
         footer={
           <>
             <Button variant="outline" onClick={() => setShowingCertificate(false)}>
               Close
             </Button>
-            <Button
-              onClick={() =>
-                addToast(
-                  "Certificate exported",
-                  "The demonstration certificate PDF was prepared.",
-                  "info",
-                )
-              }
-            >
+            <Button onClick={() => window.print()}>
               <Download className="size-4" />
-              Export certificate
+              Print / Save PDF
             </Button>
           </>
         }

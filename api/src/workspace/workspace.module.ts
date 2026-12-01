@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import { IssuanceRegistryService } from "./issuance-registry.service";
+import { WorkflowService } from "./workflow.service";
 import {
   PublicVerificationController,
   WorkspaceController,
@@ -7,6 +9,7 @@ import { WorkspaceService } from "./workspace.service";
 
 @Module({
   controllers: [WorkspaceController, PublicVerificationController],
-  providers: [WorkspaceService],
+  providers: [WorkspaceService, WorkflowService, IssuanceRegistryService],
+  exports: [WorkspaceService, WorkflowService, IssuanceRegistryService],
 })
 export class WorkspaceModule {}

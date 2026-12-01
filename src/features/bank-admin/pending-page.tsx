@@ -22,10 +22,24 @@ export function PendingActionsPage() {
   const pendingApps = useMemo(
     () =>
       applications.filter((a) =>
-        ["PENDING_CHECKER", "PENDING_APPROVER", "MORE_INFORMATION_REQUIRED"].includes(a.status),
+        [
+          "PENDING_CHECKER",
+          "CHECKER_IN_REVIEW",
+          "PENDING_APPROVER",
+          "APPROVER_IN_REVIEW",
+          "RETURNED_TO_APPLICANT",
+          "MORE_INFORMATION_REQUIRED",
+          "PENDING_ISSUANCE_CONFIRMATION",
+          "ISSUER_APPROVED",
+          "REGISTRY_EXCEPTION",
+        ].includes(a.status),
       ),
     [applications],
   );
+
+  const urgentCount = pendingApps.filter(
+    (a) => a.priority === "Urgent" || a.status === "REGISTRY_EXCEPTION",
+  ).length;
 
   const renderGuaranteeRow = (item: Guarantee) => (
     <Link
@@ -48,11 +62,15 @@ export function PendingActionsPage() {
     <Link
       key={item.id}
       href={
-        item.status === "PENDING_CHECKER"
+        item.status === "PENDING_CHECKER" || item.status === "CHECKER_IN_REVIEW"
           ? "/bank/applications/" + item.id + "/checker"
-          : item.status === "PENDING_APPROVER"
-            ? "/bank/applications/" + item.id + "/sign"
-            : "/bank/applications/" + item.id + "/maker"
+          : item.status === "PENDING_APPROVER" || item.status === "APPROVER_IN_REVIEW"
+            ? "/bank/applications/" + item.id + "/approver"
+            : item.status === "PENDING_ISSUANCE_CONFIRMATION" ||
+                item.status === "ISSUER_APPROVED" ||
+                item.status === "REGISTRY_EXCEPTION"
+              ? "/bank/applications/" + item.id + "/sign"
+              : "/bank/applications/" + item.id + "/maker"
       }
       className="flex flex-wrap items-center gap-3 px-4 py-3.5 transition hover:bg-slate-50"
     >
@@ -77,7 +95,7 @@ export function PendingActionsPage() {
         <StatCard label="Guarantees pending" value={String(pendingGuarantees.length)} icon={ShieldAlert} tone="amber" />
         <StatCard label="Applications pending" value={String(pendingApps.length)} icon={GitBranch} tone="navy" />
         <StatCard label="Signature requests" value={String(guarantees.filter((g) => g.status === "PENDING_SIGNATURE").length)} icon={FileClock} tone="teal" />
-        <StatCard label="SLA urgent" value="2" icon={Clock3} tone="rose" helper="Within 2 hours" />
+        <StatCard label="SLA urgent" value={String(urgentCount)} icon={Clock3} tone="rose" helper="Urgent or registry exception" />
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Card>

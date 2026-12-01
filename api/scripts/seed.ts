@@ -65,6 +65,18 @@ const INSTITUTIONS = [
     city: "Addis Ababa",
   },
   {
+    code: "CBE",
+    legalName: "Commercial Bank of Ethiopia",
+    tradingName: "CBE",
+    type: "ISSUER",
+    registrationNumber: "NBE-CBE-LIC-001",
+    tin: "0000012345",
+    contactEmail: "guarantees@cbe.com.et",
+    contactPhone: "+251115515004",
+    region: "Addis Ababa",
+    city: "Addis Ababa",
+  },
+  {
     code: "ABC-CONST",
     legalName: "ABC Construction PLC",
     tradingName: "ABC Construction",
@@ -142,6 +154,38 @@ const USERS = [
     jobTitle: "Head of Guarantees & Signatory",
     roleCode: "ISSUER_APPROVER",
     institutionCode: "DEMO-BANK",
+  },
+  {
+    email: "bankadmin@cbe.et",
+    phone: "+251911000019",
+    fullName: "CBE Institution Administrator",
+    jobTitle: "Trade Finance Systems Admin",
+    roleCode: "INSTITUTION_ADMIN",
+    institutionCode: "CBE",
+  },
+  {
+    email: "maker@cbe.et",
+    phone: "+251911000012",
+    fullName: "CBE Guarantee Maker",
+    jobTitle: "Trade Finance Maker Officer",
+    roleCode: "ISSUER_MAKER",
+    institutionCode: "CBE",
+  },
+  {
+    email: "checker@cbe.et",
+    phone: "+251911000013",
+    fullName: "CBE Guarantee Checker",
+    jobTitle: "Trade Finance Checker Officer",
+    roleCode: "ISSUER_CHECKER",
+    institutionCode: "CBE",
+  },
+  {
+    email: "approver@cbe.et",
+    phone: "+251911000014",
+    fullName: "CBE Guarantee Approver",
+    jobTitle: "Director of Guarantee Issuance",
+    roleCode: "ISSUER_APPROVER",
+    institutionCode: "CBE",
   },
   {
     email: "applicant@abcconstruction.et",
@@ -297,13 +341,26 @@ async function main(): Promise<void> {
   }
 
   const demoBankId = institutionIds.get("DEMO-BANK")!;
+  const cbeId = institutionIds.get("CBE")!;
+  for (const issuerId of [demoBankId, cbeId]) {
+    for (const pId of productIds.values()) {
+      await pool.query(
+        `INSERT INTO institution_product_activation (institution_id, product_id, eligible, active, reason)
+         VALUES ($1, $2, TRUE, TRUE, 'Initial SRS v6.1 issuer product eligibility')
+         ON CONFLICT (institution_id, product_id) DO UPDATE SET eligible = TRUE, active = TRUE`,
+        [issuerId, pId],
+      );
+    }
+  }
+
   await pool.query(
     `INSERT INTO institution_branch (institution_id, code, name, city, region, status)
      VALUES
        ($1, 'HQ-01', 'Head Office Guarantee Desk', 'Addis Ababa', 'Addis Ababa', 'ACTIVE'),
-       ($1, 'BOLE-02', 'Bole Corporate Branch', 'Addis Ababa', 'Addis Ababa', 'ACTIVE')
+       ($1, 'BOLE-02', 'Bole Corporate Branch', 'Addis Ababa', 'Addis Ababa', 'ACTIVE'),
+       ($2, 'CBE-HQ', 'CBE Trade Finance Head Office', 'Addis Ababa', 'Addis Ababa', 'ACTIVE')
      ON CONFLICT (institution_id, code) DO NOTHING`,
-    [demoBankId],
+    [demoBankId, cbeId],
   );
 
   await pool.query(
@@ -389,7 +446,11 @@ async function main(): Promise<void> {
       tenderValue: 87_500_000,
       effectiveDate: "2026-09-10",
       expiryDate: "2027-09-09",
-      status: "ISSUED",
+      status: "DELIVERED_TO_BENEFICIARY",
+      issuerDecisionStatus: "APPROVED",
+      issuanceConfirmationStatus: "CONFIRMED",
+      registryStatus: "REGISTERED",
+      deliveryStatus: "DELIVERED",
     },
     {
       reference: "APP-2026-DEMO2",
@@ -401,7 +462,11 @@ async function main(): Promise<void> {
       tenderValue: 30_000_000,
       effectiveDate: "2026-11-01",
       expiryDate: "2027-04-30",
-      status: "SUBMITTED",
+      status: "PENDING_MAKER",
+      issuerDecisionStatus: "PENDING",
+      issuanceConfirmationStatus: "NOT_STARTED",
+      registryStatus: "NOT_REGISTERED",
+      deliveryStatus: "NOT_DELIVERED",
     },
     {
       reference: "APP-2026-DEMO3",
@@ -413,7 +478,11 @@ async function main(): Promise<void> {
       tenderValue: 42_000_000,
       effectiveDate: "2026-10-15",
       expiryDate: "2027-10-14",
-      status: "APPROVED",
+      status: "PENDING_ISSUANCE_CONFIRMATION",
+      issuerDecisionStatus: "APPROVED",
+      issuanceConfirmationStatus: "PENDING_CONFIRMATION",
+      registryStatus: "NOT_REGISTERED",
+      deliveryStatus: "NOT_DELIVERED",
     },
   ];
 
@@ -425,11 +494,18 @@ async function main(): Promise<void> {
          (reference, product_id, product_code, applicant_name, applicant_institution_id,
           beneficiary_name, beneficiary_institution_id, issuer_name, issuer_institution_id,
           guarantee_type, amount, currency, contract_reference, contract_title, tender_value,
-          effective_date, expiry_date, branch, status, maker_user_id, checker_user_id, approver_user_id, submitted_by)
+          effective_date, expiry_date, branch, status, issuer_decision_status,
+          issuance_confirmation_status, registry_status, delivery_status,
+          maker_user_id, checker_user_id, approver_user_id, submitted_by, routed_at, acknowledged_by_issuer_at)
        VALUES ($1,$2,$3,'ABC Construction PLC',$4,'Demo Procurement Authority',$5,'Demo Commercial Bank',$6,
-               $7,$8,'ETB',$9,$10,$11,$12,$13,'Head Office Guarantee Desk',$14,$15,$16,$17,$18)
+               $7,$8,'ETB',$9,$10,$11,$12,$13,'Head Office Guarantee Desk',$14,$15,$16,$17,$18,$19,$20,$21,$22,now(),now())
        ON CONFLICT (reference) DO UPDATE SET
          beneficiary_institution_id = EXCLUDED.beneficiary_institution_id,
+         status = EXCLUDED.status,
+         issuer_decision_status = EXCLUDED.issuer_decision_status,
+         issuance_confirmation_status = EXCLUDED.issuance_confirmation_status,
+         registry_status = EXCLUDED.registry_status,
+         delivery_status = EXCLUDED.delivery_status,
          updated_at = now()
        RETURNING id`,
       [
@@ -447,9 +523,13 @@ async function main(): Promise<void> {
         a.effectiveDate,
         a.expiryDate,
         a.status,
-        a.status !== "SUBMITTED" ? makerUserId : null,
-        a.status === "APPROVED" || a.status === "ISSUED" ? checkerUserId : null,
-        a.status === "ISSUED" ? approverUserId : null,
+        a.issuerDecisionStatus,
+        a.issuanceConfirmationStatus,
+        a.registryStatus,
+        a.deliveryStatus,
+        a.status !== "PENDING_MAKER" ? makerUserId : null,
+        a.status === "PENDING_ISSUANCE_CONFIRMATION" || a.status === "DELIVERED_TO_BENEFICIARY" ? checkerUserId : null,
+        a.status === "PENDING_ISSUANCE_CONFIRMATION" || a.status === "DELIVERED_TO_BENEFICIARY" ? approverUserId : null,
         applicantUserId,
       ],
     );
@@ -459,24 +539,44 @@ async function main(): Promise<void> {
   const issuedAppId = appIds.get("APP-2026-DEMO1")!;
   const docHash = createHash("sha256").update("EDGN-2026-DEMO01|8750000|DPA/INFRA/2026/017").digest("hex");
 
+  const confRes = await pool.query<{ id: string }>(
+    `INSERT INTO issuance_confirmation
+       (reference, application_id, institution_id, issuer_instrument_ref, confirmation_id,
+        source_channel, applicant_name, beneficiary_name, product_code, amount, currency,
+        effective_date, expiry_date, document_digest, signature_evidence, validation_status,
+        confirmed_by_user_id, validated_at)
+     VALUES ('NGELP-CONF-2026-000001',$1,$2,'BG-2026-DEMO01','ISS-CONF-DEMO01','SANDBOX_ADAPTER',
+             'ABC Construction PLC','Demo Procurement Authority','PERFORMANCE_GUARANTEE',8750000,'ETB',
+             '2026-09-10','2027-09-09',$3,'{"algorithm":"RSA-SHA256-ISSUER","signatureValid":true}'::jsonb,
+             'VALIDATED',$4,now())
+     ON CONFLICT (institution_id, confirmation_id) DO UPDATE SET validation_status = 'VALIDATED'
+     RETURNING id`,
+    [issuedAppId, demoBankId, docHash, approverUserId],
+  );
+
   const gRes = await pool.query<{ id: string }>(
     `INSERT INTO guarantee
        (reference, verification_reference, application_id, product_id, issuer_guarantee_number,
-        issuer_confirmation_ref, applicant_name, applicant_institution_id, beneficiary_name,
+        issuer_confirmation_ref, issuance_confirmation_id, applicant_name, applicant_institution_id, beneficiary_name,
         beneficiary_institution_id, issuer_name, issuer_institution_id, guarantee_type, amount,
-        currency, status, discharge_status, issue_date, effective_date, expiry_date, branch,
-        contract_reference, contract_title, version, signature_status, document_hash, signed_by_user_id, signed_at)
-     VALUES ('EDGN-2026-DEMO01','EDGN-V-2026-DEMO01',$1,$2,'BG-2026-DEMO01','ISS-CONF-DEMO01',
-             'ABC Construction PLC',$3,'Demo Procurement Authority',$4,'Demo Commercial Bank',$5,
-             'Performance Guarantee',8750000,'ETB','ACTIVE','NOT_DISCHARGED','2026-09-10','2026-09-10','2027-09-09',
-             'Head Office Guarantee Desk','DPA/INFRA/2026/017','Addis Ring Road Corridor Package 17',1,'SIGNED',$6,$7,now())
+        currency, status, registry_status, lifecycle_status, delivery_status, discharge_status,
+        issue_date, effective_date, expiry_date, branch, contract_reference, contract_title,
+        version, signature_status, document_hash, signed_by_user_id, signed_at, delivered_at)
+     VALUES ('EDGN-2026-DEMO01','EDGN-V-2026-DEMO01',$1,$2,'BG-2026-DEMO01','ISS-CONF-DEMO01',$3,
+             'ABC Construction PLC',$4,'Demo Procurement Authority',$5,'Demo Commercial Bank',$6,
+             'Performance Guarantee',8750000,'ETB','ACTIVE','REGISTERED','ACTIVE','DELIVERED','NOT_DISCHARGED',
+             '2026-09-10','2026-09-10','2027-09-09','Head Office Guarantee Desk','DPA/INFRA/2026/017',
+             'Addis Ring Road Corridor Package 17',1,'SIGNED',$7,$8,now(),now())
      ON CONFLICT (reference) DO UPDATE SET
        beneficiary_institution_id = EXCLUDED.beneficiary_institution_id,
+       issuance_confirmation_id = EXCLUDED.issuance_confirmation_id,
+       registry_status = 'REGISTERED',
        document_hash = COALESCE(guarantee.document_hash, EXCLUDED.document_hash)
      RETURNING id`,
     [
       issuedAppId,
       productIds.get("PERFORMANCE_GUARANTEE") ?? null,
+      confRes.rows[0].id,
       applicantId,
       beneficiaryId,
       demoBankId,

@@ -55,6 +55,7 @@ export function ClaimsWorking({ monitoring = false }: { monitoring?: boolean }) 
       else if (activeTab === "approved")
         matchesTab =
           item.status === "APPROVED" ||
+          item.status === "PARTIALLY_APPROVED" ||
           item.status === "PAYMENT_PENDING" ||
           item.status === "SETTLED";
       else if (activeTab === "rejected") matchesTab = item.status === "REJECTED";
@@ -106,15 +107,31 @@ export function ClaimsWorking({ monitoring = false }: { monitoring?: boolean }) 
     },
   ];
 
+  const exportCsv = () => {
+    const headers = ["Reference", "Guarantee", "Beneficiary", "Applicant", "Bank", "Amount", "Currency", "Status"];
+    const csvRows = rows.map((c) =>
+      [c.reference, c.guaranteeReference, c.beneficiary, c.applicant, c.bank, c.amount, c.currency, c.status]
+        .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
+        .join(","),
+    );
+    const blob = new Blob([[headers.join(","), ...csvRows].join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ngelp-claims-register.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    addToast("Claims exported", `${rows.length} claim records downloaded as CSV.`);
+  };
+
   return (
     <>
       <PageHeader
         title={monitoring ? "Claim monitoring" : "Claims decision queue"}
         actions={
-          <Button
-            variant="outline"
-            onClick={() => addToast("Claims exported", "The claim register is ready for download.", "info")}
-          >
+          <Button variant="outline" onClick={exportCsv}>
             <Download className="size-4" />
             Export register
           </Button>
@@ -172,6 +189,7 @@ export function ClaimsWorking({ monitoring = false }: { monitoring?: boolean }) 
               value: "approved",
               label: `Approved / Settled (${
                 statusCount(claims, "APPROVED") +
+                statusCount(claims, "PARTIALLY_APPROVED") +
                 statusCount(claims, "PAYMENT_PENDING") +
                 statusCount(claims, "SETTLED")
               })`,
@@ -210,7 +228,7 @@ export function ClaimsWorking({ monitoring = false }: { monitoring?: boolean }) 
           rows={rows}
           columns={columns}
           getRowKey={(item) => item.id}
-          onRowClick={(item) => router.push("/bank/claims/" + item.id)}
+          onRowClick={(item) => router.push((monitoring ? "/admin/claims/" : "/bank/claims/") + item.id)}
           empty={
             <EmptyState
               title="No claims found"

@@ -27,16 +27,18 @@ import {
   LifecycleDecisionDto,
 } from "./workspace.dto";
 
-const ALLOWED_TRANSITIONS: Record<string, string[]> = {
-  DRAFT: ["SUBMITTED", "WITHDRAWN"],
-  SUBMITTED: ["UNDER_REVIEW", "MORE_INFORMATION_REQUIRED", "REJECTED", "WITHDRAWN"],
-  UNDER_REVIEW: ["MORE_INFORMATION_REQUIRED", "PENDING_CHECKER", "REJECTED"],
-  MORE_INFORMATION_REQUIRED: ["UNDER_REVIEW", "SUBMITTED", "WITHDRAWN"],
-  PENDING_CHECKER: ["UNDER_REVIEW", "PENDING_APPROVER", "APPROVED", "REJECTED"],
-  PENDING_APPROVER: ["UNDER_REVIEW", "APPROVED", "PENDING_SIGNATURE", "REJECTED"],
-  APPROVED: ["PENDING_SIGNATURE", "ISSUED", "REJECTED"],
-  PENDING_SIGNATURE: ["ISSUED", "REJECTED"],
-};
+import {
+  APPLICATION_STATES,
+  assertClaimTransitionAllowed,
+  assertDisputeDecisionAllowed,
+  assertLifecycleDecisionAllowed,
+  assertLifecycleRequestValid,
+  assertSeparationOfDuties,
+  assertTransitionAllowed,
+  normalizeApplicationStatus,
+  toIsoDateOnly,
+} from "./workflow-state-machine";
+import { mapAppRow } from "./workflow.service";
 
 const MAKER_ROLES = new Set(["ISSUER_MAKER", "INSTITUTION_ADMIN"]);
 const CHECKER_ROLES = new Set(["ISSUER_CHECKER"]);
@@ -262,15 +264,17 @@ export class WorkspaceService {
     );
 
     const { rows } = await this.pool.query(
-      `SELECT ga.* FROM guarantee_application ga
+      `SELECT ga.*, u.full_name AS assigned_to_name
+       FROM guarantee_application ga
+       LEFT JOIN platform_user u ON u.id = ga.assigned_to_user_id
        WHERE ${where}
-       ORDER BY ga.submitted_at DESC
+       ORDER BY coalesce(ga.submitted_at, ga.created_at) DESC
        LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       [...values, limit, offset],
     );
 
     return {
-      content: rows.map(mapApplication),
+      content: rows.map(mapAppRow),
       totalElements: countRes.rows[0]?.count ?? rows.length,
       page: query.page ?? 0,
       size: limit,
@@ -281,13 +285,15 @@ export class WorkspaceService {
     const inst = await this.institutionFor(user.institutionId);
     const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR";
     const { rows } = await this.pool.query(
-      `SELECT * FROM guarantee_application
-       WHERE (id::text = $1 OR upper(reference) = upper($1))
+      `SELECT ga.*, u.full_name AS assigned_to_name
+       FROM guarantee_application ga
+       LEFT JOIN platform_user u ON u.id = ga.assigned_to_user_id
+       WHERE (ga.id::text = $1 OR upper(ga.reference) = upper($1))
          AND ($2::boolean
-              OR applicant_institution_id = $3
-              OR issuer_institution_id = $3
-              OR beneficiary_institution_id = $3
-              OR ($4::text IS NOT NULL AND lower(beneficiary_name) = lower($4)))
+              OR ga.applicant_institution_id = $3
+              OR ga.issuer_institution_id = $3
+              OR ga.beneficiary_institution_id = $3
+              OR ($4::text IS NOT NULL AND lower(ga.beneficiary_name) = lower($4)))
        LIMIT 1`,
       [id, isGlobal, user.institutionId, inst?.legal_name ?? null],
     );
@@ -298,38 +304,68 @@ export class WorkspaceService {
       });
     }
     const app = rows[0];
-    const [reviews, decisions, collateral, docs] = await Promise.all([
-      this.pool.query(
-        `SELECT r.*, u.full_name AS reviewer_name, u.email AS reviewer_email
-         FROM application_review r
-         LEFT JOIN platform_user u ON u.id = r.reviewer_user_id
-         WHERE r.application_id = $1 ORDER BY r.created_at DESC`,
-        [app.id],
-      ),
-      this.pool.query(
-        `SELECT d.*, u.full_name AS decided_by_name
-         FROM issuer_decision d
-         LEFT JOIN platform_user u ON u.id = d.decided_by_user_id
-         WHERE d.application_id = $1 ORDER BY d.created_at DESC`,
-        [app.id],
-      ),
-      this.pool.query(
-        "SELECT * FROM collateral_record WHERE application_id = $1 ORDER BY created_at DESC",
-        [app.id],
-      ),
-      this.pool.query(
-        `SELECT id, category, original_filename, mime_type, size_bytes, sha256_hash, version_no, created_at
-         FROM document WHERE entity_type = 'APPLICATION' AND entity_id = $1 ORDER BY created_at DESC`,
-        [app.id],
-      ),
-    ]);
+    const hideInternal =
+      user.role === "APPLICANT" ||
+      user.role === "BENEFICIARY_OFFICER" ||
+      user.role === "BENEFICIARY";
+
+    const [reviews, decisions, collateral, docs, events, guaranteeRes, confirmationsRes] =
+      await Promise.all([
+        this.pool.query(
+          `SELECT r.*, u.full_name AS reviewer_name, u.email AS reviewer_email
+           FROM application_review r
+           LEFT JOIN platform_user u ON u.id = r.reviewer_user_id
+           WHERE r.application_id = $1
+             AND ($2::boolean = FALSE OR coalesce(r.internal_only, FALSE) = FALSE)
+           ORDER BY r.created_at DESC`,
+          [app.id, hideInternal],
+        ),
+        this.pool.query(
+          `SELECT d.*, u.full_name AS decided_by_name
+           FROM issuer_decision d
+           LEFT JOIN platform_user u ON u.id = d.decided_by_user_id
+           WHERE d.application_id = $1 ORDER BY d.created_at DESC`,
+          [app.id],
+        ),
+        this.pool.query(
+          "SELECT * FROM collateral_record WHERE application_id = $1 ORDER BY created_at DESC",
+          [app.id],
+        ),
+        this.pool.query(
+          `SELECT id, category, original_filename, mime_type, size_bytes, sha256_hash, version_no, created_at
+           FROM document WHERE entity_type = 'APPLICATION' AND entity_id = $1 ORDER BY created_at DESC`,
+          [app.id],
+        ),
+        this.pool.query(
+          `SELECT id, application_id, actor_name, actor_role, event_type, from_status, to_status,
+                  summary, internal_only, correlation_id, created_at
+           FROM application_event
+           WHERE application_id = $1
+             AND ($2::boolean = FALSE OR internal_only = FALSE)
+           ORDER BY created_at ASC`,
+          [app.id, hideInternal],
+        ),
+        this.pool.query(
+          `SELECT * FROM guarantee WHERE application_id = $1 AND registry_status <> 'QUARANTINED' LIMIT 1`,
+          [app.id],
+        ),
+        !hideInternal
+          ? this.pool.query(
+              `SELECT * FROM issuance_confirmation WHERE application_id = $1 ORDER BY received_at DESC`,
+              [app.id],
+            )
+          : Promise.resolve({ rows: [] }),
+      ]);
 
     return {
-      ...mapApplication(app),
+      ...mapAppRow(app),
       reviews: reviews.rows,
       decisions: decisions.rows,
       collateral: collateral.rows,
       documents: docs.rows,
+      events: events.rows,
+      guarantee: guaranteeRes.rows[0] ? mapGuarantee(guaranteeRes.rows[0]) : null,
+      issuanceConfirmations: confirmationsRes.rows,
     };
   }
 
@@ -367,30 +403,9 @@ export class WorkspaceService {
         });
       }
 
-      if (current.status === "ISSUED" || current.status === "REJECTED" || current.status === "WITHDRAWN") {
-        throw new ConflictException({
-          code: "INVALID_STATE_TRANSITION",
-          detail: `Application ${current.reference} is already ${current.status.toLowerCase()} and cannot transition.`,
-        });
-      }
-
-      const validNext = ALLOWED_TRANSITIONS[current.status] ?? [];
-      if (!validNext.includes(targetStatus)) {
-        throw new ConflictException({
-          code: "INVALID_STATE_TRANSITION",
-          detail: `Cannot transition application from ${current.status} to ${targetStatus}.`,
-        });
-      }
-
-      if (
-        ["REJECTED", "MORE_INFORMATION_REQUIRED"].includes(targetStatus) &&
-        (!reason || reason.trim().length < 3)
-      ) {
-        throw new BadRequestException({
-          code: "REASON_REQUIRED",
-          detail: "Provide a recorded reason for rejection or additional information requests.",
-        });
-      }
+      const canonicalCurrent = normalizeApplicationStatus(current.status);
+      const canonicalTarget = normalizeApplicationStatus(targetStatus);
+      assertTransitionAllowed(canonicalCurrent, canonicalTarget, reason);
 
       // Role & tenant boundary + Separation of Duties (SoD)
       let stage = "APPLICANT";
@@ -398,7 +413,7 @@ export class WorkspaceService {
       let setChecker = false;
       let setApprover = false;
 
-      if (targetStatus === "SUBMITTED" || targetStatus === "WITHDRAWN") {
+      if (canonicalTarget === APPLICATION_STATES.SUBMITTED || canonicalTarget === APPLICATION_STATES.WITHDRAWN) {
         if (user.role !== "APPLICANT" || current.applicant_institution_id !== user.institutionId) {
           throw new ForbiddenException({
             code: "FORBIDDEN",
@@ -406,8 +421,8 @@ export class WorkspaceService {
           });
         }
       } else if (
-        current.status === "MORE_INFORMATION_REQUIRED" &&
-        targetStatus === "UNDER_REVIEW" &&
+        canonicalCurrent === APPLICATION_STATES.RETURNED_TO_APPLICANT &&
+        canonicalTarget === APPLICATION_STATES.PENDING_MAKER &&
         user.role === "APPLICANT"
       ) {
         if (current.applicant_institution_id !== user.institutionId) {
@@ -423,81 +438,80 @@ export class WorkspaceService {
           });
         }
 
-        if (targetStatus === "UNDER_REVIEW" && current.status === "SUBMITTED") {
+        if (
+          canonicalTarget === APPLICATION_STATES.MAKER_IN_REVIEW ||
+          canonicalTarget === APPLICATION_STATES.RETURNED_TO_APPLICANT ||
+          canonicalTarget === APPLICATION_STATES.PENDING_CHECKER
+        ) {
           if (!MAKER_ROLES.has(user.role)) {
             throw new ForbiddenException({ code: "FORBIDDEN", detail: "Issuer Maker role required." });
           }
           stage = "MAKER";
           setMaker = true;
-        } else if (targetStatus === "MORE_INFORMATION_REQUIRED") {
-          if (!MAKER_ROLES.has(user.role) && !CHECKER_ROLES.has(user.role)) {
-            throw new ForbiddenException({ code: "FORBIDDEN", detail: "Issuer Maker or Checker role required." });
-          }
-          stage = MAKER_ROLES.has(user.role) ? "MAKER" : "CHECKER";
-          if (stage === "MAKER") setMaker = true;
-        } else if (targetStatus === "PENDING_CHECKER") {
-          if (!MAKER_ROLES.has(user.role)) {
-            throw new ForbiddenException({ code: "FORBIDDEN", detail: "Issuer Maker role required to submit to checker." });
-          }
-          stage = "MAKER";
-          setMaker = true;
-        } else if (targetStatus === "PENDING_APPROVER" || (targetStatus === "UNDER_REVIEW" && current.status === "PENDING_CHECKER")) {
-          if (!CHECKER_ROLES.has(user.role)) {
-            throw new ForbiddenException({ code: "FORBIDDEN", detail: "Issuer Checker role required." });
-          }
-          if (current.maker_user_id && current.maker_user_id === user.sub) {
-            throw new ForbiddenException({
-              code: "SEPARATION_OF_DUTIES_VIOLATION",
-              detail: "Maker cannot perform checker review on their own transaction.",
+        } else if (
+          canonicalTarget === APPLICATION_STATES.CHECKER_IN_REVIEW ||
+          canonicalTarget === APPLICATION_STATES.RETURNED_TO_MAKER ||
+          canonicalTarget === APPLICATION_STATES.PENDING_APPROVER
+        ) {
+          if (
+            canonicalTarget === APPLICATION_STATES.RETURNED_TO_MAKER &&
+            APPROVER_ROLES.has(user.role) &&
+            (canonicalCurrent === APPLICATION_STATES.PENDING_APPROVER ||
+              canonicalCurrent === APPLICATION_STATES.APPROVER_IN_REVIEW)
+          ) {
+            assertSeparationOfDuties({
+              stage: "APPROVER",
+              actorUserId: user.sub,
+              makerUserId: current.maker_user_id,
+              checkerUserId: current.checker_user_id,
             });
-          }
-          stage = "CHECKER";
-          setChecker = true;
-        } else if (targetStatus === "APPROVED" || targetStatus === "PENDING_SIGNATURE") {
-          if (current.status === "PENDING_CHECKER" && CHECKER_ROLES.has(user.role)) {
-            if (current.maker_user_id && current.maker_user_id === user.sub) {
-              throw new ForbiddenException({
-                code: "SEPARATION_OF_DUTIES_VIOLATION",
-                detail: "Maker cannot approve their own submission.",
-              });
-            }
-            stage = "CHECKER";
-            setChecker = true;
-          } else if (APPROVER_ROLES.has(user.role) || CHECKER_ROLES.has(user.role)) {
-            if (
-              (current.maker_user_id && current.maker_user_id === user.sub) ||
-              (current.checker_user_id && current.checker_user_id === user.sub && APPROVER_ROLES.has(user.role))
-            ) {
-              throw new ForbiddenException({
-                code: "SEPARATION_OF_DUTIES_VIOLATION",
-                detail: "Approver cannot approve a transaction they prepared or checked.",
-              });
-            }
             stage = "APPROVER";
             setApprover = true;
           } else {
+            if (!CHECKER_ROLES.has(user.role)) {
+              throw new ForbiddenException({ code: "FORBIDDEN", detail: "Issuer Checker role required." });
+            }
+            assertSeparationOfDuties({
+              stage: "CHECKER",
+              actorUserId: user.sub,
+              makerUserId: current.maker_user_id,
+              checkerUserId: current.checker_user_id,
+            });
+            stage = "CHECKER";
+            setChecker = true;
+          }
+        } else if (
+          canonicalTarget === APPLICATION_STATES.APPROVER_IN_REVIEW ||
+          canonicalTarget === APPLICATION_STATES.PENDING_ISSUANCE_CONFIRMATION ||
+          canonicalTarget === APPLICATION_STATES.ISSUER_APPROVED ||
+          canonicalTarget === APPLICATION_STATES.ISSUER_REJECTED
+        ) {
+          if (!APPROVER_ROLES.has(user.role)) {
             throw new ForbiddenException({
-              code: "FORBIDDEN",
-              detail: "Issuer Checker or Approver authority is required.",
+              code: "AUTHORITY_BOUNDARY_VIOLATION",
+              detail: "Authorized Issuer Approver role is required to record an approval or rejection decision.",
             });
           }
-        } else if (targetStatus === "REJECTED") {
-          if (!MAKER_ROLES.has(user.role) && !CHECKER_ROLES.has(user.role) && !APPROVER_ROLES.has(user.role)) {
-            throw new ForbiddenException({ code: "FORBIDDEN", detail: "Issuer review role required to reject." });
-          }
-          if (current.maker_user_id === user.sub && current.status !== "SUBMITTED" && current.status !== "UNDER_REVIEW") {
-            throw new ForbiddenException({
-              code: "SEPARATION_OF_DUTIES_VIOLATION",
-              detail: "Maker cannot perform independent stage rejection on their own submission.",
-            });
-          }
-          stage = CHECKER_ROLES.has(user.role)
-            ? "CHECKER"
-            : APPROVER_ROLES.has(user.role)
-              ? "APPROVER"
-              : "MAKER";
+          assertSeparationOfDuties({
+            stage: "APPROVER",
+            actorUserId: user.sub,
+            makerUserId: current.maker_user_id,
+            checkerUserId: current.checker_user_id,
+          });
+          stage = "APPROVER";
+          setApprover = true;
+        } else {
+          throw new ConflictException({
+            code: "INVALID_STATE_TRANSITION",
+            detail: `Use dedicated issuance confirmation endpoints to transition to ${canonicalTarget}.`,
+          });
         }
       }
+
+      const storedTarget =
+        canonicalTarget === APPLICATION_STATES.ISSUER_APPROVED
+          ? APPLICATION_STATES.PENDING_ISSUANCE_CONFIRMATION
+          : canonicalTarget;
 
       const { rows } = await client.query(
         `UPDATE guarantee_application
@@ -506,12 +520,22 @@ export class WorkspaceService {
              maker_user_id = CASE WHEN $4::boolean THEN $5 ELSE maker_user_id END,
              checker_user_id = CASE WHEN $6::boolean THEN $5 ELSE checker_user_id END,
              approver_user_id = CASE WHEN $7::boolean THEN $5 ELSE approver_user_id END,
+             issuer_decision_status = CASE
+               WHEN $2 = 'PENDING_ISSUANCE_CONFIRMATION' THEN 'APPROVED'
+               WHEN $2 = 'ISSUER_REJECTED' THEN 'REJECTED'
+               ELSE issuer_decision_status
+             END,
+             issuance_confirmation_status = CASE
+               WHEN $2 = 'PENDING_ISSUANCE_CONFIRMATION' THEN 'PENDING_CONFIRMATION'
+               ELSE issuance_confirmation_status
+             END,
+             version = version + 1,
              updated_at = now()
          WHERE id = $1
          RETURNING *`,
         [
           current.id,
-          targetStatus,
+          storedTarget,
           reason?.trim() || null,
           setMaker,
           user.sub,
@@ -522,20 +546,26 @@ export class WorkspaceService {
 
       await client.query(
         `INSERT INTO application_review
-           (application_id, institution_id, stage, reviewer_user_id, decision, comments, correlation_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+           (application_id, institution_id, stage, reviewer_user_id, decision, comments, internal_only, correlation_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
         [
           current.id,
           user.institutionId ?? current.issuer_institution_id,
           stage,
           user.sub,
-          targetStatus,
+          storedTarget,
           reason?.trim() || null,
+          stage !== "APPLICANT" && storedTarget !== APPLICATION_STATES.RETURNED_TO_APPLICANT,
           correlationId ?? null,
         ],
       );
 
-      if (targetStatus === "APPROVED" || targetStatus === "REJECTED") {
+      if (
+        storedTarget === APPLICATION_STATES.PENDING_ISSUANCE_CONFIRMATION ||
+        storedTarget === APPLICATION_STATES.ISSUER_REJECTED
+      ) {
+        const decValue =
+          storedTarget === APPLICATION_STATES.PENDING_ISSUANCE_CONFIRMATION ? "APPROVED" : "REJECTED";
         const decisionRef =
           issuerDecisionReference?.trim() ||
           `DEC-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -547,40 +577,65 @@ export class WorkspaceService {
           [
             current.id,
             current.issuer_institution_id,
-            targetStatus,
+            decValue,
             user.sub,
             decisionRef,
-            targetStatus === "APPROVED" ? current.amount : 0,
+            decValue === "APPROVED" ? current.amount : 0,
             current.currency || "ETB",
             reason?.trim() || `Decision recorded by ${user.role}`,
           ],
         );
       }
 
+      await client.query(
+        `INSERT INTO application_event
+           (application_id, actor_user_id, actor_name, actor_role, actor_institution_id,
+            event_type, from_status, to_status, summary, internal_only, correlation_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [
+          current.id,
+          user.sub,
+          user.email,
+          user.role,
+          user.institutionId,
+          `APPLICATION_${storedTarget}`,
+          canonicalCurrent,
+          storedTarget,
+          reason?.trim() || `${current.reference} transitioned to ${storedTarget}`,
+          storedTarget === APPLICATION_STATES.RETURNED_TO_MAKER ||
+            storedTarget === APPLICATION_STATES.CHECKER_IN_REVIEW,
+          correlationId ?? null,
+        ],
+      );
+
       await this.audit.record(
         {
           actorEmail: user.email,
           actorUserId: user.sub,
           institutionId: user.institutionId,
-          action: `APPLICATION_${targetStatus}`,
+          action: `APPLICATION_${storedTarget}`,
           entityType: "guarantee_application",
           entityId: current.id,
-          detail: `${current.reference}: ${current.status} -> ${targetStatus}${reason ? ` (${reason})` : ""}`,
+          detail: `${current.reference}: ${canonicalCurrent} -> ${storedTarget}${reason ? ` (${reason})` : ""}`,
           correlationId,
-          previousState: current.status,
-          resultingState: targetStatus,
+          previousState: canonicalCurrent,
+          resultingState: storedTarget,
         },
         client,
       );
 
       // Emit targeted notifications
-      if (targetStatus === "MORE_INFORMATION_REQUIRED" || targetStatus === "REJECTED" || targetStatus === "APPROVED") {
+      if (
+        storedTarget === APPLICATION_STATES.RETURNED_TO_APPLICANT ||
+        storedTarget === APPLICATION_STATES.ISSUER_REJECTED ||
+        storedTarget === APPLICATION_STATES.PENDING_ISSUANCE_CONFIRMATION
+      ) {
         await this.notifications.emitForInstitution(
           current.applicant_institution_id,
           {
             category: "workflow",
-            title: `Application ${targetStatus.toLowerCase().replaceAll("_", " ")}`,
-            message: `${current.reference} updated to ${targetStatus}${reason ? `: ${reason}` : "."}`,
+            title: `Application ${storedTarget.toLowerCase().replaceAll("_", " ")}`,
+            message: `${current.reference} updated to ${storedTarget}${reason ? `: ${reason}` : "."}`,
             href: `/applicant/applications/${current.id}`,
             entityType: "guarantee_application",
             entityId: current.id,
@@ -590,7 +645,7 @@ export class WorkspaceService {
       }
 
       await client.query("COMMIT");
-      return mapApplication(rows[0]);
+      return mapAppRow(rows[0]);
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
@@ -1002,7 +1057,7 @@ export class WorkspaceService {
       });
     }
     const g = rows[0];
-    const [versions, lifecycleRequests, claims, disputes, docs, discharge] = await Promise.all([
+    const [versions, lifecycleRequests, claims, disputes, docs, discharge, registryEvents] = await Promise.all([
       this.pool.query(
         `SELECT v.*, u.full_name AS signed_by_name
          FROM guarantee_version v
@@ -1031,6 +1086,10 @@ export class WorkspaceService {
         "SELECT * FROM discharge_record WHERE guarantee_id = $1 ORDER BY discharged_at DESC LIMIT 1",
         [g.id],
       ),
+      this.pool.query(
+        "SELECT * FROM registry_event WHERE guarantee_id = $1 ORDER BY created_at ASC",
+        [g.id],
+      ),
     ]);
 
     return {
@@ -1041,6 +1100,7 @@ export class WorkspaceService {
       disputes: disputes.rows,
       documents: docs.rows,
       dischargeRecord: discharge.rows[0] ?? null,
+      registryEvents: registryEvents.rows,
     };
   }
 
@@ -1056,12 +1116,16 @@ export class WorkspaceService {
       });
     }
     const guarantee = await this.getGuarantee(user, guaranteeIdOrRef);
-    if (guarantee.dischargeStatus === "DISCHARGED") {
-      throw new ConflictException({
-        code: "GUARANTEE_DISCHARGED",
-        detail: "Discharged guarantees cannot receive new lifecycle requests.",
-      });
-    }
+    assertLifecycleRequestValid({
+      requestType: input.requestType,
+      guaranteeStatus: guarantee.status,
+      dischargeStatus: guarantee.dischargeStatus,
+      currentExpiryDate: guarantee.expiryDate,
+      effectiveDate: guarantee.effectiveDate,
+      proposedExpiryDate: input.proposedExpiryDate,
+      requestedValue: input.requestedValue,
+      proposedAmount: input.proposedAmount,
+    });
 
     const prefix =
       input.requestType === "Extension"
@@ -1160,6 +1224,15 @@ export class WorkspaceService {
           detail: "Requester cannot approve their own lifecycle request.",
         });
       }
+      assertLifecycleDecisionAllowed({
+        currentStatus: reqRow.status,
+        requestType: reqRow.request_type,
+        decision: input.decision,
+        currentExpiryDate: reqRow.current_expiry,
+        proposedExpiryDate: reqRow.proposed_expiry_date,
+        requestedValue: reqRow.requested_value,
+        proposedAmount: reqRow.proposed_amount,
+      });
 
       await client.query(
         `UPDATE lifecycle_request
@@ -1171,7 +1244,7 @@ export class WorkspaceService {
       if (input.decision === "APPROVED") {
         const nextVersion = Number(reqRow.current_version ?? 1) + 1;
         let nextAmount = Number(reqRow.current_amount);
-        let nextExpiry = String(reqRow.current_expiry).slice(0, 10);
+        let nextExpiry = toIsoDateOnly(reqRow.current_expiry);
         const confRef =
           input.issuerConfirmationReference?.trim() ||
           `LIF-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -1179,8 +1252,8 @@ export class WorkspaceService {
         if (reqRow.request_type === "Extension") {
           nextExpiry =
             reqRow.proposed_expiry_date
-              ? String(reqRow.proposed_expiry_date).slice(0, 10)
-              : reqRow.requested_value || nextExpiry;
+              ? toIsoDateOnly(reqRow.proposed_expiry_date)
+              : toIsoDateOnly(reqRow.requested_value) || nextExpiry;
           await client.query(
             `INSERT INTO guarantee_extension
                (reference, guarantee_id, lifecycle_request_id, old_expiry_date, new_expiry_date,
@@ -1201,7 +1274,7 @@ export class WorkspaceService {
         } else if (reqRow.request_type === "Amendment") {
           nextAmount = reqRow.proposed_amount ? Number(reqRow.proposed_amount) : nextAmount;
           nextExpiry = reqRow.proposed_expiry_date
-            ? String(reqRow.proposed_expiry_date).slice(0, 10)
+            ? toIsoDateOnly(reqRow.proposed_expiry_date)
             : nextExpiry;
           await client.query(
             `INSERT INTO guarantee_amendment
@@ -1249,9 +1322,17 @@ export class WorkspaceService {
           const hash = createHash("sha256").update(snapshot).digest("hex");
           await client.query(
             `UPDATE guarantee
-             SET amount = $2, expiry_date = $3, version = $4, document_hash = $5, updated_at = now()
+             SET amount = $2, expiry_date = $3, version = $4, document_hash = $5,
+                 lifecycle_status = $6, updated_at = now()
              WHERE id = $1`,
-            [reqRow.guarantee_id, nextAmount, nextExpiry, nextVersion, hash],
+            [
+              reqRow.guarantee_id,
+              nextAmount,
+              nextExpiry,
+              nextVersion,
+              hash,
+              reqRow.request_type === "Extension" ? "EXTENDED" : "AMENDED",
+            ],
           );
           await client.query(
             `INSERT INTO guarantee_version
@@ -1269,6 +1350,33 @@ export class WorkspaceService {
               hash,
               user.sub,
               input.reason.trim(),
+            ],
+          );
+          await client.query(
+            `INSERT INTO guarantee_supersession
+               (guarantee_id, superseded_version_no, superseding_version_no, reason, created_by_user_id)
+             VALUES ($1,$2,$3,$4,$5)`,
+            [
+              reqRow.guarantee_id,
+              Number(reqRow.current_version ?? 1),
+              nextVersion,
+              input.reason.trim(),
+              user.sub,
+            ],
+          );
+          await client.query(
+            `INSERT INTO registry_event
+               (guarantee_id, actor_user_id, actor_name, actor_role, event_type,
+                from_registry_status, to_registry_status, summary, metadata)
+             VALUES ($1,$2,$3,$4,$5,'REGISTERED','REGISTERED',$6,$7::jsonb)`,
+            [
+              reqRow.guarantee_id,
+              user.sub,
+              user.email,
+              user.role,
+              `GUARANTEE_${reqRow.request_type.toUpperCase()}_REGISTERED`,
+              `${reqRow.request_type} v${nextVersion} registered (${confRef}): ${input.reason.trim()}`,
+              JSON.stringify({ version: nextVersion, amount: nextAmount, expiryDate: nextExpiry, confRef }),
             ],
           );
         }
@@ -1341,6 +1449,23 @@ export class WorkspaceService {
     user: NgelpPrincipal,
     input: DischargeGuaranteeDto,
   ) {
+    const gState = await client.query<{ status: string; discharge_status: string | null }>(
+      "SELECT status, discharge_status FROM guarantee WHERE id = $1 FOR UPDATE",
+      [guaranteeId],
+    );
+    const currentG = gState.rows[0];
+    if (
+      currentG &&
+      (currentG.discharge_status === "DISCHARGED" ||
+        currentG.status === "RELEASED" ||
+        currentG.status === "DISCHARGED")
+    ) {
+      throw new ConflictException({
+        code: "ALREADY_DISCHARGED",
+        detail: "This guarantee has already been released or discharged.",
+      });
+    }
+
     // SRS rule: An expired or active guarantee with an unresolved claim cannot be silently discharged
     const openClaims = await client.query<{ reference: string }>(
       `SELECT reference FROM claim
@@ -1378,9 +1503,25 @@ export class WorkspaceService {
     const nextStatus = input.dischargeType === "RELEASE" ? "RELEASED" : "DISCHARGED";
     await client.query(
       `UPDATE guarantee
-       SET status = $2, discharge_status = 'DISCHARGED', discharged_at = now(), updated_at = now()
+       SET status = $2, lifecycle_status = $2, discharge_status = 'DISCHARGED', discharged_at = now(), updated_at = now()
        WHERE id = $1`,
       [guaranteeId, nextStatus],
+    );
+
+    await client.query(
+      `INSERT INTO registry_event
+         (guarantee_id, actor_user_id, actor_name, actor_role, event_type,
+          from_registry_status, to_registry_status, summary, metadata)
+       VALUES ($1,$2,$3,$4,$5,'REGISTERED','REGISTERED',$6,$7::jsonb)`,
+      [
+        guaranteeId,
+        user.sub,
+        user.email,
+        user.role,
+        `GUARANTEE_${nextStatus}`,
+        `${ref} (${input.dischargeType}): ${input.reason.trim()}`,
+        JSON.stringify({ dischargeRef: ref, issuerConfirmationReference: input.issuerConfirmationReference }),
+      ],
     );
 
     await this.audit.record(
@@ -1448,7 +1589,11 @@ export class WorkspaceService {
         detail: "The referenced guarantee was not found within your beneficiary scope.",
       });
     }
-    if (guarantee.discharge_status === "DISCHARGED" || guarantee.status === "RELEASED") {
+    if (
+      guarantee.discharge_status === "DISCHARGED" ||
+      guarantee.status === "RELEASED" ||
+      guarantee.status === "DISCHARGED"
+    ) {
       throw new ConflictException({
         code: "GUARANTEE_DISCHARGED",
         detail: "Claims cannot be lodged against a released or discharged guarantee.",
@@ -1458,6 +1603,27 @@ export class WorkspaceService {
       throw new BadRequestException({
         code: "CLAIM_EXCEEDS_GUARANTEE",
         detail: "Claim amount cannot exceed the active guarantee amount.",
+      });
+    }
+    const committedRes = await this.pool.query<{ committed: string }>(
+      `SELECT COALESCE(SUM(
+         CASE
+           WHEN status IN ('APPROVED', 'PARTIALLY_APPROVED', 'PAYMENT_PENDING', 'SETTLED')
+             THEN COALESCE(approved_amount, amount)
+           WHEN status IN ('SUBMITTED', 'UNDER_REVIEW', 'DOCUMENT_VERIFICATION')
+             THEN amount
+           ELSE 0
+         END
+       ), 0)::numeric AS committed
+       FROM claim
+       WHERE guarantee_id = $1`,
+      [guarantee.id],
+    );
+    const committedAmount = Number(committedRes.rows[0]?.committed ?? 0);
+    if (committedAmount + input.amount > Number(guarantee.amount)) {
+      throw new BadRequestException({
+        code: "CLAIM_EXCEEDS_GUARANTEE",
+        detail: `Cumulative claims (${committedAmount + input.amount}) cannot exceed guarantee amount (${Number(guarantee.amount)}).`,
       });
     }
 
@@ -1545,6 +1711,19 @@ export class WorkspaceService {
           detail: "Claim record not found within your issuing institution.",
         });
       }
+      if (claim.submitted_by_user_id && claim.submitted_by_user_id === user.sub) {
+        throw new ForbiddenException({
+          code: "SEPARATION_OF_DUTIES_VIOLATION",
+          detail: "Submitter cannot adjudicate their own claim.",
+        });
+      }
+      assertClaimTransitionAllowed({
+        currentStatus: claim.status,
+        targetStatus: status,
+        claimAmount: Number(claim.amount),
+        approvedAmount,
+        reason,
+      });
 
       const resolvedApproved =
         status === "APPROVED"
@@ -1650,6 +1829,19 @@ export class WorkspaceService {
       const claim = claimRes.rows[0];
       if (!claim) {
         throw new NotFoundException({ code: "NOT_FOUND", detail: "Claim not found in your institution." });
+      }
+      if (!["APPROVED", "PARTIALLY_APPROVED", "PAYMENT_PENDING"].includes(claim.status)) {
+        throw new ConflictException({
+          code: "INVALID_STATE_TRANSITION",
+          detail: `Cannot record settlement for claim in status ${claim.status}.`,
+        });
+      }
+      const payableLimit = Number(claim.approved_amount ?? claim.amount);
+      if (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > payableLimit) {
+        throw new BadRequestException({
+          code: "INVALID_SETTLEMENT_AMOUNT",
+          detail: `Settlement amount must be greater than 0 and not exceed ${payableLimit}.`,
+        });
       }
 
       const ref = `SET-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -1793,6 +1985,7 @@ export class WorkspaceService {
     const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR";
     const { rows } = await this.pool.query(
       `SELECT d.*, g.reference AS guarantee_reference, g.applicant_name, g.beneficiary_name, g.issuer_name,
+              g.issuer_institution_id,
               (SELECT count(*)::int FROM dispute_evidence e WHERE e.dispute_id = d.id) AS evidence_count
        FROM dispute d
        JOIN guarantee g ON g.id = d.guarantee_id
@@ -1808,6 +2001,9 @@ export class WorkspaceService {
     if (!rows[0]) {
       throw new NotFoundException({ code: "NOT_FOUND", detail: "Dispute case not found." });
     }
+    const canSeeInternal =
+      user.role === "PLATFORM_OPERATOR" ||
+      (Boolean(user.institutionId) && rows[0].issuer_institution_id === user.institutionId);
     const [evidence, messages, decisions] = await Promise.all([
       this.pool.query(
         `SELECT e.*, u.full_name AS submitted_by_name
@@ -1820,8 +2016,10 @@ export class WorkspaceService {
         `SELECT m.*, u.full_name AS sender_name, u.email AS sender_email
          FROM dispute_message m
          LEFT JOIN platform_user u ON u.id = m.sender_user_id
-         WHERE m.dispute_id = $1 ORDER BY m.created_at ASC`,
-        [rows[0].id],
+         WHERE m.dispute_id = $1
+           AND ($2::boolean OR m.confidentiality <> 'INTERNAL')
+         ORDER BY m.created_at ASC`,
+        [rows[0].id, canSeeInternal],
       ),
       this.pool.query(
         `SELECT dd.*, u.full_name AS decided_by_name
@@ -1833,6 +2031,7 @@ export class WorkspaceService {
     ]);
     return {
       ...mapDispute(rows[0]),
+      issuerInstitutionId: rows[0].issuer_institution_id ?? null,
       evidence: evidence.rows,
       messages: messages.rows,
       decisions: decisions.rows,
@@ -1887,7 +2086,19 @@ export class WorkspaceService {
   }
 
   async addDisputeMessage(user: NgelpPrincipal, disputeId: string, input: DisputeMessageDto) {
+    if (user.role === "REGULATOR") {
+      throw new ForbiddenException({
+        code: "READ_ONLY_ROLE",
+        detail: "Regulator accounts cannot post case room messages.",
+      });
+    }
     const dispute = await this.getDispute(user, disputeId);
+    if (dispute.status === "CLOSED") {
+      throw new ConflictException({
+        code: "DISPUTE_CLOSED",
+        detail: "Closed disputes cannot receive new messages.",
+      });
+    }
     const { rows } = await this.pool.query(
       `INSERT INTO dispute_message (dispute_id, sender_user_id, message, confidentiality)
        VALUES ($1,$2,$3,$4)
@@ -1907,7 +2118,37 @@ export class WorkspaceService {
   }
 
   async addDisputeEvidence(user: NgelpPrincipal, disputeId: string, input: DisputeEvidenceDto) {
+    if (user.role === "REGULATOR") {
+      throw new ForbiddenException({
+        code: "READ_ONLY_ROLE",
+        detail: "Regulator accounts cannot submit dispute evidence.",
+      });
+    }
     const dispute = await this.getDispute(user, disputeId);
+    if (dispute.status === "CLOSED") {
+      throw new ConflictException({
+        code: "DISPUTE_CLOSED",
+        detail: "Closed disputes cannot receive new evidence.",
+      });
+    }
+    if (input.documentId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.documentId)) {
+        throw new BadRequestException({
+          code: "INVALID_DOCUMENT_ID",
+          detail: "Referenced documentId must be a valid UUID.",
+        });
+      }
+      const docCheck = await this.pool.query(
+        "SELECT id FROM document WHERE id = $1 LIMIT 1",
+        [input.documentId],
+      );
+      if (!docCheck.rows[0]) {
+        throw new NotFoundException({
+          code: "DOCUMENT_NOT_FOUND",
+          detail: "Referenced document was not found.",
+        });
+      }
+    }
     const integrityHash = createHash("sha256")
       .update(`${dispute.id}|${input.title}|${input.description ?? ""}|${Date.now()}`)
       .digest("hex");
@@ -1946,6 +2187,19 @@ export class WorkspaceService {
       });
     }
     const dispute = await this.getDispute(user, disputeId);
+    if (
+      user.role !== "PLATFORM_OPERATOR" &&
+      dispute.issuerInstitutionId !== user.institutionId
+    ) {
+      throw new ForbiddenException({
+        code: "CROSS_TENANT_DENIED",
+        detail: "Only the issuing institution or platform operator may decide this dispute.",
+      });
+    }
+    assertDisputeDecisionAllowed({
+      currentStatus: dispute.status,
+      isAppeal: input.isAppeal,
+    });
     const nextStatus = input.isAppeal
       ? "APPEALED"
       : input.isFinal
@@ -2054,10 +2308,11 @@ export class WorkspaceService {
     const normalized = reference.trim().toUpperCase();
     const { rows } = await this.pool.query(
       `SELECT id, reference, verification_reference, issuer_name, guarantee_type,
-              amount, currency, status, discharge_status, issue_date, expiry_date,
+              amount, currency, status, registry_status, discharge_status, issue_date, expiry_date,
               version, signature_status, document_hash, public_visible_amount
        FROM guarantee
-       WHERE upper(reference) = $1 OR upper(coalesce(verification_reference, '')) = $1
+       WHERE (upper(reference) = $1 OR upper(coalesce(verification_reference, '')) = $1)
+         AND coalesce(registry_status, 'REGISTERED') IN ('REGISTERED', 'DISPUTED', 'SUPERSEDED')
        LIMIT 1`,
       [normalized],
     );
@@ -2070,7 +2325,7 @@ export class WorkspaceService {
       );
       throw new NotFoundException({
         code: "GUARANTEE_NOT_FOUND",
-        detail: "No matching guarantee record was found in the NGELP registry.",
+        detail: "No matching registered guarantee record was found in the NGELP registry.",
       });
     }
 
@@ -2090,6 +2345,7 @@ export class WorkspaceService {
       currency: row.currency,
       publicVisibleAmount: Boolean(row.public_visible_amount),
       status: row.status,
+      registryStatus: row.registry_status ?? "REGISTERED",
       dischargeStatus: row.discharge_status ?? "NOT_DISCHARGED",
       issueDate: row.issue_date,
       expiryDate: row.expiry_date,
@@ -2388,6 +2644,8 @@ function mapGuarantee(row: any) {
     applicationId: row.application_id,
     issuerGuaranteeNumber: row.issuer_guarantee_number || row.reference,
     issuerConfirmationRef: row.issuer_confirmation_ref,
+    issuanceConfirmationId: row.issuance_confirmation_id ?? null,
+    signedDocumentId: row.signed_document_id ?? null,
     applicantName: row.applicant_name,
     applicantInstitutionId: row.applicant_institution_id,
     beneficiaryName: row.beneficiary_name,
@@ -2398,8 +2656,15 @@ function mapGuarantee(row: any) {
     amount: Number(row.amount),
     currency: row.currency,
     status: row.status,
+    registryStatus: row.registry_status ?? "REGISTERED",
+    lifecycleStatus: row.lifecycle_status ?? row.status,
+    deliveryStatus: row.delivery_status ?? "DELIVERED",
     dischargeStatus: row.discharge_status ?? "NOT_DISCHARGED",
     dischargedAt: row.discharged_at ?? null,
+    deliveredAt: row.delivered_at ?? null,
+    receiptAcknowledgedAt: row.receipt_acknowledged_at ?? null,
+    termsAcceptedAt: row.terms_accepted_at ?? null,
+    termsAcceptanceNote: row.terms_acceptance_note ?? null,
     issueDate: row.issue_date,
     effectiveDate: row.effective_date ?? row.issue_date,
     expiryDate: row.expiry_date,
@@ -2408,6 +2673,8 @@ function mapGuarantee(row: any) {
     contractTitle: row.contract_title,
     version: row.version ?? 1,
     signatureStatus: row.signature_status ?? "SIGNED",
+    signatureAlgorithm: row.signature_algorithm ?? "RSA-SHA256-ISSUER",
+    signatureValidationResult: row.signature_validation_result ?? "VALID",
     documentHash: row.document_hash ?? null,
     publicVisibleAmount: row.public_visible_amount ?? true,
     createdAt: row.created_at,

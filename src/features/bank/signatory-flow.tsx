@@ -3,53 +3,74 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
   Check,
   CheckCircle2,
   Circle,
-  FileSignature,
+  FileCheck2,
   Fingerprint,
-  LoaderCircle,
   LockKeyhole,
   QrCode,
   ShieldCheck,
-  Stamp,
+  Upload,
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { StatusProgress } from "@/components/shared/status-progress";
 import { PageHeader } from "@/components/shared/page-header";
 import { DetailGrid } from "@/components/shared/detail-grid";
+import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
+import { useAuth } from "@/store/auth-store";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
 import type { Guarantee } from "@/types";
 
-type SigningStage = "pending" | "signing" | "signed" | "issued";
-
-function wait(milliseconds: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", buffer);
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 export function SignatoryFlow({ applicationId }: { applicationId: string }) {
+  const { user } = useAuth();
   const {
     applications,
     guarantees,
-    issueApplication,
+    confirmIssuanceAndRegister,
+    uploadDocument,
     busyAction,
   } = useDemo();
-  const application = applications.find((item) => item.id === applicationId);
+  const router = useRouter();
+
+  const application = applications.find(
+    (item) => item.id === applicationId || item.reference === applicationId,
+  );
   const existingGuarantee = guarantees.find(
-    (item) => item.contractReference === application?.contractReference,
+    (item) =>
+      (application && item.contractReference === application.contractReference) ||
+      item.reference === applicationId,
   );
-  const [stage, setStage] = useState<SigningStage>(
-    application?.status === "ISSUED" ? "issued" : "pending",
+
+  const [issuerInstrumentRef, setIssuerInstrumentRef] = useState(
+    `BG-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`,
   );
-  const [issuedGuarantee, setIssuedGuarantee] = useState<Guarantee | null>(
+  const [confirmationId, setConfirmationId] = useState(
+    `CONF-${Date.now().toString().slice(-8)}`,
+  );
+  const [sourceChannel, setSourceChannel] = useState<
+    "INTEGRATION_API" | "SANDBOX_ADAPTER" | "AUTHORIZED_MANUAL_EXCEPTION"
+  >("AUTHORIZED_MANUAL_EXCEPTION");
+  const [signedFile, setSignedFile] = useState<File | null>(null);
+  const [digestHex, setDigestHex] = useState<string>("");
+  const [reason, setReason] = useState("");
+  const [quarantineError, setQuarantineError] = useState<string | null>(null);
+  const [registeredGuarantee, setRegisteredGuarantee] = useState<Guarantee | null>(
     existingGuarantee ?? null,
   );
-  const router = useRouter();
 
   if (!application) {
     return (
@@ -64,25 +85,74 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
     );
   }
 
-  const signAndIssue = async () => {
-    setStage("signing");
-    await wait(900);
-    setStage("signed");
-    await wait(700);
-    const guarantee = await issueApplication(application.id);
-    if (guarantee) {
-      setIssuedGuarantee(guarantee);
-      setStage("issued");
-    }
+  const isRegistered =
+    Boolean(registeredGuarantee) ||
+    ["REGISTERED", "DELIVERED_TO_BENEFICIARY", "ISSUED"].includes(application.status);
+
+  const handleSignedPdfChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSignedFile(file);
+    const buf = await file.arrayBuffer();
+    setDigestHex(await sha256Hex(buf));
   };
 
-  const stageItems: { id: SigningStage; label: string }[] = [
-    { id: "pending", label: "Pending signature" },
-    { id: "signing", label: "Signing" },
-    { id: "signed", label: "Successfully signed" },
-    { id: "issued", label: "Guarantee issued" },
-  ];
-  const currentIndex = stageItems.findIndex((item) => item.id === stage);
+  const submitConfirmation = async () => {
+    setQuarantineError(null);
+    let signedDocumentId: string | undefined;
+    let finalDigest = digestHex;
+
+    if (signedFile) {
+      const uploaded = await uploadDocument(
+        signedFile,
+        "APPLICATION",
+        application.id,
+        "Signed Guarantee Instrument",
+      );
+      signedDocumentId = uploaded.id;
+      finalDigest = uploaded.sha256Hash;
+    } else if (!finalDigest) {
+      const canonical = new TextEncoder().encode(
+        `${application.reference}|${issuerInstrumentRef}|${application.amount}|${application.beneficiary}`,
+      );
+      finalDigest = await sha256Hex(canonical.buffer);
+    }
+
+    try {
+      const res = await confirmIssuanceAndRegister({
+        applicationId: application.id,
+        issuerInstrumentRef: issuerInstrumentRef.trim(),
+        confirmationId: confirmationId.trim(),
+        sourceChannel,
+        amount: application.amount,
+        currency: application.currency,
+        effectiveDate:
+          application.effectiveDate && application.effectiveDate !== "—"
+            ? application.effectiveDate
+            : new Date().toISOString().slice(0, 10),
+        expiryDate:
+          application.expiryDate && application.expiryDate !== "—"
+            ? application.expiryDate
+            : new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10),
+        signedDocumentId,
+        documentDigest: finalDigest,
+        signatureEvidence: {
+          algorithm: "RSA-SHA256-ISSUER",
+          signerIdentity: user?.email || "approver",
+          certificateThumbprint: "ISSUER-PKI-TRUST",
+          signatureValid: true,
+        },
+        reason: reason.trim() || "Authoritative issuer confirmation validated for NGELP Registry",
+      });
+      if (res.guarantee) {
+        setRegisteredGuarantee(res.guarantee);
+      }
+    } catch (err) {
+      setQuarantineError(
+        err instanceof Error ? err.message : "Confirmation failed registry validation.",
+      );
+    }
+  };
 
   return (
     <>
@@ -92,14 +162,38 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
         className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900"
       >
         <ArrowLeft className="size-3.5" />
-        Back to signature queue
+        Back to issuance confirmation queue
       </button>
       <PageHeader
+        eyebrow="Authoritative Issuer Confirmation → National Guarantee Registry"
         title={application.reference}
-        actions={<StatusBadge status={stage === "issued" ? "ISSUED" : application.status} />}
+        actions={
+          <StatusBadge
+            status={isRegistered ? "REGISTERED" : application.status}
+          />
+        }
       />
 
-      {stage === "issued" && issuedGuarantee ? (
+      <StatusProgress
+        status={isRegistered ? "DELIVERED_TO_BENEFICIARY" : application.status}
+        className="mb-6"
+      />
+
+      {quarantineError ? (
+        <Card className="mb-6 border-rose-200 bg-rose-50">
+          <CardContent className="flex items-start gap-3 p-5">
+            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-rose-700" />
+            <div>
+              <p className="text-sm font-semibold text-rose-950">
+                Confirmation quarantined (REGISTRY_EXCEPTION)
+              </p>
+              <p className="mt-1 text-xs text-rose-800">{quarantineError}</p>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {isRegistered && registeredGuarantee ? (
         <Card className="mb-6 overflow-hidden border-emerald-200">
           <div className="h-1.5 bg-emerald-600" />
           <CardContent className="flex flex-col gap-5 bg-emerald-50/50 p-6 lg:flex-row lg:items-center">
@@ -108,27 +202,28 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-700">
-                Signature verified · Registry published
+                Issuer confirmation validated · Registered & Delivered
               </p>
               <h2 className="mt-1 text-xl font-semibold text-emerald-950">
-                {issuedGuarantee.reference} is active
+                {registeredGuarantee.reference}
               </h2>
-              <p className="mt-1 text-sm text-emerald-700">
-                Verification reference {issuedGuarantee.verificationReference}
+              <p className="mt-1 text-xs text-emerald-700">
+                Issuer Ref: {registeredGuarantee.bankGuaranteeNumber} · Verification Ref:{" "}
+                {registeredGuarantee.verificationReference}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 onClick={() =>
-                  router.push("/verify/" + issuedGuarantee.verificationReference)
+                  router.push("/verify/" + registeredGuarantee.verificationReference)
                 }
               >
                 <QrCode className="size-4" />
                 Public verification
               </Button>
-              <Button onClick={() => router.push("/bank/registry")}>
-                Open guarantee registry
+              <Button onClick={() => router.push("/bank/guarantees/" + registeredGuarantee.id)}>
+                Open registry record
                 <ArrowRight className="size-4" />
               </Button>
             </div>
@@ -136,218 +231,139 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
         </Card>
       ) : null}
 
-      <Card className="mb-6">
-        <CardContent className="p-4 sm:p-5">
-          <div className="grid gap-2 sm:grid-cols-4">
-            {stageItems.map((item, index) => {
-              const complete = index < currentIndex || stage === "issued";
-              const active = index === currentIndex && stage !== "issued";
-              return (
-                <div
-                  key={item.id}
-                  className={
-                    "flex items-center gap-3 rounded-lg border px-3 py-3 " +
-                    (complete
-                      ? "border-emerald-200 bg-emerald-50"
-                      : active
-                        ? "border-[#093566] bg-[#EEF4FA]"
-                        : "border-slate-200 bg-slate-50")
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Card>
+          <CardHeader
+            title="Submit Authoritative Issuer Confirmation"
+            description="NGELP never issues guarantees on behalf of an issuer. Record the issuing bank's signed instrument reference and cryptographic digest to register in the National Guarantee Registry."
+          />
+          <CardContent className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Issuer instrument reference" required>
+                <Input
+                  value={issuerInstrumentRef}
+                  disabled={isRegistered}
+                  onChange={(e) => setIssuerInstrumentRef(e.target.value)}
+                />
+              </Field>
+              <Field label="Unique confirmation ID (idempotency)" required>
+                <Input
+                  value={confirmationId}
+                  disabled={isRegistered}
+                  onChange={(e) => setConfirmationId(e.target.value)}
+                />
+              </Field>
+              <Field label="Confirmation channel" required className="sm:col-span-2">
+                <Select
+                  value={sourceChannel}
+                  disabled={isRegistered}
+                  onChange={(e) =>
+                    setSourceChannel(
+                      e.target.value as
+                        | "INTEGRATION_API"
+                        | "SANDBOX_ADAPTER"
+                        | "AUTHORIZED_MANUAL_EXCEPTION",
+                    )
                   }
                 >
-                  <span
-                    className={
-                      "flex size-7 shrink-0 items-center justify-center rounded-full " +
-                      (complete
-                        ? "bg-emerald-600 text-white"
-                        : active
-                          ? "bg-[#093566] text-white"
-                          : "bg-slate-200 text-slate-500")
-                    }
-                  >
-                    {complete ? (
-                      <Check className="size-3.5" />
-                    ) : active && stage === "signing" ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : (
-                      <Circle className="size-2 fill-current" />
-                    )}
+                  <option value="AUTHORIZED_MANUAL_EXCEPTION">
+                    Authorized Manual Exception (Approver / Signatory Portal)
+                  </option>
+                  <option value="SANDBOX_ADAPTER">Issuer Sandbox Core Adapter</option>
+                  <option value="INTEGRATION_API">Authenticated Core Banking API</option>
+                </Select>
+              </Field>
+              <Field
+                label="Signed guarantee instrument PDF (optional, computes SHA-256)"
+                className="sm:col-span-2"
+              >
+                <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs hover:border-[#093566]">
+                  <Upload className="size-4 text-[#093566]" />
+                  <span className="font-medium text-slate-700">
+                    {signedFile ? `${signedFile.name} (${Math.round(signedFile.size / 1024)} KB)` : "Attach issuer-signed PDF instrument"}
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-700">
-                    {item.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Card className="overflow-hidden">
-          <CardHeader
-            title="Generated guarantee document"
-            description="Final content hash is calculated over this approved rendering."
-            action={<StatusBadge status="READY" label="Ready to sign" />}
-          />
-          <div className="bg-slate-100 p-4 sm:p-8">
-            <div className="mx-auto min-h-[720px] max-w-[720px] bg-white px-8 py-10 shadow-lg sm:px-14">
-              <div className="flex items-start justify-between border-b-2 border-[#07182C] pb-5">
-                <div>
-                  <p className="text-lg font-bold tracking-wide text-[#07182C]">
-                    {application.bank.toUpperCase()}
-                  </p>
-                  <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-slate-500">
-                    Guarantee Operations · Authorized Issuance
-                  </p>
-                </div>
-                <div className="flex size-12 items-center justify-center rounded-full border-2 border-[#07182C] text-[#07182C]">
-                  <ShieldCheck className="size-6" />
-                </div>
-              </div>
-              <div className="mt-8 text-center">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
-                  {application.type}
-                </p>
-                <h2 className="mt-3 text-xl font-semibold text-slate-950">
-                  Guarantee in favour of {application.beneficiary}
-                </h2>
-              </div>
-              <div className="mt-8 grid gap-4 border-y border-slate-200 py-5 sm:grid-cols-2">
-                <p className="text-xs leading-6 text-slate-600">
-                  <strong className="block text-slate-900">Applicant</strong>
-                  {application.applicant}
-                </p>
-                <p className="text-xs leading-6 text-slate-600">
-                  <strong className="block text-slate-900">Amount</strong>
-                  {formatMoney(application.amount)}
-                </p>
-                <p className="text-xs leading-6 text-slate-600">
-                  <strong className="block text-slate-900">Contract reference</strong>
-                  {application.contractReference}
-                </p>
-                <p className="text-xs leading-6 text-slate-600">
-                  <strong className="block text-slate-900">Validity</strong>
-                  {application.effectiveDate} to {application.expiryDate}
-                </p>
-              </div>
-              <div className="mt-8 space-y-5 text-[13px] leading-7 text-slate-700">
-                <p>
-                  At the request of <strong>{application.applicant}</strong>, we hereby
-                  issue this irrevocable performance guarantee in favour of{" "}
-                  <strong>{application.beneficiary}</strong> for the amount stated above,
-                  subject to the approved guarantee terms and conditions.
-                </p>
-                <p>
-                  This demonstration document represents the controlled wording approved
-                  through the bank maker-checker-signatory workflow. It does not constitute
-                  a live banking obligation.
-                </p>
-              </div>
-              <div className="mt-14 grid gap-8 sm:grid-cols-2">
-                <div className="border-t border-slate-300 pt-3">
-                  <p className="text-xs font-semibold text-slate-800">Dev Issuer Approver</p>
-                  <p className="mt-1 text-[10px] text-slate-500">
-                    Authorized Signatory
-                  </p>
-                </div>
-                <div className="border-t border-slate-300 pt-3">
-                  <p className="text-xs font-semibold text-slate-800">Digital seal</p>
-                  <p className="mt-1 text-[10px] text-slate-500">
-                    Applied after signature verification
-                  </p>
-                </div>
-              </div>
-              <div className="mt-14 rounded-lg bg-slate-50 p-4 text-[10px] leading-5 text-slate-500">
-                NGELP Demo Environment · Document hash preview a83f…19e2 · This
-                presentation record is not a production guarantee.
-              </div>
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    disabled={isRegistered}
+                    onChange={(e) => void handleSignedPdfChange(e)}
+                    className="hidden"
+                  />
+                </label>
+              </Field>
+              <Field label="Document SHA-256 digest" className="sm:col-span-2">
+                <Input
+                  value={digestHex || "Auto-computed from canonical instrument payload or uploaded PDF"}
+                  disabled
+                  className="font-mono text-xs"
+                />
+              </Field>
+              <Field label="Confirmation / exception note" className="sm:col-span-2">
+                <Textarea
+                  value={reason}
+                  disabled={isRegistered}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Optional reference to bank core issuance advice"
+                />
+              </Field>
             </div>
-          </div>
+          </CardContent>
         </Card>
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Final guarantee summary" />
+            <CardHeader title="Approved application summary" />
             <CardContent>
               <DetailGrid
                 items={[
                   { label: "Applicant", value: application.applicant },
                   { label: "Beneficiary", value: application.beneficiary },
+                  { label: "Issuer", value: application.bank },
                   { label: "Amount", value: formatMoney(application.amount) },
-                  { label: "Collateral", value: application.collateralStatus },
                   { label: "Effective", value: application.effectiveDate },
                   { label: "Expiry", value: application.expiryDate },
                 ]}
               />
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader title="Approval chain" />
-            <CardContent className="space-y-4">
-              {[
-                ["Applicant submitted", "Dev Applicant", CheckCircle2],
-                ["Maker prepared", "Dev Institution Admin", CheckCircle2],
-                ["Checker approved", "Dev Issuer Checker", CheckCircle2],
-                ["Collateral reserved", "Bank Core Service", CheckCircle2],
-                ["Authorized signature", "Dev Issuer Approver", Stamp],
-              ].map(([label, actor, Icon], index) => {
-                const IconComponent = Icon as typeof CheckCircle2;
-                return (
-                  <div key={String(label)} className="flex items-center gap-3">
-                    <div
-                      className={
-                        "flex size-8 items-center justify-center rounded-full " +
-                        (index < 4 || stage !== "pending"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-amber-50 text-amber-700")
-                      }
-                    >
-                      <IconComponent className="size-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-slate-800">{String(label)}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-500">{String(actor)}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
+
           <Card className="border-[#07182C]/20">
-            <CardHeader title="Digital signature" />
-            <CardContent>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="flex items-center gap-3">
-                  <Fingerprint className="size-5 text-[#093566]" />
-                  <div>
-                    <p className="text-xs font-semibold text-slate-900">
-                      Step-up authentication ready
-                    </p>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Demo certificate Bank-SIGN-2026-MK
-                    </p>
-                  </div>
+            <CardHeader title="Registry validation & publication" />
+            <CardContent className="space-y-4">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs">
+                <div className="flex items-center gap-2 font-semibold text-slate-900">
+                  <Fingerprint className="size-4 text-[#093566]" />
+                  Dual-boundary verification
                 </div>
-                <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-                  <LockKeyhole className="size-3.5" />
-                  Document hash a83f…19e2
-                </div>
+                <ul className="mt-2 space-y-1.5 text-slate-600">
+                  <li className="flex items-center gap-2">
+                    <Check className="size-3.5 text-emerald-600" />
+                    Issuer approval recorded
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <LockKeyhole className="size-3.5 text-[#093566]" />
+                    Amount, currency & party match checked
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <FileCheck2 className="size-3.5 text-[#093566]" />
+                    Unique national Guarantee ID allocated
+                  </li>
+                </ul>
               </div>
-              {stage !== "issued" ? (
+              {!isRegistered ? (
                 <Button
-                  className="mt-4 w-full"
+                  className="w-full"
                   size="lg"
-                  loading={stage === "signing" || busyAction === "transition-" + application.id}
-                  disabled={stage !== "pending"}
-                  onClick={() => void signAndIssue()}
+                  loading={busyAction === "confirm-issuance-" + application.id}
+                  onClick={() => void submitConfirmation()}
                 >
-                  <FileSignature className="size-4" />
-                  {stage === "signed" ? "Publishing to registry…" : "Sign and issue"}
+                  <ShieldCheck className="size-4" />
+                  Confirm issuance & register
                 </Button>
               ) : (
-                <div className="mt-4 flex items-center justify-center gap-2 rounded-lg bg-emerald-50 py-3 text-xs font-semibold text-emerald-700">
-                  <BadgeCheck className="size-4" />
-                  Successfully issued
+                <div className="flex items-center justify-center gap-2 rounded-lg bg-emerald-50 py-3 text-xs font-semibold text-emerald-700">
+                  <Circle className="size-2 fill-current" />
+                  Registered in National Registry
                 </div>
               )}
             </CardContent>

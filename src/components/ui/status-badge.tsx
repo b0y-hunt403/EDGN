@@ -19,13 +19,22 @@ function toneForStatus(status: string): Tone {
       "HEALTHY",
       "SUCCESS",
       "ISSUED",
-      "SIGNED",
+      "ISSUER_APPROVED",
+      "ISSUER_CONFIRMED",
+      "REGISTERED",
       "DELIVERED",
+      "RECEIPT_ACKNOWLEDGED",
+      "TERMS_ACCEPTED",
+      "VALIDATED",
+      "SIGNED",
       "PUBLISHED",
       "ENABLED",
       "PAID",
       "RESERVED",
-    ].some((term) => value.includes(term))
+      "APPROVED",
+    ].some((term) => value.includes(term)) &&
+    !value.includes("PENDING") &&
+    !value.includes("NOT_")
   )
     return "success";
   if (
@@ -39,11 +48,14 @@ function toneForStatus(status: string): Tone {
       "DRAFT",
       "INVITED",
       "MONITORING",
+      "RETURNED",
+      "MORE_INFORMATION",
+      "NOT_CONFIGURED",
     ].some((term) => value.includes(term))
   )
     return "warning";
   if (
-    ["REJECTED", "FAILED", "DENIED", "DEGRADED", "DISABLED"].some((term) =>
+    ["REJECTED", "FAILED", "DENIED", "DEGRADED", "DISABLED", "QUARANTINED", "EXCEPTION", "WITHDRAWN", "CANCELLED", "EXPIRED"].some((term) =>
       value.includes(term),
     )
   )
@@ -54,7 +66,7 @@ function toneForStatus(status: string): Tone {
     )
   )
     return "judicial";
-  if (["SUBMITTED", "UNDER_REVIEW"].some((term) => value.includes(term)))
+  if (["SUBMITTED", "ROUTED", "ACKNOWLEDGED", "UNDER_REVIEW", "IN_REVIEW"].some((term) => value.includes(term)))
     return "info";
   return "neutral";
 }

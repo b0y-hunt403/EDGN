@@ -1,13 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Building2,
   Check,
   FileCheck2,
-  FileText,
   Landmark,
-  Plus,
   Trash2,
+  Upload,
 } from "lucide-react";
 import {
   Field,
@@ -17,8 +17,10 @@ import {
   Checkbox,
   type SelectOption,
 } from "@/components/ui/form-controls";
-import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ApiClient } from "@/lib/api-client";
+import { config } from "@/config/runtime";
+import { currentAccessToken } from "@/services/auth.service";
 import { useAuth } from "@/store/auth-store";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
@@ -33,98 +35,51 @@ interface StepProps {
   errors: Record<string, string>;
 }
 
-const GUARANTEE_TYPE_OPTIONS: SelectOption[] = [
-  {
-    value: "Performance Guarantee",
-    label: "Performance Guarantee",
-    description: "Secures contract execution and delivery obligations",
-  },
-  {
-    value: "Bid/Tender Guarantee",
-    label: "Bid/Tender Guarantee",
-    description: "Secures bid validity during procurement tender evaluation",
-  },
-  {
-    value: "Advance Payment Guarantee",
-    label: "Advance Payment Guarantee",
-    description: "Protects mobilization or advance funds against non-performance",
-  },
-  {
-    value: "Retention Guarantee",
-    label: "Retention Guarantee",
-    description: "Replaces cash retention during the defects liability period",
-  },
-  {
-    value: "Payment Guarantee",
-    label: "Payment Guarantee",
-    description: "Assures scheduled payment obligations to counterparties",
-  },
-  {
-    value: "Customs Guarantee",
-    label: "Customs Guarantee",
-    description: "Secures customs duties, bonded transit, or temporary imports",
-  },
-  {
-    value: "Custom Guarantee",
-    label: "Custom Guarantee",
-    description: "Specialized arrangement outside the standard catalogue",
-  },
+const FALLBACK_GUARANTEE_OPTIONS: SelectOption[] = [
+  { value: "Bid Guarantee", label: "Bid Guarantee", description: "Secures tender / bid participation" },
+  { value: "Performance Guarantee", label: "Performance Guarantee", description: "Secures contract execution and delivery" },
+  { value: "Advance Payment Guarantee", label: "Advance Payment Guarantee", description: "Protects mobilization or advance funds" },
+  { value: "Retention Guarantee", label: "Retention Guarantee", description: "Replaces cash retention during defects liability" },
+  { value: "Payment Guarantee", label: "Payment Guarantee", description: "Assures scheduled payment obligations" },
+  { value: "Customs Duty Guarantee", label: "Customs Duty Guarantee", description: "Secures customs duties or temporary imports" },
 ];
-
-const STANDARD_GUARANTEE_TYPES = new Set(
-  GUARANTEE_TYPE_OPTIONS.filter((opt) => opt.value !== "Custom Guarantee").map(
-    (opt) => opt.value,
-  ),
-);
 
 export function RequestContextStep({ draft, update, errors }: StepProps) {
   const { user } = useAuth();
-  const { currentUser } = useDemo();
-  const isCustomType =
-    draft.type === "Custom Guarantee" ||
-    (Boolean(draft.type) && !STANDARD_GUARANTEE_TYPES.has(draft.type));
-  const selectedDropdownValue = isCustomType ? "Custom Guarantee" : draft.type;
+  const { currentUser, products } = useDemo();
+
+  const options: SelectOption[] = products.length
+    ? products.map((p) => ({
+        value: p.name,
+        label: p.name,
+        description: p.description || `${p.category} · ${p.code}`,
+      }))
+    : FALLBACK_GUARANTEE_OPTIONS;
+
   const repName = user?.name || currentUser.name;
   const repTitle = user?.title || currentUser.title || "Authorized Representative";
+  const orgName = user?.organization || currentUser.organization || draft.applicant;
 
   return (
     <div className="grid gap-5 sm:grid-cols-2">
-      <Field label="Guarantee type" required error={errors.type} className="sm:col-span-2">
+      <Field label="Guarantee product" required error={errors.type} className="sm:col-span-2">
         <Select
           aria-label="Guarantee type"
-          value={selectedDropdownValue}
-          options={GUARANTEE_TYPE_OPTIONS}
-          placeholder="Select guarantee type"
-          onChange={(event) => update("type", event.target.value)}
+          value={draft.type}
+          options={options}
+          placeholder="Select guarantee product"
+          onChange={(event) => {
+            const name = event.target.value;
+            const match = products.find((p) => p.name === name);
+            update("type", name);
+            if (match) update("productCode", match.code);
+          }}
         />
-        {isCustomType ? (
-          <div className="mt-3 rounded-lg border border-[#C7D9EC] bg-[#EEF4FA]/60 p-4">
-            <p className="text-xs font-semibold text-slate-800">
-              Define the custom guarantee
-            </p>
-            <p className="mt-1 text-[11px] leading-5 text-slate-500">
-              Custom guarantees cover arrangements outside the standard catalogue
-              (e.g. customized Surety, Contract Bond, or other obligations).
-            </p>
-            <input
-              type="text"
-              value={draft.type === "Custom Guarantee" ? "" : draft.type}
-              onChange={(event) =>
-                update("type", event.target.value || "Custom Guarantee")
-              }
-              placeholder="e.g. Customs Bond Guarantee"
-              className="mt-3 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#093566] focus:ring-2 focus:ring-[#093566]/15"
-            />
-          </div>
-        ) : null}
       </Field>
       <Field label="Applicant organization" required>
-        <Input value={draft.applicant} disabled />
+        <Input value={orgName} disabled />
       </Field>
-      <Field
-        label="Authorized representative"
-        hint={`Submitting as ${repTitle}`}
-      >
+      <Field label="Authorized representative" hint={`Submitting as ${repTitle}`}>
         <Input value={repName} disabled />
       </Field>
       <div className="sm:col-span-2 rounded-lg border border-[#C7D9EC] bg-[#EEF4FA] p-4">
@@ -132,10 +87,10 @@ export function RequestContextStep({ draft, update, errors }: StepProps) {
           <Building2 className="mt-0.5 size-4 shrink-0 text-[#093566]" />
           <div>
             <p className="text-xs font-semibold text-[#062447]">
-              Organization verification complete
+              Authenticated institutional profile
             </p>
             <p className="mt-1 text-xs leading-5 text-[#093566]">
-              TIN 0012847395 · Business license current · Authorized representative verified
+              {orgName} · {user?.email || currentUser.email} · Verified active session
             </p>
           </div>
         </div>
@@ -145,28 +100,49 @@ export function RequestContextStep({ draft, update, errors }: StepProps) {
 }
 
 export function BeneficiaryStep({ draft, update, errors }: StepProps) {
+  const { activeBeneficiaries } = useDemo();
+  const matched = activeBeneficiaries.find(
+    (b) => b.legal_name.toLowerCase() === draft.beneficiary.toLowerCase(),
+  );
+
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <Field
-        label="Beneficiary organization"
-        required
-        error={errors.beneficiary}
+        label="Registered beneficiary directory"
         className="sm:col-span-2"
+        hint="Select an active beneficiary institution or enter details manually below."
       >
         <Select
-          value={draft.beneficiary}
-          onChange={(event) => update("beneficiary", event.target.value)}
+          value={matched ? matched.legal_name : ""}
+          onChange={(event) => {
+            const name = event.target.value;
+            const found = activeBeneficiaries.find((b) => b.legal_name === name);
+            if (found) {
+              update("beneficiary", found.legal_name);
+              if (found.tin) update("beneficiaryTin", found.tin);
+              if (found.contact_email) update("beneficiaryContact", found.contact_email);
+            }
+          }}
         >
-          <option>Example Regional Procurement Authority</option>
-          <option>Ethiopian Electric Power</option>
-          <option>Ministry of Trade and Regional Integration</option>
-          <option>Ethiopian Shipping and Logistics</option>
-          <option>Oromia Roads Authority</option>
+          <option value="">-- Select from active NGELP beneficiaries --</option>
+          {activeBeneficiaries.map((b) => (
+            <option key={b.id} value={b.legal_name}>
+              {b.legal_name} ({b.code})
+            </option>
+          ))}
         </Select>
+      </Field>
+      <Field label="Beneficiary legal name" required error={errors.beneficiary} className="sm:col-span-2">
+        <Input
+          value={draft.beneficiary}
+          placeholder="e.g. Demo Procurement Authority"
+          onChange={(event) => update("beneficiary", event.target.value)}
+        />
       </Field>
       <Field label="Beneficiary TIN" required error={errors.beneficiaryTin}>
         <Input
           value={draft.beneficiaryTin}
+          placeholder="Tax identification number"
           onChange={(event) => update("beneficiaryTin", event.target.value)}
         />
       </Field>
@@ -174,38 +150,50 @@ export function BeneficiaryStep({ draft, update, errors }: StepProps) {
         <Input
           type="email"
           value={draft.beneficiaryContact}
+          placeholder="tenders@beneficiary.et"
           onChange={(event) => update("beneficiaryContact", event.target.value)}
         />
       </Field>
-      <div className="sm:col-span-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-white text-emerald-700 shadow-sm">
-            <Check className="size-4" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-emerald-900">
-              Beneficiary found in the NGELP directory
-            </p>
-            <p className="mt-1 text-xs text-emerald-700">
-              Verified government organization · 12 authorized representatives
-            </p>
+      {matched ? (
+        <div className="sm:col-span-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 items-center justify-center rounded-lg bg-white text-emerald-700 shadow-sm">
+              <Check className="size-4" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-emerald-900">
+                Verified beneficiary institution ({matched.code})
+              </p>
+              <p className="mt-1 text-xs text-emerald-700">
+                {matched.city || "Addis Ababa"}, {matched.region || "Ethiopia"} · Registered for digital delivery
+              </p>
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
 
 export function ContractStep({ draft, update, errors }: StepProps) {
+  const isBid = draft.type.toLowerCase().includes("bid");
   return (
     <div className="grid gap-5 sm:grid-cols-2">
-      <Field label="Contract / tender reference" required error={errors.contractReference}>
+      <Field
+        label={isBid ? "Tender / Invitation to Bid reference" : "Contract / tender reference"}
+        required
+        error={errors.contractReference}
+      >
         <Input
           value={draft.contractReference}
-          onChange={(event) => update("contractReference", event.target.value)}
+          placeholder="e.g. DPA/NCB/2026/041"
+          onChange={(event) => {
+            update("contractReference", event.target.value);
+            update("tenderReference", event.target.value);
+          }}
         />
       </Field>
-      <Field label="Contract value" required error={errors.tenderValue}>
+      <Field label="Estimated tender / contract value" required error={errors.tenderValue}>
         <div className="flex">
           <span className="flex h-10 items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-500">
             ETB
@@ -218,34 +206,43 @@ export function ContractStep({ draft, update, errors }: StepProps) {
           />
         </div>
       </Field>
-      <Field label="Contract / tender title" required error={errors.contractTitle} className="sm:col-span-2">
+      <Field label="Tender / contract title" required error={errors.contractTitle} className="sm:col-span-2">
         <Input
           value={draft.contractTitle}
+          placeholder="Describe the procurement package or contract"
           onChange={(event) => update("contractTitle", event.target.value)}
         />
       </Field>
-      <Field label="Procurement organization reference" className="sm:col-span-2">
-        <Input value="AACRA-eGP-2026-W017" onChange={() => undefined} />
+      <Field label="Procurement authority / e-GP reference">
+        <Input
+          value={draft.procurementAuthority ?? ""}
+          placeholder="e.g. Federal Public Procurement & Property Authority"
+          onChange={(event) => update("procurementAuthority", event.target.value)}
+        />
       </Field>
-      <div className="sm:col-span-2 flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <FileText className="size-5 shrink-0 text-[#093566]" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-slate-800">
-            Akaki Kaliti Urban Road Package 17 — Contract.pdf
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500">
-            2.4 MB · uploaded 31 Aug 2026 · integrity checked
-          </p>
-        </div>
-        <StatusBadge status="VERIFIED" />
-      </div>
+      <Field label="Bid closing date">
+        <Input
+          type="date"
+          value={draft.bidClosingDate ?? ""}
+          onChange={(event) => update("bidClosingDate", event.target.value)}
+        />
+      </Field>
+      <Field label="Prescribed guarantee form / wording" className="sm:col-span-2">
+        <Input
+          value={draft.prescribedForm ?? ""}
+          placeholder="e.g. Standard Bidding Document (SBD) Form BG-1"
+          onChange={(event) => update("prescribedForm", event.target.value)}
+        />
+      </Field>
     </div>
   );
 }
 
 export function TermsStep({ draft, update, errors }: StepProps) {
-  const tenderValue = Number(draft.tenderValue.replaceAll(",", "")) || 0;
-  const calculated = tenderValue * 0.1;
+  const tenderValue = Number(String(draft.tenderValue).replaceAll(",", "")) || 0;
+  const amountVal = Number(String(draft.amount).replaceAll(",", "")) || 0;
+  const pct = tenderValue > 0 ? ((amountVal / tenderValue) * 100).toFixed(1) : "—";
+
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <Field label="Guarantee amount" required error={errors.amount}>
@@ -290,14 +287,14 @@ export function TermsStep({ draft, update, errors }: StepProps) {
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold text-slate-900">
-              Configured rule · Performance 10% Standard
+              Guarantee coverage ratio
             </p>
             <p className="mt-1 text-xs leading-5 text-slate-500">
-              Required amount is 10% of the contract value. Your request matches the rule.
+              Requested guarantee represents {pct}% of stated contract/tender value.
             </p>
           </div>
           <span className="whitespace-nowrap font-mono text-xs font-bold text-[#093566]">
-            {formatMoney(calculated)}
+            {formatMoney(amountVal)}
           </span>
         </div>
       </div>
@@ -309,59 +306,95 @@ export function BankStep({
   draft,
   update,
   errors,
-  banks,
 }: StepProps & { banks: Bank[] }) {
+  const { activeIssuers } = useDemo();
+  const [branches, setBranches] = useState<Array<{ id: string; code: string; name: string }>>([]);
+
+  useEffect(() => {
+    if (!draft.bankId) return;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(draft.bankId);
+    if (!isUuid) return;
+    const client = new ApiClient({
+      baseUrl: config.apiBaseUrl,
+      getToken: currentAccessToken,
+    });
+    client
+      .get<{ content: Array<{ id: string; code: string; name: string }> }>(
+        `/api/v1/institutions/${encodeURIComponent(draft.bankId)}/branches`,
+      )
+      .then((res) => {
+        if (Array.isArray(res.content)) {
+          setBranches(res.content);
+          if (res.content[0] && !draft.branch) {
+            update("branch", res.content[0].name);
+          }
+        }
+      })
+      .catch(() => setBranches([]));
+  }, [draft.bankId, draft.branch, update]);
+
   return (
     <div>
-      <Field label="Select issuing bank" required error={errors.bankId}>
+      <Field label="Select eligible issuing bank" required error={errors.bankId}>
         <div className="grid gap-3 sm:grid-cols-2">
-          {banks.slice(0, 4).map((bank) => (
-            <button
-              type="button"
-              key={bank.id}
-              onClick={() => update("bankId", bank.id)}
-              className={
-                "flex items-center gap-3 rounded-lg border p-4 text-left transition " +
-                (draft.bankId === bank.id
-                  ? "border-[#093566] bg-[#EEF4FA] ring-1 ring-[#093566]/20"
-                  : "border-slate-200 hover:border-slate-300 hover:bg-slate-50")
-              }
-            >
-              <div
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
-                style={{ backgroundColor: bank.logoTone }}
+          {activeIssuers.map((bank) => {
+            const selected = draft.bankId === bank.id || draft.issuerCode === bank.code;
+            return (
+              <button
+                type="button"
+                key={bank.id}
+                onClick={() => {
+                  update("bankId", bank.id);
+                  update("issuerCode", bank.code);
+                  update("issuerName", bank.legal_name);
+                }}
+                className={
+                  "flex items-center gap-3 rounded-lg border p-4 text-left transition " +
+                  (selected
+                    ? "border-[#093566] bg-[#EEF4FA] ring-1 ring-[#093566]/20"
+                    : "border-slate-200 hover:border-slate-300 hover:bg-slate-50")
+                }
               >
-                {bank.shortName.slice(0, 3).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-slate-900">
-                  {bank.name}
-                </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  {bank.integrationStatus} · {bank.responseTime}
-                </p>
-              </div>
-              {draft.bankId === bank.id ? (
-                <Check className="size-4 text-[#093566]" />
-              ) : null}
-            </button>
-          ))}
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#093566] text-xs font-bold text-white">
+                  {bank.code.slice(0, 4).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-slate-900">
+                    {bank.legal_name}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {bank.code} · {bank.city || "Addis Ababa"}
+                  </p>
+                </div>
+                {selected ? <Check className="size-4 text-[#093566]" /> : null}
+              </button>
+            );
+          })}
         </div>
       </Field>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <Field label="Preferred branch" required>
-          <Select
-            value={draft.branch}
-            onChange={(event) => update("branch", event.target.value)}
-          >
-            <option>Bole Branch</option>
-            <option>Head Office Corporate Branch</option>
-            <option>Mexico Branch</option>
-            <option>Sar Bet Branch</option>
-          </Select>
+        <Field label="Preferred issuer branch / desk" required>
+          {branches.length > 0 ? (
+            <Select
+              value={draft.branch}
+              onChange={(event) => update("branch", event.target.value)}
+            >
+              {branches.map((b) => (
+                <option key={b.id} value={b.name}>
+                  {b.name} ({b.code})
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <Input
+              value={draft.branch}
+              placeholder="Head Office Guarantee Desk"
+              onChange={(event) => update("branch", event.target.value)}
+            />
+          )}
         </Field>
-        <Field label="Customer relationship reference">
-          <Input value="Bank-CUST-1182047" onChange={() => undefined} />
+        <Field label="Routing mode">
+          <Input value="Direct NGELP Institutional Inbox" disabled />
         </Field>
       </div>
       <div className="mt-5 rounded-lg border border-[#C7D9EC] bg-[#EEF4FA] p-4">
@@ -369,10 +402,10 @@ export function BankStep({
           <Landmark className="mt-0.5 size-4 shrink-0 text-[#093566]" />
           <div>
             <p className="text-xs font-semibold text-[#062447]">
-              Bank retains decision authority
+              Issuing bank retains underwriting & issuance authority
             </p>
             <p className="mt-1 text-xs leading-5 text-[#093566]">
-              Selected bank performs credit, collateral, approval, and issuance review.
+              NGELP routes this application to the selected issuer for Maker, Checker, Approver, and authoritative Core Issuance confirmation.
             </p>
           </div>
         </div>
@@ -381,66 +414,89 @@ export function BankStep({
   );
 }
 
-export function DocumentsStep({ draft, update, errors }: StepProps) {
-  const remove = (name: string) =>
+export function DocumentsStep({
+  draft,
+  update,
+  errors,
+  files,
+  onFilesChange,
+}: StepProps & { files: File[]; onFilesChange: (next: File[]) => void }) {
+  const handleFileAdd = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(event.target.files ?? []);
+    if (!picked.length) return;
+    const merged = [...files, ...picked];
+    onFilesChange(merged);
     update(
       "documents",
-      draft.documents.filter((item) => item !== name),
+      merged.map((f) => f.name),
     );
+    event.target.value = "";
+  };
+
+  const removeFile = (index: number) => {
+    const next = files.filter((_, i) => i !== index);
+    onFilesChange(next);
+    update(
+      "documents",
+      next.map((f) => f.name),
+    );
+  };
+
   return (
-    <div>
-      <Field label="Required documents" required error={errors.documents}>
+    <div className="space-y-4">
+      <Field
+        label="Upload supporting documents (PDF, PNG, JPEG — max 15 MB each)"
+        error={errors.documents}
+        hint="Uploaded files are SHA-256 hashed and stored securely on the NGELP API upon submission."
+      >
+        <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-6 py-8 text-center transition hover:border-[#093566] hover:bg-[#EEF4FA]/40">
+          <Upload className="size-6 text-[#093566]" />
+          <p className="mt-2 text-xs font-semibold text-slate-800">
+            Click to select supporting documents
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            Invitation to Bid / Contract Agreement, Trade License, Board Authorization
+          </p>
+          <input
+            type="file"
+            multiple
+            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+            onChange={handleFileAdd}
+            className="hidden"
+          />
+        </label>
+      </Field>
+
+      {files.length > 0 ? (
         <div className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
-          {draft.documents.map((document) => (
-            <div key={document} className="flex items-center gap-3 px-4 py-3.5">
+          {files.map((file, idx) => (
+            <div key={`${file.name}-${idx}`} className="flex items-center gap-3 px-4 py-3">
               <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                 <FileCheck2 className="size-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-slate-800">
-                  {document}
-                </p>
+                <p className="truncate text-xs font-semibold text-slate-800">{file.name}</p>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  PDF · integrity checked · ready
+                  {(file.size / 1024).toFixed(1)} KB · {file.type || "application/octet-stream"}
                 </p>
               </div>
-              <StatusBadge status="VERIFIED" />
+              <StatusBadge status="READY" label="Attached" />
               <button
                 type="button"
                 className="flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                onClick={() => remove(document)}
-                aria-label={"Remove " + document}
+                onClick={() => removeFile(idx)}
+                aria-label={`Remove ${file.name}`}
               >
                 <Trash2 className="size-4" />
               </button>
             </div>
           ))}
         </div>
-      </Field>
-      <Button
-        variant="outline"
-        className="mt-4"
-        onClick={() =>
-          update("documents", [
-            ...draft.documents,
-            "Additional Supporting Schedule.pdf",
-          ])
-        }
-      >
-        <Plus className="size-4" />
-        Add document
-      </Button>
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        {["Contract", "Authority letter", "Business license"].map((item) => (
-          <div
-            key={item}
-            className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3"
-          >
-            <Check className="size-4 text-emerald-700" />
-            <span className="text-xs font-semibold text-emerald-800">{item}</span>
-          </div>
-        ))}
-      </div>
+      ) : (
+        <p className="text-xs text-slate-500">
+          No files attached yet. You may attach supporting PDF/image evidence now or upload additional documents after submission.
+        </p>
+      )}
     </div>
   );
 }
@@ -448,9 +504,9 @@ export function DocumentsStep({ draft, update, errors }: StepProps) {
 export function ReviewStep({ draft, update, errors }: StepProps) {
   const sections = [
     {
-      title: "Request",
+      title: "Product & Applicant",
       items: [
-        ["Type", draft.type],
+        ["Guarantee type", draft.type],
         ["Applicant", draft.applicant],
       ],
     },
@@ -458,11 +514,11 @@ export function ReviewStep({ draft, update, errors }: StepProps) {
       title: "Beneficiary",
       items: [
         ["Organization", draft.beneficiary],
-        ["TIN", draft.beneficiaryTin],
+        ["TIN", draft.beneficiaryTin || "—"],
       ],
     },
     {
-      title: "Contract",
+      title: "Contract / Tender",
       items: [
         ["Reference", draft.contractReference],
         ["Title", draft.contractTitle],
@@ -470,11 +526,12 @@ export function ReviewStep({ draft, update, errors }: StepProps) {
       ],
     },
     {
-      title: "Guarantee terms",
+      title: "Guarantee & Issuer",
       items: [
+        ["Issuer", draft.issuerName || draft.bankId],
         ["Amount", "ETB " + draft.amount],
-        ["Effective date", draft.effectiveDate],
-        ["Expiry date", draft.expiryDate],
+        ["Validity", `${draft.effectiveDate} to ${draft.expiryDate}`],
+        ["Attachments", `${draft.documents.length} file(s)`],
       ],
     },
   ];
@@ -501,7 +558,7 @@ export function ReviewStep({ draft, update, errors }: StepProps) {
         <Checkbox
           checked={draft.declaration}
           onChange={(value) => update("declaration", value)}
-          label="I confirm this request is complete and accurate"
+          label="I confirm this guarantee application is complete and authorized for submission to the selected issuing institution"
         />
         {errors.declaration ? (
           <p className="mt-2 text-xs text-rose-600">{errors.declaration}</p>

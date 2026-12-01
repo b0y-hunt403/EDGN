@@ -24,14 +24,35 @@ export function WorkQueue({
   const [priority, setPriority] = useState("all");
   const [sort, setSort] = useState("sla");
   const router = useRouter();
-  const statuses =
-    queueType === "maker"
-      ? ["SUBMITTED", "UNDER_REVIEW", "MORE_INFORMATION_REQUIRED"]
-      : queueType === "checker"
-        ? ["PENDING_CHECKER"]
-        : queueType === "approver"
-          ? ["PENDING_APPROVER"]
-          : ["APPROVED", "PENDING_SIGNATURE"];
+
+  const statuses = useMemo(
+    () =>
+      queueType === "maker"
+        ? [
+            "SUBMITTED",
+            "ROUTED_TO_ISSUER",
+            "ISSUER_ACKNOWLEDGED",
+            "PENDING_MAKER",
+            "MAKER_IN_REVIEW",
+            "UNDER_REVIEW",
+            "RETURNED_TO_MAKER",
+            "RETURNED_TO_APPLICANT",
+            "MORE_INFORMATION_REQUIRED",
+          ]
+        : queueType === "checker"
+          ? ["PENDING_CHECKER", "CHECKER_IN_REVIEW"]
+          : queueType === "approver"
+            ? ["PENDING_APPROVER", "APPROVER_IN_REVIEW"]
+            : [
+                "ISSUER_APPROVED",
+                "PENDING_ISSUANCE_CONFIRMATION",
+                "REGISTRY_EXCEPTION",
+                "APPROVED",
+                "PENDING_SIGNATURE",
+              ],
+    [queueType],
+  );
+
   const rows = useMemo(() => {
     const needle = query.toLowerCase();
     const filtered = applications.filter(
@@ -108,48 +129,48 @@ export function WorkQueue({
     },
   ];
 
-  const config = {
+  const cfg = {
     maker: {
-      eyebrow: "Guarantee operations",
-      title: "Application work queue",
-      description: "Prioritized new requests and applicant-information follow-up.",
+      title: "Maker work queue",
       action: "maker",
     },
     checker: {
-      eyebrow: "Credit approval",
-      title: "Checker approval queue",
-      description: "Maker-prepared records awaiting independent approval.",
+      title: "Checker independent review queue",
       action: "checker",
     },
     approver: {
-      eyebrow: "Authorized issuance",
-      title: "Approver authorization queue",
-      description: "Checked records awaiting senior approval before authorized signature.",
-      action: "sign",
+      title: "Approver decision queue",
+      action: "approver",
     },
     signatory: {
-      eyebrow: "Authorized issuance",
-      title: "Signature queue",
-      description: "Approved guarantee records ready for final document review and signature.",
+      title: "Issuance confirmation & registry queue",
       action: "sign",
     },
   }[queueType];
 
+  const exportCsv = () => {
+    const header = "Reference,Applicant,Beneficiary,Type,Amount,Status";
+    const lines = rows.map((r) =>
+      [r.reference, r.applicant, r.beneficiary, r.type, r.amount, r.status]
+        .map((v) => `"${String(v).replaceAll('"', '""')}"`)
+        .join(","),
+    );
+    const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ngelp-${queueType}-queue.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addToast("Queue exported", `${rows.length} record(s) exported to CSV.`, "info");
+  };
+
   return (
     <>
       <PageHeader
-        title={config.title}
+        title={cfg.title}
         actions={
-          <Button
-            variant="outline"
-            onClick={() =>
-              addToast(
-                "Queue exported",
-                "The role-scoped work queue is ready.",
-                "info",
-              )
-            }
-          >
+          <Button variant="outline" onClick={exportCsv}>
             <Download className="size-4" />
             Export queue
           </Button>
@@ -187,13 +208,11 @@ export function WorkQueue({
           rows={rows}
           columns={columns}
           getRowKey={(item) => item.id}
-          onRowClick={(item) =>
-            router.push("/bank/applications/" + item.id + "/" + config.action)
-          }
+          onRowClick={(item) => router.push(`/bank/applications/${item.id}/${cfg.action}`)}
           empty={
             <EmptyState
-              title="No records in this queue"
-              description="Complete the previous presentation step or clear the active filters."
+              title="No applications in this queue"
+              description="Applications routed to this workflow stage appear here automatically."
               action={
                 <Button
                   variant="outline"
@@ -210,7 +229,7 @@ export function WorkQueue({
           }
         />
         <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
-          {rows.length} applications · queue updates from the connected demo store
+          {rows.length} application(s) in {queueType} queue · backed by PostgreSQL
         </div>
       </Card>
     </>

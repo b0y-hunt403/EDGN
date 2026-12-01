@@ -286,6 +286,35 @@ export class AssignApplicationDto {
   reason?: string;
 }
 
+export class WithdrawApplicationDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(1000)
+  reason!: string;
+}
+
+export class RespondInfoDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  response?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  message?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  reason?: string;
+}
+
 export class IssuanceConfirmationDto {
   @IsString()
   @MinLength(1)
@@ -445,6 +474,32 @@ export class IssueGuaranteeDto {
   @IsString()
   @MaxLength(80)
   issuerConfirmationReference?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  documentDigest?: string;
+
+  @IsOptional()
+  @IsString()
+  effectiveDate?: string;
+
+  @IsOptional()
+  @IsString()
+  expiryDate?: string;
+
+  @IsOptional()
+  @IsString()
+  signedDocumentId?: string;
+
+  @IsOptional()
+  signatureEvidence?: {
+    algorithm?: string;
+    signerIdentity?: string;
+    certificateThumbprint?: string;
+    signatureValid?: boolean;
+    signedAt?: string;
+  };
 }
 
 export class CreateClaimDto {

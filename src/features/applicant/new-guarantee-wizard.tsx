@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -37,57 +37,77 @@ const steps = [
   { title: "Contract / tender", description: "Underlying obligation", icon: FileText },
   { title: "Guarantee terms", description: "Amount and validity", icon: ShieldCheck },
   { title: "Bank selection", description: "Issuing institution", icon: Landmark },
-  { title: "Documents", description: "Required evidence", icon: FileText },
+  { title: "Documents", description: "Supporting evidence", icon: FileText },
   { title: "Review & submit", description: "Final declaration", icon: Send },
 ];
 
-const initialDraft: NewGuaranteeDraft = {
-  type: "Performance Guarantee",
-  applicant: "Example Construction Works PLC",
-  beneficiary: "Example Regional Procurement Authority",
-  beneficiaryTin: "0000245612",
-  beneficiaryContact: "contracts@aacra.demo",
-  contractReference: "AACRA/URP/W-17/2026",
-  contractTitle: "Akaki Kaliti Urban Road Package 17",
-  tenderValue: "87,500,000.00",
-  amount: "8,750,000.00",
-  currency: "ETB",
-  effectiveDate: "2026-09-10",
-  expiryDate: "2027-09-09",
-  purpose:
-    "Secure the contractor's performance obligations for the Akaki Kaliti urban road works package.",
-  bankId: "bank-cbe",
-  branch: "Bole Branch",
-  documents: [
-    "Signed Works Contract.pdf",
-    "Board Authorization Letter.pdf",
-    "Business License 2018 EC.pdf",
-  ],
-  declaration: false,
-};
+function createEmptyDraft(orgName: string): NewGuaranteeDraft {
+  const today = new Date();
+  const eff = today.toISOString().slice(0, 10);
+  const exp = new Date(today.getTime() + 180 * 86400000).toISOString().slice(0, 10);
+  return {
+    type: "Bid Guarantee",
+    productCode: "BID_GUARANTEE",
+    applicant: orgName,
+    beneficiary: "",
+    beneficiaryTin: "",
+    beneficiaryContact: "",
+    contractReference: "",
+    contractTitle: "",
+    tenderReference: "",
+    procurementAuthority: "",
+    bidClosingDate: "",
+    prescribedForm: "",
+    tenderValue: "",
+    amount: "",
+    currency: "ETB",
+    effectiveDate: eff,
+    expiryDate: exp,
+    purpose: "",
+    bankId: "",
+    issuerCode: "",
+    issuerName: "",
+    branch: "Head Office Guarantee Desk",
+    documents: [],
+    declaration: false,
+  };
+}
 
 function useGuaranteeWizardState() {
   const {
     banks,
+    activeIssuers,
+    activeBeneficiaries,
     busyAction,
     currentUser,
     saveDraft,
     submitApplication,
   } = useDemo();
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<NewGuaranteeDraft>(() => ({
-    ...initialDraft,
-    applicant: currentUser.organization || initialDraft.applicant,
-  }));
+  const [draft, setDraft] = useState<NewGuaranteeDraft>(() =>
+    createEmptyDraft(currentUser.organization),
+  );
+  const [files, setFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submittedReference, setSubmittedReference] = useState<string | null>(null);
 
+  useEffect(() => {
+    setDraft((prev) => ({
+      ...prev,
+      applicant: currentUser.organization || prev.applicant,
+      bankId: prev.bankId || activeIssuers[0]?.id || "",
+      issuerCode: prev.issuerCode || activeIssuers[0]?.code || "",
+      issuerName: prev.issuerName || activeIssuers[0]?.legal_name || "",
+      beneficiary: prev.beneficiary || activeBeneficiaries[0]?.legal_name || "",
+      beneficiaryTin: prev.beneficiaryTin || activeBeneficiaries[0]?.tin || "",
+      beneficiaryContact: prev.beneficiaryContact || activeBeneficiaries[0]?.contact_email || "",
+    }));
+  }, [activeBeneficiaries, activeIssuers, currentUser.organization]);
+
   const reset = () => {
     setStep(0);
-    setDraft({
-      ...initialDraft,
-      applicant: currentUser.organization || initialDraft.applicant,
-    });
+    setDraft(createEmptyDraft(currentUser.organization));
+    setFiles([]);
     setErrors({});
     setSubmittedReference(null);
   };
@@ -106,40 +126,32 @@ function useGuaranteeWizardState() {
 
   const validate = (): boolean => {
     const nextErrors: Record<string, string> = {};
-    if (step === 0) {
-      if (!draft.type) nextErrors.type = "Select a guarantee type.";
-      else if (draft.type === "Custom Guarantee") {
-        nextErrors.type = "Specify the custom guarantee name.";
-      }
-    }
+    if (step === 0 && !draft.type) nextErrors.type = "Select a guarantee product.";
     if (step === 1) {
-      if (!draft.beneficiary) nextErrors.beneficiary = "Select a beneficiary.";
-      if (!draft.beneficiaryTin) nextErrors.beneficiaryTin = "TIN is required.";
+      if (!draft.beneficiary.trim()) nextErrors.beneficiary = "Beneficiary organization is required.";
+      if (!draft.beneficiaryTin.trim()) nextErrors.beneficiaryTin = "Beneficiary TIN is required.";
       if (!draft.beneficiaryContact.includes("@")) {
         nextErrors.beneficiaryContact = "Enter a valid contact email.";
       }
     }
     if (step === 2) {
-      if (!draft.contractReference) nextErrors.contractReference = "Reference is required.";
-      if (!draft.contractTitle) nextErrors.contractTitle = "Title is required.";
-      if (Number(draft.tenderValue.replaceAll(",", "")) <= 0) {
-        nextErrors.tenderValue = "Enter a valid contract value.";
+      if (!draft.contractReference.trim()) nextErrors.contractReference = "Reference is required.";
+      if (!draft.contractTitle.trim()) nextErrors.contractTitle = "Title is required.";
+      if (Number(String(draft.tenderValue).replaceAll(",", "")) <= 0) {
+        nextErrors.tenderValue = "Enter a valid contract/tender value.";
       }
     }
     if (step === 3) {
-      if (Number(draft.amount.replaceAll(",", "")) <= 0) {
+      if (Number(String(draft.amount).replaceAll(",", "")) <= 0) {
         nextErrors.amount = "Enter a valid guarantee amount.";
       }
       if (!draft.effectiveDate) nextErrors.effectiveDate = "Effective date is required.";
       if (!draft.expiryDate || draft.expiryDate <= draft.effectiveDate) {
         nextErrors.expiryDate = "Expiry must be after the effective date.";
       }
-      if (!draft.purpose) nextErrors.purpose = "Purpose is required.";
+      if (!draft.purpose.trim()) nextErrors.purpose = "Purpose is required.";
     }
-    if (step === 4 && !draft.bankId) nextErrors.bankId = "Select an issuing bank.";
-    if (step === 5 && draft.documents.length < 3) {
-      nextErrors.documents = "The three required document categories must be present.";
-    }
+    if (step === 4 && !draft.bankId) nextErrors.bankId = "Select an eligible issuing bank.";
     if (step === 6 && !draft.declaration) {
       nextErrors.declaration = "Confirm the declaration before submitting.";
     }
@@ -156,40 +168,52 @@ function useGuaranteeWizardState() {
     setStep((current) => Math.max(current - 1, 0));
   };
 
+  const handleSaveDraft = async () => {
+    const saved = await saveDraft(draft);
+    if (saved) {
+      update("id", saved.id);
+    }
+  };
+
   const submit = async () => {
     if (!validate()) return;
-    const application = await submitApplication(draft);
+    const application = await submitApplication(draft, files);
     if (application) setSubmittedReference(application.reference);
   };
 
-  const StepComponent =
-    step === 0
-      ? RequestContextStep
-      : step === 1
-        ? BeneficiaryStep
-        : step === 2
-          ? ContractStep
-          : step === 3
-            ? TermsStep
-            : step === 5
-              ? DocumentsStep
-              : ReviewStep;
+  const renderStep = () => {
+    if (step === 0) return <RequestContextStep draft={draft} update={update} errors={errors} />;
+    if (step === 1) return <BeneficiaryStep draft={draft} update={update} errors={errors} />;
+    if (step === 2) return <ContractStep draft={draft} update={update} errors={errors} />;
+    if (step === 3) return <TermsStep draft={draft} update={update} errors={errors} />;
+    if (step === 4) return <BankStep draft={draft} update={update} errors={errors} banks={banks} />;
+    if (step === 5) {
+      return (
+        <DocumentsStep
+          draft={draft}
+          update={update}
+          errors={errors}
+          files={files}
+          onFilesChange={setFiles}
+        />
+      );
+    }
+    return <ReviewStep draft={draft} update={update} errors={errors} />;
+  };
 
   return {
-    banks,
     busyAction,
-    saveDraft,
+    handleSaveDraft,
     step,
     setStep,
     draft,
-    update,
     errors,
     submittedReference,
     reset,
     next,
     prev,
     submit,
-    StepComponent,
+    renderStep,
   };
 }
 
@@ -243,23 +267,17 @@ export function NewGuaranteeDrawer({
           </>
         ) : (
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              loading={state.busyAction === "save-draft"}
+              onClick={() => void state.handleSaveDraft()}
+            >
+              <Save className="size-3.5" />
+              Save draft
+            </Button>
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                loading={state.busyAction === "save-draft"}
-                onClick={() => void state.saveDraft(state.draft)}
-              >
-                <Save className="size-3.5" />
-                Save draft
-              </Button>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                disabled={state.step === 0}
-                onClick={state.prev}
-              >
+              <Button variant="ghost" disabled={state.step === 0} onClick={state.prev}>
                 <ArrowLeft className="size-4" />
                 Previous
               </Button>
@@ -287,9 +305,7 @@ export function NewGuaranteeDrawer({
           <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
             <CircleCheckBig className="size-7" />
           </div>
-          <h3 className="mt-4 text-lg font-semibold text-[#101828]">
-            Application submitted
-          </h3>
+          <h3 className="mt-4 text-lg font-semibold text-[#101828]">Application submitted</h3>
           <div className="mx-auto mt-5 max-w-sm rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
               Application reference
@@ -298,45 +314,28 @@ export function NewGuaranteeDrawer({
               {state.submittedReference}
             </p>
             <p className="mt-1.5 text-xs text-[#667085]">
-              Status: Submitted · Maker SLA: 8 business hours
+              Status: Routed to issuer · Awaiting Maker review
             </p>
           </div>
         </div>
       ) : (
         <div className="space-y-5">
           <div className="flex items-center gap-1.5">
-            {steps.map((item, index) => {
-              const complete = index < state.step;
-              const active = index === state.step;
-              return (
-                <button
-                  key={item.title}
-                  type="button"
-                  disabled={index > state.step}
-                  onClick={() => index < state.step && state.setStep(index)}
-                  title={item.title}
-                  className={cn(
-                    "h-1.5 flex-1 rounded-full transition",
-                    complete || active ? "bg-[#093566]" : "bg-[#EAECF0]",
-                  )}
-                />
-              );
-            })}
+            {steps.map((item, index) => (
+              <button
+                key={item.title}
+                type="button"
+                disabled={index > state.step}
+                onClick={() => index < state.step && state.setStep(index)}
+                title={item.title}
+                className={cn(
+                  "h-1.5 flex-1 rounded-full transition",
+                  index <= state.step ? "bg-[#093566]" : "bg-[#EAECF0]",
+                )}
+              />
+            ))}
           </div>
-          {state.step === 4 ? (
-            <BankStep
-              draft={state.draft}
-              update={state.update}
-              errors={state.errors}
-              banks={state.banks}
-            />
-          ) : (
-            <state.StepComponent
-              draft={state.draft}
-              update={state.update}
-              errors={state.errors}
-            />
-          )}
+          {state.renderStep()}
         </div>
       )}
     </DetailDrawer>
@@ -345,23 +344,9 @@ export function NewGuaranteeDrawer({
 
 export function NewGuaranteeWizard() {
   const router = useRouter();
-  const {
-    banks,
-    busyAction,
-    saveDraft,
-    step,
-    setStep,
-    draft,
-    update,
-    errors,
-    submittedReference,
-    next,
-    prev,
-    submit,
-    StepComponent,
-  } = useGuaranteeWizardState();
+  const state = useGuaranteeWizardState();
 
-  if (submittedReference) {
+  if (state.submittedReference) {
     return (
       <div className="mx-auto max-w-2xl py-10">
         <Card className="overflow-hidden">
@@ -371,24 +356,21 @@ export function NewGuaranteeWizard() {
               <CircleCheckBig className="size-8" />
             </div>
             <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-950">
-              Request submitted
+              Application submitted
             </h1>
             <div className="mx-auto mt-6 max-w-sm rounded-lg border border-slate-200 bg-slate-50 p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Application reference
               </p>
               <p className="mt-1.5 font-mono text-base font-bold text-[#051933]">
-                {submittedReference}
+                {state.submittedReference}
               </p>
               <p className="mt-2 text-xs text-slate-500">
-                Status: Submitted · Maker SLA: 8 business hours
+                Status: Pending Maker review at selected issuer
               </p>
             </div>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <Button
-                variant="outline"
-                onClick={() => router.push("/applicant/guarantees")}
-              >
+              <Button variant="outline" onClick={() => router.push("/applicant/guarantees")}>
                 View portfolio
               </Button>
               <Button onClick={() => router.push("/applicant/applications")}>
@@ -405,12 +387,12 @@ export function NewGuaranteeWizard() {
   return (
     <>
       <PageHeader
-        title="New guarantee"
+        title="New guarantee application"
         actions={
           <Button
             variant="outline"
-            loading={busyAction === "save-draft"}
-            onClick={() => void saveDraft(draft)}
+            loading={state.busyAction === "save-draft"}
+            onClick={() => void state.handleSaveDraft()}
           >
             <Save className="size-4" />
             Save draft
@@ -423,21 +405,17 @@ export function NewGuaranteeWizard() {
           <ol className="grid grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-1">
             {steps.map((item, index) => {
               const Icon = item.icon;
-              const active = index === step;
-              const complete = index < step;
+              const active = index === state.step;
+              const complete = index < state.step;
               return (
                 <li key={item.title}>
                   <button
                     type="button"
-                    disabled={index > step}
-                    onClick={() => index < step && setStep(index)}
+                    disabled={index > state.step}
+                    onClick={() => index < state.step && state.setStep(index)}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition",
-                      active
-                        ? "bg-[#EEF4FA]"
-                        : complete
-                          ? "hover:bg-slate-50"
-                          : "opacity-55",
+                      active ? "bg-[#EEF4FA]" : complete ? "hover:bg-slate-50" : "opacity-55",
                     )}
                   >
                     <span
@@ -466,41 +444,31 @@ export function NewGuaranteeWizard() {
 
         <Card className="overflow-hidden">
           <CardHeader
-            title={steps[step].title}
-            description={`Step ${step + 1} of ${steps.length}`}
+            title={steps[state.step].title}
+            description={`Step ${state.step + 1} of ${steps.length}`}
           />
-          <CardContent className="p-5 sm:p-7">
-            {step === 4 ? (
-              <BankStep
-                draft={draft}
-                update={update}
-                errors={errors}
-                banks={banks}
-              />
-            ) : (
-              <StepComponent draft={draft} update={update} errors={errors} />
-            )}
-          </CardContent>
+          <CardContent className="p-5 sm:p-7">{state.renderStep()}</CardContent>
           <div className="flex flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <Button
-              variant="ghost"
-              disabled={step === 0}
-              onClick={prev}
-            >
+            <Button variant="ghost" disabled={state.step === 0} onClick={state.prev}>
               <ArrowLeft className="size-4" />
               Previous
             </Button>
             <div className="flex items-center gap-2">
-              {step === steps.length - 1 ? (
+              {state.step === steps.length - 1 ? (
                 <Button
-                  loading={busyAction === "submit-application"}
-                  onClick={() => void submit()}
+                  loading={state.busyAction === "submit-application"}
+                  onClick={() => void state.submit()}
                 >
                   <Send className="size-4" />
                   Submit request
                 </Button>
               ) : (
-                <Button onClick={() => { next(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                <Button
+                  onClick={() => {
+                    state.next();
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                >
                   Continue
                   <ArrowRight className="size-4" />
                 </Button>

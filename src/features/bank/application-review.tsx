@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -22,127 +22,164 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, PriorityBadge } from "@/components/ui/status-badge";
+import { StatusProgress } from "@/components/shared/status-progress";
 import { Modal } from "@/components/ui/modal";
-import { Field, Textarea } from "@/components/ui/form-controls";
+import { Field, Input, Textarea } from "@/components/ui/form-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { DetailGrid } from "@/components/shared/detail-grid";
 import { DocumentCard } from "@/components/shared/document-card";
 import { Timeline } from "@/components/shared/timeline";
+import { ApiClient } from "@/lib/api-client";
+import { config } from "@/config/runtime";
+import { currentAccessToken } from "@/services/auth.service";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
-import type { ApplicationStatus } from "@/types";
+import type { DocumentRecord, TimelineEvent } from "@/types";
 
-type ReviewAction =
-  | "start"
-  | "information"
-  | "return"
-  | "reject"
-  | "checker"
-  | "approve";
+type ModalAction =
+  | "maker-start"
+  | "maker-info"
+  | "maker-checker"
+  | "checker-start"
+  | "checker-return"
+  | "checker-approver"
+  | "approver-start"
+  | "approver-approve"
+  | "approver-return"
+  | "approver-reject";
 
-const actionConfig: Record<
-  ReviewAction,
-  {
-    title: string;
-    description: string;
-    status: ApplicationStatus;
-    assignee: string;
-    event: string;
-  }
+const MODAL_COPY: Record<
+  ModalAction,
+  { title: string; description: string; reasonRequired: boolean; danger?: boolean }
 > = {
-  start: {
-    title: "Start maker review",
-    description: "Assign this application and mark it under active review.",
-    status: "UNDER_REVIEW",
-    assignee: "Dev Institution Admin",
-    event: "Maker review started",
+  "maker-start": {
+    title: "Start Maker review",
+    description: "Claim this application for Maker preparation and underwriting review.",
+    reasonRequired: false,
   },
-  information: {
-    title: "Request additional information",
-    description: "Pause the SLA and notify the applicant with your request.",
-    status: "MORE_INFORMATION_REQUIRED",
-    assignee: "Applicant response",
-    event: "Additional information requested",
+  "maker-info": {
+    title: "Return to Applicant for information",
+    description: "Record what clarification or supporting document is needed from the Applicant.",
+    reasonRequired: true,
   },
-  return: {
-    title: "Return for correction",
-    description: "Send the prepared record back to the maker queue.",
-    status: "UNDER_REVIEW",
-    assignee: "Dev Institution Admin",
-    event: "Returned to maker for correction",
+  "maker-checker": {
+    title: "Submit to Checker",
+    description: "Complete Maker preparation and route to an independent Issuer Checker.",
+    reasonRequired: false,
   },
-  reject: {
+  "checker-start": {
+    title: "Start Checker review",
+    description: "Begin independent Checker verification (Maker segregation of duties enforced).",
+    reasonRequired: false,
+  },
+  "checker-return": {
+    title: "Return to Maker",
+    description: "Send this application back to Maker with correction instructions.",
+    reasonRequired: true,
+  },
+  "checker-approver": {
+    title: "Forward to Approver",
+    description: "Confirm independent Checker verification and submit to an authorized Issuer Approver.",
+    reasonRequired: false,
+  },
+  "approver-start": {
+    title: "Start Approver decision review",
+    description: "Begin final Issuer Approver underwriting decision within delegated authority.",
+    reasonRequired: false,
+  },
+  "approver-approve": {
+    title: "Record Issuer Approval",
+    description: "Approve the guarantee application within your delegated authority and queue for authoritative Issuer Confirmation.",
+    reasonRequired: false,
+  },
+  "approver-return": {
+    title: "Return to Maker",
+    description: "Return the application to Maker for revision prior to approval.",
+    reasonRequired: true,
+  },
+  "approver-reject": {
     title: "Reject application",
-    description: "Record the reason and close this approval path.",
-    status: "REJECTED",
-    assignee: "Closed",
-    event: "Application rejected by bank",
-  },
-  checker: {
-    title: "Submit to checker",
-    description: "Confirm the maker review and route it for independent approval.",
-    status: "PENDING_CHECKER",
-    assignee: "Dev Issuer Checker",
-    event: "Maker review completed and submitted to checker",
-  },
-  approve: {
-    title: "Approve guarantee application",
-    description: "Confirm the terms, reserve, and approval conditions.",
-    status: "APPROVED",
-    assignee: "Dev Issuer Approver",
-    event: "Checker approval completed",
+    description: "Record the formal issuer rejection decision and reason.",
+    reasonRequired: true,
+    danger: true,
   },
 };
+
+interface AppDetailResponse {
+  events?: Array<{
+    id: string;
+    event_type: string;
+    summary: string;
+    actor_name: string;
+    actor_role: string;
+    created_at: string;
+    to_status: string;
+  }>;
+  documents?: Array<{
+    id: string;
+    category: string;
+    original_filename: string;
+    size_bytes: number;
+    version_no: number;
+    created_at: string;
+  }>;
+}
 
 export function ApplicationReview({
   applicationId,
   mode,
 }: {
   applicationId: string;
-  mode: "maker" | "checker";
+  mode: "maker" | "checker" | "approver";
 }) {
   const {
     applications,
     busyAction,
-    transitionApplication,
+    makerAction,
+    checkerAction,
+    approverAction,
     addToast,
   } = useDemo();
-  const [activeAction, setActiveAction] = useState<ReviewAction | null>(null);
+  const [activeAction, setActiveAction] = useState<ModalAction | null>(null);
   const [reason, setReason] = useState("");
-  const [completed, setCompleted] = useState(false);
+  const [decisionRef, setDecisionRef] = useState("");
+  const [completedMessage, setCompletedMessage] = useState<string | null>(null);
+  const [detail, setDetail] = useState<AppDetailResponse | null>(null);
   const router = useRouter();
-  const application = applications.find((item) => item.id === applicationId);
+  const application = applications.find(
+    (item) => item.id === applicationId || item.reference === applicationId,
+  );
+
+  const loadDetail = useCallback(async () => {
+    const client = new ApiClient({
+      baseUrl: config.apiBaseUrl,
+      getToken: currentAccessToken,
+    });
+    const res = await client
+      .get<AppDetailResponse>(`/api/v1/applications/${encodeURIComponent(applicationId)}`)
+      .catch(() => null);
+    if (res) setDetail(res);
+  }, [applicationId]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
 
   const checklist = useMemo(
     () =>
       application
         ? [
+            { label: "Applicant KYC/KYB", value: application.kycStatus, icon: UserCheck },
             {
-              label: "Applicant KYC/KYB",
-              value: application.kycStatus,
-              icon: UserCheck,
-            },
-            {
-              label: "Required documents",
-              value:
-                application.documents.length >= 3
-                  ? "Complete"
-                  : "Review required",
+              label: "Supporting documents",
+              value: `${detail?.documents?.length ?? application.documents.length} uploaded`,
               icon: FileCheck2,
             },
-            {
-              label: "Collateral / reserve",
-              value: application.collateralStatus,
-              icon: CircleDollarSign,
-            },
-            {
-              label: "Approval matrix",
-              value: "Bank High Value · Level 2",
-              icon: ClipboardCheck,
-            },
+            { label: "Collateral / reserve", value: application.collateralStatus, icon: CircleDollarSign },
+            { label: "Issuer decision", value: application.issuerDecisionStatus || "PENDING", icon: ClipboardCheck },
           ]
         : [],
-    [application],
+    [application, detail],
   );
 
   if (!application) {
@@ -159,23 +196,100 @@ export function ApplicationReview({
     );
   }
 
+  const mappedEvents: TimelineEvent[] = detail?.events?.length
+    ? detail.events.map((e) => ({
+        id: e.id,
+        title: e.event_type.replaceAll("_", " "),
+        description: e.summary,
+        date: new Date(e.created_at).toLocaleString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        actor: `${e.actor_name} (${e.actor_role})`,
+        tone: e.to_status.includes("REJECT") ? "danger" : "success",
+      }))
+    : application.timeline;
+
+  const mappedDocs: DocumentRecord[] = detail?.documents?.length
+    ? detail.documents.map((d) => ({
+        id: d.id,
+        name: d.original_filename,
+        category: d.category,
+        size: `${Math.max(1, Math.round(d.size_bytes / 1024))} KB`,
+        date: new Date(d.created_at).toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        status: "Verified",
+        version: `v${d.version_no}`,
+      }))
+    : application.documents;
+
+  const handleDownload = async (docId: string, filename: string) => {
+    const token = currentAccessToken();
+    const res = await fetch(`${config.apiBaseUrl}/api/v1/documents/${encodeURIComponent(docId)}/download`, {
+      credentials: "include",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) {
+      addToast("Download failed", "Unable to download document.", "danger");
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const execute = async () => {
     if (!activeAction) return;
-    const config = actionConfig[activeAction];
-    const result = await transitionApplication(
-      application.id,
-      config.status,
-      config.assignee,
-      config.event,
-    );
+    const payload = {
+      reason: reason.trim() || undefined,
+      notes: reason.trim() || undefined,
+      issuerDecisionReference: decisionRef.trim() || undefined,
+      expectedVersion: application.version,
+    };
+    let result = null;
+    if (activeAction === "maker-start") result = await makerAction(application.id, "start-review", payload);
+    else if (activeAction === "maker-info") result = await makerAction(application.id, "request-info", payload);
+    else if (activeAction === "maker-checker") result = await makerAction(application.id, "submit-to-checker", payload);
+    else if (activeAction === "checker-start") result = await checkerAction(application.id, "start-review", payload);
+    else if (activeAction === "checker-return") result = await checkerAction(application.id, "return-to-maker", payload);
+    else if (activeAction === "checker-approver") result = await checkerAction(application.id, "submit-to-approver", payload);
+    else if (activeAction === "approver-start") result = await approverAction(application.id, "start-review", payload);
+    else if (activeAction === "approver-approve") result = await approverAction(application.id, "approve", payload);
+    else if (activeAction === "approver-return") result = await approverAction(application.id, "return", payload);
+    else if (activeAction === "approver-reject") result = await approverAction(application.id, "reject", payload);
+
     setActiveAction(null);
     setReason("");
-    if (result && (activeAction === "checker" || activeAction === "approve")) {
-      setCompleted(true);
+    setDecisionRef("");
+    await loadDetail();
+
+    if (result) {
+      if (activeAction === "maker-checker") {
+        setCompletedMessage("Maker review submitted to independent Checker queue.");
+      } else if (activeAction === "checker-approver") {
+        setCompletedMessage("Checker review completed and forwarded to Issuer Approver.");
+      } else if (activeAction === "approver-approve") {
+        setCompletedMessage("Issuer internal approval recorded. Ready for Authoritative Issuance Confirmation.");
+      }
     }
   };
 
-  const backHref = mode === "maker" ? "/bank/drafts" : "/bank/pending-reviews";
+  const backHref =
+    mode === "maker"
+      ? "/bank/drafts"
+      : mode === "checker"
+        ? "/bank/pending-reviews"
+        : "/bank/pending-approvals";
 
   return (
     <>
@@ -185,10 +299,16 @@ export function ApplicationReview({
         className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900"
       >
         <ArrowLeft className="size-3.5" />
-        Back to {mode === "maker" ? "work queue" : "approval queue"}
+        Back to {mode} queue
       </button>
       <PageHeader
-        eyebrow={mode === "maker" ? "Maker review" : "Independent checker approval"}
+        eyebrow={
+          mode === "maker"
+            ? "Stage 1 · Maker review"
+            : mode === "checker"
+              ? "Stage 2 · Independent Checker review"
+              : "Stage 3 · Issuer Approver decision"
+        }
         title={application.reference}
         description={application.type + " · " + application.contractTitle}
         actions={
@@ -199,26 +319,31 @@ export function ApplicationReview({
         }
       />
 
-      {completed ? (
+      <StatusProgress status={application.status} className="mb-6" />
+
+      {completedMessage ? (
         <Card className="mb-6 border-emerald-200 bg-emerald-50/60">
           <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
             <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
               <CheckCircle2 className="size-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-emerald-950">
-                {mode === "maker"
-                  ? "Maker review submitted to checker"
-                  : "Application approved for authorized signature"}
-              </p>
+              <p className="text-sm font-semibold text-emerald-950">{completedMessage}</p>
               <p className="mt-1 text-xs text-emerald-700">
-                The connected workflow state is ready for the next presentation role.
+                Audit event and institutional notifications recorded in PostgreSQL.
               </p>
             </div>
-            <Button onClick={() => router.push(backHref)}>
-              Return to {mode === "maker" ? "work queue" : "review queue"}
-              <ArrowRight className="size-4" />
-            </Button>
+            {mode === "approver" ? (
+              <Button onClick={() => router.push(`/bank/applications/${application.id}/sign`)}>
+                Proceed to issuance confirmation
+                <ArrowRight className="size-4" />
+              </Button>
+            ) : (
+              <Button onClick={() => router.push(backHref)}>
+                Return to queue
+                <ArrowRight className="size-4" />
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : null}
@@ -226,10 +351,7 @@ export function ApplicationReview({
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_350px]">
         <div className="space-y-6">
           <Card>
-            <CardHeader
-              title="Applicant & request summary"
-              description="Data supplied by the applicant and verified through the demo directory."
-            />
+            <CardHeader title="Applicant & request summary" />
             <CardContent>
               <DetailGrid
                 columns={3}
@@ -240,8 +362,8 @@ export function ApplicationReview({
                   { label: "Requested amount", value: formatMoney(application.amount) },
                   { label: "Effective date", value: application.effectiveDate },
                   { label: "Expiry date", value: application.expiryDate },
-                  { label: "Contract reference", value: application.contractReference },
-                  { label: "Contract value", value: formatMoney(application.tenderValue) },
+                  { label: "Contract / tender ref", value: application.contractReference },
+                  { label: "Tender value", value: formatMoney(application.tenderValue) },
                   { label: "Submitted", value: application.submittedAt },
                 ]}
               />
@@ -268,25 +390,25 @@ export function ApplicationReview({
 
           <Card>
             <CardHeader title="Supporting documents" />
-            {application.documents.map((document) => (
-              <DocumentCard
-                key={document.id}
-                document={document}
-                onDownload={() =>
-                  addToast(
-                    "Document opened",
-                    document.name + " is verified in demo mode.",
-                    "info",
-                  )
-                }
-              />
-            ))}
+            <CardContent className="space-y-3">
+              {mappedDocs.length > 0 ? (
+                mappedDocs.map((document) => (
+                  <DocumentCard
+                    key={document.id}
+                    document={document}
+                    onDownload={() => void handleDownload(document.id, document.name)}
+                  />
+                ))
+              ) : (
+                <p className="text-xs text-slate-500">No supporting files uploaded for this application.</p>
+              )}
+            </CardContent>
           </Card>
 
           <Card>
-            <CardHeader title="Workflow timeline" />
+            <CardHeader title="Immutable workflow timeline" />
             <CardContent>
-              <Timeline events={application.timeline} />
+              <Timeline events={mappedEvents} />
             </CardContent>
           </Card>
         </div>
@@ -297,16 +419,10 @@ export function ApplicationReview({
             <CardContent className="space-y-4">
               <div className="rounded-lg bg-slate-50 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Existing + requested exposure
+                  Requested guarantee exposure
                 </p>
                 <p className="mt-1.5 text-xl font-semibold text-slate-950">
                   {formatMoney(application.exposure)}
-                </p>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
-                  <div className="h-full w-[58%] rounded-full bg-[#093566]" />
-                </div>
-                <p className="mt-2 text-[11px] text-slate-500">
-                  58% of the demonstration customer threshold
                 </p>
               </div>
               <div>
@@ -328,64 +444,91 @@ export function ApplicationReview({
 
           <Card className="border-[#07182C]/20">
             <CardHeader
-              title={mode === "maker" ? "Maker actions" : "Checker decision"}
+              title={
+                mode === "maker"
+                  ? "Maker actions"
+                  : mode === "checker"
+                    ? "Checker actions"
+                    : "Approver decision"
+              }
               description={
                 mode === "maker"
-                  ? "Prepare and route without giving final bank approval."
-                  : "Independent review under the configured approval matrix."
+                  ? "Prepare and submit to an independent Checker."
+                  : mode === "checker"
+                    ? "Verify Maker work; forward to Approver or return to Maker."
+                    : "Record bank-authorized decision within your delegated authority."
               }
             />
             <CardContent className="space-y-2 p-4">
               {mode === "maker" ? (
                 <>
-                  {application.status === "SUBMITTED" ? (
-                    <Button className="w-full" onClick={() => setActiveAction("start")}>
+                  {["SUBMITTED", "ROUTED_TO_ISSUER", "ISSUER_ACKNOWLEDGED", "PENDING_MAKER", "RETURNED_TO_MAKER"].includes(application.status) ? (
+                    <Button className="w-full" onClick={() => setActiveAction("maker-start")}>
                       <Building2 className="size-4" />
-                      Start review
+                      Start Maker review
                     </Button>
                   ) : null}
-                  <Button className="w-full" onClick={() => setActiveAction("checker")}>
+                  <Button className="w-full" onClick={() => setActiveAction("maker-checker")}>
                     <Send className="size-4" />
-                    Submit to checker
+                    Submit to Checker
                   </Button>
                   <Button
                     variant="outline"
                     className="w-full"
-                    onClick={() => setActiveAction("information")}
+                    onClick={() => setActiveAction("maker-info")}
                   >
                     <MessageSquarePlus className="size-4" />
-                    Request information
+                    Request info from Applicant
+                  </Button>
+                </>
+              ) : mode === "checker" ? (
+                <>
+                  {application.status === "PENDING_CHECKER" ? (
+                    <Button variant="outline" className="w-full" onClick={() => setActiveAction("checker-start")}>
+                      <ClipboardCheck className="size-4" />
+                      Start Checker review
+                    </Button>
+                  ) : null}
+                  <Button className="w-full" onClick={() => setActiveAction("checker-approver")}>
+                    <ShieldCheck className="size-4" />
+                    Submit to Approver
                   </Button>
                   <Button
-                    variant="ghost"
-                    className="w-full text-rose-700 hover:bg-rose-50 hover:text-rose-800"
-                    onClick={() => setActiveAction("reject")}
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setActiveAction("checker-return")}
                   >
-                    <X className="size-4" />
-                    Reject application
+                    <RotateCcw className="size-4" />
+                    Return to Maker
                   </Button>
                 </>
               ) : (
                 <>
-                  <Button className="w-full" onClick={() => setActiveAction("approve")}>
+                  {application.status === "PENDING_APPROVER" ? (
+                    <Button variant="outline" className="w-full" onClick={() => setActiveAction("approver-start")}>
+                      <ClipboardCheck className="size-4" />
+                      Start Approver review
+                    </Button>
+                  ) : null}
+                  <Button className="w-full" onClick={() => setActiveAction("approver-approve")}>
                     <ShieldCheck className="size-4" />
-                    Approve for signature
+                    Approve (Issuer decision)
                   </Button>
                   <Button
                     variant="outline"
                     className="w-full"
-                    onClick={() => setActiveAction("return")}
+                    onClick={() => setActiveAction("approver-return")}
                   >
                     <RotateCcw className="size-4" />
-                    Return for correction
+                    Return to Maker
                   </Button>
                   <Button
                     variant="ghost"
                     className="w-full text-rose-700 hover:bg-rose-50 hover:text-rose-800"
-                    onClick={() => setActiveAction("reject")}
+                    onClick={() => setActiveAction("approver-reject")}
                   >
                     <X className="size-4" />
-                    Reject
+                    Reject application
                   </Button>
                 </>
               )}
@@ -398,16 +541,17 @@ export function ApplicationReview({
         <Modal
           open
           onClose={() => setActiveAction(null)}
-          title={actionConfig[activeAction].title}
-          description={actionConfig[activeAction].description}
+          title={MODAL_COPY[activeAction].title}
+          description={MODAL_COPY[activeAction].description}
           footer={
             <>
               <Button variant="outline" onClick={() => setActiveAction(null)}>
                 Cancel
               </Button>
               <Button
-                variant={activeAction === "reject" ? "danger" : "primary"}
+                variant={MODAL_COPY[activeAction].danger ? "danger" : "primary"}
                 loading={busyAction === "transition-" + application.id}
+                disabled={MODAL_COPY[activeAction].reasonRequired && reason.trim().length < 3}
                 onClick={() => void execute()}
               >
                 Confirm action
@@ -415,21 +559,28 @@ export function ApplicationReview({
             </>
           }
         >
-          <Field
-            label={
-              ["information", "return", "reject"].includes(activeAction)
-                ? "Reason / instruction"
-                : "Review note"
-            }
-            required={["information", "return", "reject"].includes(activeAction)}
-            hint="This note becomes part of the application audit record."
-          >
-            <Textarea
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder="Record the decision rationale or next instruction"
-            />
-          </Field>
+          <div className="space-y-4">
+            {activeAction === "approver-approve" ? (
+              <Field label="Issuer core decision reference (optional)">
+                <Input
+                  value={decisionRef}
+                  onChange={(e) => setDecisionRef(e.target.value)}
+                  placeholder="e.g. CBE-CR-2026-0091"
+                />
+              </Field>
+            ) : null}
+            <Field
+              label={MODAL_COPY[activeAction].reasonRequired ? "Reason / instruction" : "Review note"}
+              required={MODAL_COPY[activeAction].reasonRequired}
+              hint="Recorded in the immutable application_event and audit_event ledgers."
+            >
+              <Textarea
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                placeholder="Record the decision rationale or next instruction"
+              />
+            </Field>
+          </div>
         </Modal>
       ) : null}
     </>

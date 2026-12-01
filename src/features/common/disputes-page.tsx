@@ -1,37 +1,234 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   FileKey2,
   Gavel,
   MessageSquareWarning,
   Plus,
+  Scale,
+  Send,
   ShieldAlert,
+  Upload,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DetailDrawer } from "@/components/shared/detail-drawer";
-import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
+import { DocumentCard } from "@/components/shared/document-card";
+import { EmptyState } from "@/components/shared/states";
+import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form-controls";
+import { Tabs } from "@/components/ui/tabs";
 import { useDemo } from "@/store/demo-store";
-import type { PortalId } from "@/types";
+import type { Dispute, PortalId } from "@/types";
+
+interface DisputeMessageRow {
+  id: string;
+  message: string;
+  confidentiality: string;
+  sender_name?: string | null;
+  sender_email?: string | null;
+  created_at: string;
+}
+
+interface DisputeEvidenceRow {
+  id: string;
+  document_id?: string | null;
+  category: string;
+  title: string;
+  description?: string | null;
+  integrity_hash: string;
+  submitted_by_name?: string | null;
+  created_at: string;
+}
+
+interface DisputeDecisionRow {
+  id: string;
+  decision: string;
+  reason: string;
+  outcome?: string | null;
+  is_appeal: boolean;
+  is_final: boolean;
+  decided_by_name?: string | null;
+  created_at: string;
+}
+
+interface LiveDisputeDetail {
+  status?: string;
+  resolutionSummary?: string | null;
+  messages?: DisputeMessageRow[];
+  evidence?: DisputeEvidenceRow[];
+  decisions?: DisputeDecisionRow[];
+}
 
 export function DisputesPage({ portal }: { portal: PortalId }) {
   const [open, setOpen] = useState(false);
-  const { disputes, currentUser, addToast } = useDemo();
-  const scoped =
-    portal === "applicant"
-      ? disputes.filter((item) => item.applicant === currentUser.organization)
-      : portal === "beneficiary"
-        ? disputes.filter((item) => item.beneficiary === currentUser.organization)
-        : disputes;
+  const [activeDispute, setActiveDispute] = useState<Dispute | null>(null);
+  const [detail, setDetail] = useState<LiveDisputeDetail | null>(null);
+  const [roomTab, setRoomTab] = useState("messages");
+  const [message, setMessage] = useState("");
+
+  const [evidenceTitle, setEvidenceTitle] = useState("");
+  const [evidenceCategory, setEvidenceCategory] = useState("Documentary Evidence");
+  const [evidenceDesc, setEvidenceDesc] = useState("");
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+
+  const [decisionLabel, setDecisionLabel] = useState("Upheld / Resolution Issued");
+  const [decisionOutcome, setDecisionOutcome] = useState("");
+  const [decisionReason, setDecisionReason] = useState("");
+  const [isFinal, setIsFinal] = useState(false);
+  const [isAppeal, setIsAppeal] = useState(false);
+
+  const {
+    disputes,
+    guarantees,
+    documents: allDocs,
+    currentUser,
+    createDispute,
+    fetchDisputeDetail,
+    addDisputeMessage,
+    addDisputeEvidence,
+    decideDispute,
+    uploadDocument,
+    downloadDocument,
+    refreshWorkspaceData,
+    busyAction,
+    addToast,
+  } = useDemo();
+
+  const [guaranteeId, setGuaranteeId] = useState(guarantees[0]?.id ?? "");
+  const [disputeType, setDisputeType] = useState("Claim dispute");
+  const [subject, setSubject] = useState("Disputed contractual demand");
+  const [description, setDescription] = useState(
+    "Provide the facts, requested outcome, and related communication references.",
+  );
+
+  const loadDisputeDetail = useCallback(
+    async (id: string) => {
+      const res = await fetchDisputeDetail(id);
+      if (res) {
+        setDetail(res as unknown as LiveDisputeDetail);
+      }
+    },
+    [fetchDisputeDetail],
+  );
+
+  useEffect(() => {
+    if (!activeDispute) {
+      setDetail(null);
+      return;
+    }
+    let active = true;
+    void fetchDisputeDetail(activeDispute.id).then((res) => {
+      if (active && res) {
+        setDetail(res as unknown as LiveDisputeDetail);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeDispute?.id, fetchDisputeDetail]);
+
+  const currentDispute = activeDispute
+    ? (disputes.find((d) => d.id === activeDispute.id) ?? activeDispute)
+    : null;
+  const currentStatus = detail?.status ?? currentDispute?.status ?? "OPEN";
+  const isClosed = currentStatus === "CLOSED";
+  const isRegulator = currentUser.roleId === "regulator";
+  const canOpenDispute =
+    !isRegulator &&
+    (portal === "applicant" || portal === "beneficiary" || portal === "bank") &&
+    guarantees.length > 0;
+  const canDecideDispute =
+    currentUser.roleId === "super-admin" ||
+    currentUser.roleId === "bank-approver" ||
+    currentUser.roleId === "bank-admin";
+
+  const submit = async () => {
+    const targetId = guaranteeId || guarantees[0]?.id;
+    if (!targetId || !subject.trim()) return;
+    const created = await createDispute({
+      guaranteeId: targetId,
+      disputeType,
+      subject: subject.trim(),
+      description: description.trim(),
+    });
+    if (created) {
+      setOpen(false);
+    }
+  };
+
+  const handlePostMessage = async () => {
+    if (!currentDispute || !message.trim()) return;
+    await addDisputeMessage(currentDispute.id, message.trim());
+    setMessage("");
+    await loadDisputeDetail(currentDispute.id);
+  };
+
+  const handleAddEvidence = async () => {
+    if (!currentDispute || evidenceTitle.trim().length < 2) return;
+    let documentId: string | undefined;
+    try {
+      if (evidenceFile) {
+        const uploaded = await uploadDocument(
+          evidenceFile,
+          "DISPUTE",
+          currentDispute.id,
+          evidenceCategory,
+        );
+        documentId = uploaded.id;
+      }
+      await addDisputeEvidence(currentDispute.id, {
+        category: evidenceCategory,
+        title: evidenceTitle.trim(),
+        description: evidenceDesc.trim() || undefined,
+        documentId,
+      });
+      if (evidenceFile) {
+        await refreshWorkspaceData();
+      }
+      setEvidenceTitle("");
+      setEvidenceDesc("");
+      setEvidenceFile(null);
+      await loadDisputeDetail(currentDispute.id);
+    } catch (cause) {
+      addToast(
+        "Evidence upload failed",
+        cause instanceof Error ? cause.message : "Could not attach dispute evidence.",
+        "danger",
+      );
+    }
+  };
+
+  const handleDecide = async () => {
+    if (!currentDispute || decisionLabel.trim().length < 2 || decisionReason.trim().length < 5) {
+      return;
+    }
+    await decideDispute(currentDispute.id, {
+      decision: decisionLabel.trim(),
+      reason: decisionReason.trim(),
+      outcome: decisionOutcome.trim() || undefined,
+      isFinal,
+      isAppeal,
+    });
+    setDecisionReason("");
+    setDecisionOutcome("");
+    setIsFinal(false);
+    setIsAppeal(false);
+    await loadDisputeDetail(currentDispute.id);
+  };
+
+  const disputeDocs = currentDispute
+    ? allDocs.filter((d) => d.entityType === "DISPUTE" && d.entityId === currentDispute.id)
+    : [];
+
   return (
     <>
       <PageHeader
         title="Disputes"
         actions={
-          portal === "applicant" || portal === "beneficiary" ? (
+          canOpenDispute ? (
             <Button onClick={() => setOpen(true)}>
               <Plus className="size-4" />
               Open dispute
@@ -40,52 +237,67 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
         }
       />
       <div className="grid gap-4">
-        {scoped.map((dispute) => (
-          <Card key={dispute.id}>
-            <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
-                {dispute.status === "COURT_REFERRED" ? (
-                  <Gavel className="size-5" />
-                ) : (
-                  <MessageSquareWarning className="size-5" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-mono text-xs font-bold text-[#07182C]">
-                    {dispute.caseNumber}
-                  </p>
-                  <StatusBadge status={dispute.status} />
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-slate-900">
-                  {dispute.subject}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {dispute.guaranteeReference} · {dispute.type}
-                </p>
-              </div>
-              <div className="flex items-center gap-5 text-xs">
-                <div>
-                  <p className="text-slate-400">Evidence</p>
-                  <p className="mt-1 flex items-center gap-1 font-semibold text-slate-700">
-                    <FileKey2 className="size-3.5" />
-                    {dispute.evidenceCount} items
-                  </p>
-                </div>
-                <div>
-                  <p className="text-slate-400">Next action</p>
-                  <p className="mt-1 max-w-48 font-semibold text-slate-700">
-                    {dispute.nextAction}
-                  </p>
-                </div>
-              </div>
-              <Button variant="outline" size="sm">
-                Open case room
-              </Button>
-            </CardContent>
+        {disputes.length === 0 ? (
+          <Card>
+            <EmptyState
+              title="No disputes"
+              description="Opened disputes and judicial escalation cases appear here."
+            />
           </Card>
-        ))}
+        ) : (
+          disputes.map((dispute) => (
+            <Card key={dispute.id}>
+              <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
+                  {dispute.status === "COURT_REFERRED" ? (
+                    <Gavel className="size-5" />
+                  ) : (
+                    <MessageSquareWarning className="size-5" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-xs font-bold text-[#07182C]">
+                      {dispute.caseNumber}
+                    </p>
+                    <StatusBadge status={dispute.status} />
+                  </div>
+                  <p className="mt-1.5 text-sm font-semibold text-slate-900">{dispute.subject}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {dispute.guaranteeReference} · {dispute.type}
+                  </p>
+                </div>
+                <div className="flex items-center gap-5 text-xs">
+                  <div>
+                    <p className="text-slate-400">Evidence</p>
+                    <p className="mt-1 flex items-center gap-1 font-semibold text-slate-700">
+                      <FileKey2 className="size-3.5" />
+                      {dispute.evidenceCount} items
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400">Next action</p>
+                    <p className="mt-1 max-w-48 truncate font-semibold text-slate-700">
+                      {dispute.nextAction}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setRoomTab("messages");
+                    setActiveDispute(dispute);
+                  }}
+                >
+                  Open case room
+                </Button>
+              </CardContent>
+            </Card>
+          ))
+        )}
       </div>
+
       <DetailDrawer
         open={open}
         onClose={() => setOpen(false)}
@@ -96,13 +308,9 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
               Cancel
             </Button>
             <Button
-              onClick={() => {
-                setOpen(false);
-                addToast(
-                  "Dispute created",
-                  "DSP-2026-00218 was opened and relevant parties were notified.",
-                );
-              }}
+              disabled={!subject.trim() || guarantees.length === 0}
+              loading={busyAction === "create-dispute"}
+              onClick={() => void submit()}
             >
               <ShieldAlert className="size-4" />
               Create dispute
@@ -111,27 +319,308 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
         }
       >
         <div className="space-y-5">
-          <Field label="Related guarantee">
-            <Select>
-              <option>EDGN-2026-004871 · Performance Guarantee</option>
+          <Field label="Related guarantee" required>
+            <Select
+              value={guaranteeId || guarantees[0]?.id || ""}
+              onChange={(e) => setGuaranteeId(e.target.value)}
+            >
+              {guarantees.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.reference} · {g.type}
+                </option>
+              ))}
             </Select>
           </Field>
-          <Field label="Dispute type">
-            <Select>
-              <option>Claim dispute</option>
-              <option>Authenticity dispute</option>
-              <option>Amount dispute</option>
-              <option>Expiry dispute</option>
-              <option>Technical / integration dispute</option>
+          <Field label="Dispute type" required>
+            <Select value={disputeType} onChange={(e) => setDisputeType(e.target.value)}>
+              <option value="Claim dispute">Claim dispute</option>
+              <option value="Authenticity dispute">Authenticity dispute</option>
+              <option value="Amount dispute">Amount dispute</option>
+              <option value="Expiry dispute">Expiry dispute</option>
+              <option value="Technical / integration dispute">Technical / integration dispute</option>
             </Select>
           </Field>
-          <Field label="Subject">
-            <Input defaultValue="Disputed contractual demand" />
+          <Field label="Subject" required>
+            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
           </Field>
           <Field label="Description">
-            <Textarea defaultValue="Provide the facts, requested outcome, and related communication references." />
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
           </Field>
         </div>
+      </DetailDrawer>
+
+      <DetailDrawer
+        open={currentDispute !== null}
+        onClose={() => setActiveDispute(null)}
+        title={currentDispute ? `${currentDispute.caseNumber} · Case Room` : ""}
+        description={currentDispute?.subject}
+        size="lg"
+        footer={
+          <Button variant="outline" onClick={() => setActiveDispute(null)}>
+            Close
+          </Button>
+        }
+      >
+        {currentDispute ? (
+          <div className="space-y-5">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-bold text-[#07182C]">
+                  {currentDispute.guaranteeReference}
+                </span>
+                <StatusBadge status={currentStatus} />
+              </div>
+              <p><span className="text-slate-500">Applicant:</span> <strong>{currentDispute.applicant}</strong></p>
+              <p><span className="text-slate-500">Beneficiary:</span> <strong>{currentDispute.beneficiary}</strong></p>
+              <p><span className="text-slate-500">Issuer:</span> <strong>{currentDispute.bank}</strong></p>
+              {detail?.resolutionSummary || currentDispute.nextAction ? (
+                <p>
+                  <span className="text-slate-500">Resolution / status note:</span>{" "}
+                  <strong>{detail?.resolutionSummary || currentDispute.nextAction}</strong>
+                </p>
+              ) : null}
+            </div>
+
+            <Tabs
+              value={roomTab}
+              onValueChange={setRoomTab}
+              tabs={[
+                { value: "messages", label: `Messages (${detail?.messages?.length ?? 0})` },
+                { value: "evidence", label: `Evidence (${detail?.evidence?.length ?? currentDispute.evidenceCount})` },
+                { value: "decisions", label: `Decisions (${detail?.decisions?.length ?? 0})` },
+              ]}
+            />
+
+            {roomTab === "messages" ? (
+              <div className="space-y-4">
+                <div className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
+                  {(detail?.messages ?? []).length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                      No case room messages recorded yet.
+                    </p>
+                  ) : (
+                    (detail?.messages ?? []).map((m) => (
+                      <div key={m.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span className="font-semibold text-slate-800">
+                            {m.sender_name || m.sender_email || "Party representative"}
+                          </span>
+                          <span>
+                            {m.confidentiality} · {String(m.created_at).slice(0, 16).replace("T", " ")}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-slate-700 leading-5">{m.message}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+                {!isRegulator && !isClosed ? (
+                  <div className="space-y-2 border-t border-slate-100 pt-3">
+                    <Field label="Post formal case room communication">
+                      <Textarea
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        placeholder="Enter case statement or response for involved parties..."
+                      />
+                    </Field>
+                    <Button
+                      size="sm"
+                      disabled={!message.trim()}
+                      loading={busyAction === "dispute-msg-" + currentDispute.id}
+                      onClick={() => void handlePostMessage()}
+                    >
+                      <Send className="size-4" />
+                      Post message
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {roomTab === "evidence" ? (
+              <div className="space-y-4">
+                <div className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
+                  {(detail?.evidence ?? []).length === 0 && disputeDocs.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                      No evidence items registered yet.
+                    </p>
+                  ) : (
+                    <>
+                      {(detail?.evidence ?? []).map((e) => (
+                        <div key={e.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-900">{e.title}</span>
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                              {e.category}
+                            </span>
+                          </div>
+                          {e.description ? (
+                            <p className="mt-1 text-slate-600">{e.description}</p>
+                          ) : null}
+                          <p className="mt-1.5 font-mono text-[10px] text-slate-400">
+                            SHA-256: {e.integrity_hash.slice(0, 24)}… ·{" "}
+                            {e.submitted_by_name || "Party"} · {String(e.created_at).slice(0, 10)}
+                          </p>
+                        </div>
+                      ))}
+                      {disputeDocs.map((doc) => (
+                        <DocumentCard
+                          key={doc.id}
+                          document={{
+                            id: doc.id,
+                            name: doc.originalFilename,
+                            category: doc.category,
+                            size: `${Math.max(1, Math.round(doc.sizeBytes / 1024))} KB`,
+                            date: doc.createdAt ? doc.createdAt.slice(0, 10) : "—",
+                            status: doc.sha256Hash ? "Verified" : "Pending",
+                          }}
+                          onDownload={() =>
+                            void downloadDocument(doc.id, doc.originalFilename).catch((err) =>
+                              addToast(
+                                "Download failed",
+                                err instanceof Error ? err.message : "Could not download file.",
+                                "danger",
+                              ),
+                            )
+                          }
+                        />
+                      ))}
+                    </>
+                  )}
+                </div>
+                {!isRegulator && !isClosed ? (
+                  <div className="space-y-3 border-t border-slate-100 pt-3">
+                    <Field label="Evidence category">
+                      <Select
+                        value={evidenceCategory}
+                        onChange={(e) => setEvidenceCategory(e.target.value)}
+                      >
+                        <option value="Documentary Evidence">Documentary Evidence</option>
+                        <option value="Contract / Amendment">Contract / Amendment</option>
+                        <option value="Demand Correspondence">Demand Correspondence</option>
+                        <option value="Court / Arbitration Filing">Court / Arbitration Filing</option>
+                      </Select>
+                    </Field>
+                    <Field label="Evidence title" required>
+                      <Input
+                        value={evidenceTitle}
+                        onChange={(e) => setEvidenceTitle(e.target.value)}
+                        placeholder="e.g. Signed Notice of Default"
+                      />
+                    </Field>
+                    <Field label="Notes">
+                      <Textarea
+                        value={evidenceDesc}
+                        onChange={(e) => setEvidenceDesc(e.target.value)}
+                        placeholder="Summary of relevance to the dispute..."
+                      />
+                    </Field>
+                    <Field label="Attach file (optional)">
+                      <Input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.docx,.txt"
+                        onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)}
+                      />
+                    </Field>
+                    <Button
+                      size="sm"
+                      disabled={evidenceTitle.trim().length < 2}
+                      loading={busyAction === "dispute-evidence-" + currentDispute.id}
+                      onClick={() => void handleAddEvidence()}
+                    >
+                      <Upload className="size-4" />
+                      Submit evidence
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {roomTab === "decisions" ? (
+              <div className="space-y-4">
+                <div className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
+                  {(detail?.decisions ?? []).length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                      No dispute decisions have been issued yet.
+                    </p>
+                  ) : (
+                    (detail?.decisions ?? []).map((d) => (
+                      <div key={d.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-900">{d.decision}</span>
+                          <div className="flex items-center gap-1.5">
+                            {d.is_appeal ? <StatusBadge status="APPEALED" /> : null}
+                            {d.is_final ? <StatusBadge status="CLOSED" /> : null}
+                          </div>
+                        </div>
+                        <p className="mt-1.5 text-slate-700">{d.reason}</p>
+                        {d.outcome ? (
+                          <p className="mt-1 text-[11px] font-medium text-slate-600">
+                            Outcome: {d.outcome}
+                          </p>
+                        ) : null}
+                        <p className="mt-1 text-[11px] text-slate-400">
+                          {d.decided_by_name || "Reviewer"} · {String(d.created_at).slice(0, 10)}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+                {canDecideDispute && (!isClosed || isAppeal) ? (
+                  <div className="space-y-3 border-t border-slate-100 pt-3">
+                    <Field label="Decision" required>
+                      <Input
+                        value={decisionLabel}
+                        onChange={(e) => setDecisionLabel(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Outcome summary (optional)">
+                      <Input
+                        value={decisionOutcome}
+                        onChange={(e) => setDecisionOutcome(e.target.value)}
+                        placeholder="e.g. Claim demand upheld / Guarantee remains enforceable"
+                      />
+                    </Field>
+                    <Field label="Reasoning" required>
+                      <Textarea
+                        value={decisionReason}
+                        onChange={(e) => setDecisionReason(e.target.value)}
+                        placeholder="Formal rationale for decision or appeal..."
+                      />
+                    </Field>
+                    <div className="flex flex-wrap gap-4">
+                      <Checkbox
+                        checked={isFinal}
+                        onChange={setIsFinal}
+                        label="Final & close dispute"
+                      />
+                      <Checkbox
+                        checked={isAppeal}
+                        onChange={setIsAppeal}
+                        label="Record as appeal"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={decisionLabel.trim().length < 2 || decisionReason.trim().length < 5}
+                      loading={busyAction === "dispute-decision-" + currentDispute.id}
+                      onClick={() => void handleDecide()}
+                    >
+                      <Scale className="size-4" />
+                      Record decision
+                    </Button>
+                  </div>
+                ) : isClosed && canDecideDispute ? (
+                  <div className="border-t border-slate-100 pt-3">
+                    <Button variant="outline" size="sm" onClick={() => setIsAppeal(true)}>
+                      Reopen via appeal
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </DetailDrawer>
     </>
   );

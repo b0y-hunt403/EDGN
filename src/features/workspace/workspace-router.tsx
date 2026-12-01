@@ -92,6 +92,7 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (first === "claims") return <ClaimsWorking />;
     if (first === "applications" && second && third === "maker") return <ApplicationReview applicationId={second} mode="maker" />;
     if (first === "applications" && second && third === "checker") return <ApplicationReview applicationId={second} mode="checker" />;
+    if (first === "applications" && second && third === "approver") return <ApplicationReview applicationId={second} mode="approver" />;
     if (first === "applications" && second && third === "sign") return <SignatoryFlow applicationId={second} />;
     if (second === "users") return <BankUsersPage />;
     if (second === "branches") return <BankBranchesPage />;
@@ -115,6 +116,7 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (!first) return <AdminDashboard />;
     if (first === "guarantees" && second) return <GuaranteeDetail portal="admin" guaranteeId={second} />;
     if (first === "guarantees") return <GuaranteeList portal="admin" />;
+    if (first === "claims" && second) return <ClaimDetail claimId={second} />;
     if (first === "claims") return <ClaimsWorking monitoring />;
     if (first === "integrations") return <IntegrationMonitor />;
     if (first === "webhooks") return <WebhookMonitor />;

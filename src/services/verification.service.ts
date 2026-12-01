@@ -1,7 +1,7 @@
 "use client";
 
-import { guarantees } from "@/mocks/guarantees";
-import type { Guarantee } from "@/types";
+import { ApiClient, ApiClientError } from "@/lib/api-client";
+import { config } from "@/config/runtime";
 
 export interface VerificationResult {
   found: boolean;
@@ -19,46 +19,45 @@ export interface VerificationResult {
   verifiedAt: string;
 }
 
-function delay<T>(data: T, ms = 900): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(data), ms));
-}
-
-function matchesQuery(g: Guarantee, q: string): boolean {
-  const haystack = [
-    g.reference,
-    g.verificationReference,
-    g.id,
-    g.bankGuaranteeNumber,
-  ]
-    .map((s) => s.toUpperCase())
-    .join("|");
-  return haystack.includes(q);
-}
-
 export function useVerificationService() {
   return {
     verify: async (input: string): Promise<VerificationResult> => {
       const q = input.trim().toUpperCase();
-      const match = guarantees.find((g) => matchesQuery(g, q));
-      const found = Boolean(match);
-      const result: VerificationResult = {
-        found,
-        verifiedAt: new Date().toISOString(),
-      };
-      if (match) {
-        result.guarantee = {
-          reference: match.reference,
-          verificationReference: match.verificationReference,
-          type: match.type,
-          bank: match.bank,
-          amount: match.amount,
-          currency: match.currency,
-          issueDate: match.issueDate,
-          expiryDate: match.expiryDate,
-          status: match.status,
+      try {
+        const client = new ApiClient({ baseUrl: config.apiBaseUrl, anonymous: true });
+        const remote = await client.get<{
+          reference: string;
+          verificationReference: string;
+          issuerName: string;
+          guaranteeType: string;
+          amount: number | null;
+          currency: string;
+          status: string;
+          issueDate: string;
+          expiryDate: string;
+          verifiedAt: string;
+        }>(`/api/v1/public/verification/${encodeURIComponent(q)}`);
+        return {
+          found: true,
+          verifiedAt: remote.verifiedAt || new Date().toISOString(),
+          guarantee: {
+            reference: remote.reference,
+            verificationReference: remote.verificationReference,
+            type: remote.guaranteeType,
+            bank: remote.issuerName,
+            amount: remote.amount ?? 0,
+            currency: remote.currency || "ETB",
+            issueDate: remote.issueDate,
+            expiryDate: remote.expiryDate,
+            status: remote.status,
+          },
         };
+      } catch (error) {
+        if (error instanceof ApiClientError && error.status === 404) {
+          return { found: false, verifiedAt: new Date().toISOString() };
+        }
+        throw error;
       }
-      return delay(result);
     },
   };
 }

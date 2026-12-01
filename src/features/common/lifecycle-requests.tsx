@@ -4,54 +4,21 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   CalendarPlus,
+  Check,
   CheckCircle2,
   FilePenLine,
   FilePlus2,
   Plus,
+  X,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DetailDrawer } from "@/components/shared/detail-drawer";
-import { Field, Select, Textarea } from "@/components/ui/form-controls";
-import { guaranteeService } from "@/services/guarantee.service";
+import { EmptyState } from "@/components/shared/states";
+import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { useDemo } from "@/store/demo-store";
-
-const requestRecords = [
-  {
-    reference: "EXT-2026-00127",
-    guarantee: "EDGN-2026-004871",
-    type: "Extension",
-    requested: "31 Dec 2027",
-    status: "UNDER_REVIEW",
-    updated: "31 Aug 2026",
-  },
-  {
-    reference: "AMD-2026-00084",
-    guarantee: "EDGN-2026-004864",
-    type: "Amendment",
-    requested: "Contract reference correction",
-    status: "PENDING_APPROVAL",
-    updated: "29 Aug 2026",
-  },
-  {
-    reference: "ADD-2026-00042",
-    guarantee: "EDGN-2026-004871",
-    type: "Additional guarantee",
-    requested: "ETB 2,000,000.00",
-    status: "ACTIVE",
-    updated: "18 Aug 2026",
-  },
-  {
-    reference: "REL-2026-00061",
-    guarantee: "EDGN-2026-004801",
-    type: "Release",
-    requested: "Final completion",
-    status: "PENDING_APPROVAL",
-    updated: "27 Aug 2026",
-  },
-];
 
 const icons = {
   Extension: CalendarPlus,
@@ -65,42 +32,84 @@ export function LifecycleRequests({
 }: {
   mode?: "all" | "extensions" | "releases";
 }) {
-  const { guarantees, lifecycleRequests, currentUser, refreshWorkspaceData, addToast } = useDemo();
+  const {
+    guarantees,
+    lifecycleRequests,
+    currentUser,
+    createLifecycleRequest,
+    decideLifecycleRequest,
+    busyAction,
+  } = useDemo();
   const [open, setOpen] = useState(false);
-  const [requestType, setRequestType] = useState(
-    mode === "extensions" ? "Extension" : mode === "releases" ? "Release" : "Extension",
-  );
-  const [selectedGuarantee, setSelectedGuarantee] = useState(
-    guarantees[0]?.reference ?? "EDGN-2026-004871",
-  );
-  const [reason, setReason] = useState(
-    "Contract schedule or authorized lifecycle requirement.",
-  );
-  const [busy, setBusy] = useState(false);
+  const [requestType, setRequestType] = useState<
+    "Extension" | "Amendment" | "Additional guarantee" | "Release"
+  >(mode === "extensions" ? "Extension" : mode === "releases" ? "Release" : "Extension");
+  const [selectedGuarantee, setSelectedGuarantee] = useState(guarantees[0]?.id ?? "");
+  const [requestedDate, setRequestedDate] = useState("2027-12-31");
+  const [proposedAmount, setProposedAmount] = useState("");
+  const [reason, setReason] = useState("Contract schedule or authorized lifecycle requirement.");
+  const [decisionTarget, setDecisionTarget] = useState<{
+    id: string;
+    reference: string;
+    decision: "APPROVED" | "REJECTED";
+  } | null>(null);
+  const [decisionReason, setDecisionReason] = useState("");
+  const [issuerConfRef, setIssuerConfRef] = useState("");
 
-  const liveMapped = lifecycleRequests.map((lr) => ({
-    reference: lr.reference,
-    guarantee: lr.guaranteeReference,
-    type: lr.requestType,
-    requested: lr.requestedValue || lr.reason,
-    status: lr.status,
-    updated: new Date(lr.updatedAt).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    }),
-  }));
-  const liveRefs = new Set(liveMapped.map((item) => item.reference));
-  const combined = [...liveMapped, ...requestRecords.filter((r) => !liveRefs.has(r.reference))];
-
-  const records = combined.filter(
+  const records = lifecycleRequests.filter(
     (item) =>
       mode === "all" ||
-      (mode === "extensions" && item.type === "Extension") ||
-      (mode === "releases" && item.type === "Release"),
+      (mode === "extensions" && item.requestType === "Extension") ||
+      (mode === "releases" && item.requestType === "Release"),
   );
 
-  const portalPrefix = currentUser.portal === "beneficiary" ? "/beneficiary" : "/applicant";
+  const portalPrefix =
+    currentUser.portal === "beneficiary"
+      ? "/beneficiary"
+      : currentUser.portal === "bank"
+        ? "/bank"
+        : "/applicant";
+
+  const canDecide =
+    currentUser.roleId === "bank-checker" ||
+    currentUser.roleId === "bank-approver";
+
+  const submit = async () => {
+    const target = selectedGuarantee || guarantees[0]?.id;
+    if (!target || !reason.trim()) return;
+    const numericAmount = Number(proposedAmount.replaceAll(",", ""));
+    const created = await createLifecycleRequest({
+      guaranteeIdOrRef: target,
+      requestType,
+      requestedValue:
+        requestType === "Extension"
+          ? requestedDate
+          : requestType === "Amendment" && numericAmount > 0
+            ? String(numericAmount)
+            : undefined,
+      proposedExpiryDate:
+        requestType === "Extension" || requestType === "Amendment" ? requestedDate : undefined,
+      proposedAmount:
+        requestType === "Amendment" && numericAmount > 0 ? numericAmount : undefined,
+      reason: reason.trim(),
+    });
+    if (created) {
+      setOpen(false);
+    }
+  };
+
+  const submitDecision = async () => {
+    if (!decisionTarget || decisionReason.trim().length < 3) return;
+    await decideLifecycleRequest(
+      decisionTarget.id,
+      decisionTarget.decision,
+      decisionReason.trim(),
+      issuerConfRef.trim() || undefined,
+    );
+    setDecisionTarget(null);
+    setDecisionReason("");
+    setIssuerConfRef("");
+  };
 
   return (
     <>
@@ -113,45 +122,95 @@ export function LifecycleRequests({
               : "Lifecycle requests"
         }
         actions={
-          <Button onClick={() => setOpen(true)}>
-            <Plus className="size-4" />
-            New request
-          </Button>
+          guarantees.length > 0 && currentUser.portal !== "admin" ? (
+            <Button onClick={() => setOpen(true)}>
+              <Plus className="size-4" />
+              New request
+            </Button>
+          ) : undefined
         }
       />
       <div className="grid gap-4">
-        {records.map((item) => {
-          const Icon = icons[item.type as keyof typeof icons] ?? FilePenLine;
-          return (
-            <Card key={item.reference}>
-              <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FA] text-[#093566]">
-                  <Icon className="size-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-mono text-xs font-bold text-[#07182C]">
-                      {item.reference}
-                    </p>
-                    <StatusBadge status={item.status} />
+        {records.length === 0 ? (
+          <Card>
+            <EmptyState
+              title="No lifecycle requests"
+              description="Submitted extension, amendment, additional guarantee, and release requests appear here."
+            />
+          </Card>
+        ) : (
+          records.map((item) => {
+            const Icon = icons[item.requestType as keyof typeof icons] ?? FilePenLine;
+            return (
+              <Card key={item.id}>
+                <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FA] text-[#093566]">
+                    <Icon className="size-5" />
                   </div>
-                  <p className="mt-1 text-sm font-semibold text-slate-800">
-                    {item.type} · {item.guarantee}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Requested: {item.requested} · Updated {item.updated}
-                  </p>
-                </div>
-                <Link
-                  href={`${portalPrefix}/guarantees/${encodeURIComponent(item.guarantee)}`}
-                  className={buttonStyles("outline", "sm")}
-                >
-                  View details
-                </Link>
-              </CardContent>
-            </Card>
-          );
-        })}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-xs font-bold text-[#07182C]">
+                        {item.reference}
+                      </p>
+                      <StatusBadge status={item.status} />
+                    </div>
+                    <p className="mt-1 text-sm font-semibold text-slate-800">
+                      {item.requestType} · {item.guaranteeReference}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {item.requestedValue || item.reason} · Updated{" "}
+                      {new Date(item.updatedAt).toLocaleDateString("en-GB")}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canDecide && item.status === "PENDING_APPROVAL" ? (
+                      <>
+                        <Button
+                          size="sm"
+                          loading={busyAction === "decide-lifecycle-" + item.id}
+                          onClick={() => {
+                            setDecisionTarget({
+                              id: item.id,
+                              reference: item.reference,
+                              decision: "APPROVED",
+                            });
+                            setDecisionReason("Approved by authorized issuer reviewer.");
+                            setIssuerConfRef("");
+                          }}
+                        >
+                          <Check className="size-3.5" />
+                          Approve
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setDecisionTarget({
+                              id: item.id,
+                              reference: item.reference,
+                              decision: "REJECTED",
+                            });
+                            setDecisionReason("Declined by authorized issuer reviewer.");
+                            setIssuerConfRef("");
+                          }}
+                        >
+                          <X className="size-3.5" />
+                          Reject
+                        </Button>
+                      </>
+                    ) : null}
+                    <Link
+                      href={`${portalPrefix}/guarantees/${encodeURIComponent(item.guaranteeId)}`}
+                      className={buttonStyles("outline", "sm")}
+                    >
+                      View guarantee
+                    </Link>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })
+        )}
       </div>
       <DetailDrawer
         open={open}
@@ -163,62 +222,113 @@ export function LifecycleRequests({
               Cancel
             </Button>
             <Button
-              loading={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  const res = await guaranteeService.saveLifecycleRequest(
-                    requestType,
-                    selectedGuarantee,
-                    undefined,
-                    reason,
-                  );
-                  await refreshWorkspaceData();
-                  setOpen(false);
-                  addToast(
-                    requestType + " request created",
-                    res.reference + " was recorded in the audit workflow.",
-                  );
-                } finally {
-                  setBusy(false);
-                }
-              }}
+              disabled={!reason.trim() || guarantees.length === 0}
+              loading={busyAction !== null}
+              onClick={() => void submit()}
             >
-              Create request
+              Submit request
             </Button>
           </>
         }
       >
-        <div className="space-y-5">
-          <Field label="Request type">
+        <div className="space-y-4">
+          <Field label="Guarantee" required>
             <Select
-              value={requestType}
-              onChange={(event) => setRequestType(event.target.value)}
+              value={selectedGuarantee || guarantees[0]?.id || ""}
+              onChange={(e) => setSelectedGuarantee(e.target.value)}
             >
-              <option>Extension</option>
-              <option>Amendment</option>
-              <option>Additional guarantee</option>
-              <option>Release</option>
-            </Select>
-          </Field>
-          <Field label="Guarantee">
-            <Select
-              value={selectedGuarantee}
-              onChange={(event) => setSelectedGuarantee(event.target.value)}
-            >
-              {guarantees.slice(0, 10).map((g) => (
-                <option key={g.reference} value={g.reference}>
+              {guarantees.map((g) => (
+                <option key={g.id} value={g.id}>
                   {g.reference} · {g.type}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Reason">
+          <Field label="Request type" required>
+            <Select
+              value={requestType}
+              onChange={(e) =>
+                setRequestType(
+                  e.target.value as "Extension" | "Amendment" | "Additional guarantee" | "Release",
+                )
+              }
+            >
+              <option value="Extension">Extension</option>
+              <option value="Amendment">Amendment</option>
+              <option value="Additional guarantee">Additional guarantee</option>
+              <option value="Release">Release</option>
+            </Select>
+          </Field>
+          {requestType === "Extension" || requestType === "Amendment" ? (
+            <Field label="Proposed new expiry date" required={requestType === "Extension"}>
+              <Input
+                type="date"
+                value={requestedDate}
+                onChange={(e) => setRequestedDate(e.target.value)}
+              />
+            </Field>
+          ) : null}
+          {requestType === "Amendment" ? (
+            <Field label="Proposed new amount (ETB, optional)">
+              <Input
+                type="number"
+                min={1}
+                value={proposedAmount}
+                onChange={(e) => setProposedAmount(e.target.value)}
+                placeholder="Leave blank to keep existing amount"
+              />
+            </Field>
+          ) : null}
+          <Field label="Justification" required>
             <Textarea
               value={reason}
-              onChange={(event) => setReason(event.target.value)}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Explain the contractual or operational basis for this request"
             />
           </Field>
+        </div>
+      </DetailDrawer>
+      <DetailDrawer
+        open={decisionTarget !== null}
+        onClose={() => setDecisionTarget(null)}
+        title={
+          decisionTarget
+            ? `${decisionTarget.decision === "APPROVED" ? "Approve" : "Reject"} ${decisionTarget.reference}`
+            : ""
+        }
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDecisionTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant={decisionTarget?.decision === "REJECTED" ? "danger" : "primary"}
+              disabled={decisionReason.trim().length < 3}
+              loading={decisionTarget !== null && busyAction === "decide-lifecycle-" + decisionTarget.id}
+              onClick={() => void submitDecision()}
+            >
+              Confirm {decisionTarget?.decision === "APPROVED" ? "approval" : "rejection"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Field label="Decision justification" required>
+            <Textarea
+              value={decisionReason}
+              onChange={(e) => setDecisionReason(e.target.value)}
+              placeholder="Provide reason for lifecycle decision..."
+            />
+          </Field>
+          {decisionTarget?.decision === "APPROVED" ? (
+            <Field label="Issuer confirmation reference (optional)">
+              <Input
+                value={issuerConfRef}
+                onChange={(e) => setIssuerConfRef(e.target.value)}
+                placeholder="e.g. LIF-ISS-2026-0041"
+              />
+            </Field>
+          ) : null}
         </div>
       </DetailDrawer>
     </>

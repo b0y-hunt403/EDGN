@@ -8,7 +8,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve, sep } from "node:path";
 import { Pool } from "pg";
 import { AuditService } from "../common/audit.service";
 import type { NgelpPrincipal } from "../common/jwt-auth.guard";
@@ -48,6 +48,15 @@ function sanitizeFilename(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 180) || "document.bin";
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_ENTITY_TYPES = new Set([
+  "APPLICATION",
+  "GUARANTEE",
+  "CLAIM",
+  "DISPUTE",
+  "ONBOARDING",
+]);
+
 @Injectable()
 export class DocumentsService {
   constructor(
@@ -65,6 +74,70 @@ export class DocumentsService {
       mkdirSync(dir, { recursive: true });
     }
     return dir;
+  }
+
+  private safeStoragePath(storageKey: string): string {
+    if (
+      !storageKey ||
+      storageKey.includes("\0") ||
+      storageKey.includes("/") ||
+      storageKey.includes("\\") ||
+      storageKey.includes("..")
+    ) {
+      throw new ForbiddenException({
+        code: "INVALID_STORAGE_KEY",
+        detail: "Invalid document storage key.",
+      });
+    }
+    const baseDir = this.uploadDir();
+    const target = resolve(baseDir, storageKey);
+    if (!target.startsWith(`${baseDir}${sep}`)) {
+      throw new ForbiddenException({
+        code: "INVALID_STORAGE_KEY",
+        detail: "Storage path escapes document vault boundary.",
+      });
+    }
+    return target;
+  }
+
+  private async institutionName(institutionId: string | null): Promise<string | null> {
+    if (!institutionId) return null;
+    const instRes = await this.pool.query<{ legal_name: string }>(
+      "SELECT legal_name FROM institution WHERE id = $1 LIMIT 1",
+      [institutionId],
+    );
+    return instRes.rows[0]?.legal_name ?? null;
+  }
+
+  private visibilityConditionSql(): string {
+    return `($1::boolean
+      OR d.owner_institution_id = $2
+      OR EXISTS (
+        SELECT 1 FROM guarantee_application ga
+        WHERE ga.id = d.entity_id
+          AND (ga.applicant_institution_id = $2 OR ga.issuer_institution_id = $2 OR ga.beneficiary_institution_id = $2)
+      )
+      OR EXISTS (
+        SELECT 1 FROM guarantee g
+        WHERE g.id = d.entity_id
+          AND (g.applicant_institution_id = $2 OR g.issuer_institution_id = $2 OR g.beneficiary_institution_id = $2
+               OR ($3::text IS NOT NULL AND lower(g.beneficiary_name) = lower($3)))
+      )
+      OR EXISTS (
+        SELECT 1 FROM claim c
+        JOIN guarantee g ON g.id = c.guarantee_id
+        WHERE c.id = d.entity_id
+          AND (g.applicant_institution_id = $2 OR g.issuer_institution_id = $2 OR g.beneficiary_institution_id = $2
+               OR c.claimant_institution_id = $2
+               OR ($3::text IS NOT NULL AND lower(g.beneficiary_name) = lower($3)))
+      )
+      OR EXISTS (
+        SELECT 1 FROM dispute dp
+        JOIN guarantee g ON g.id = dp.guarantee_id
+        WHERE dp.id = d.entity_id
+          AND (g.applicant_institution_id = $2 OR g.issuer_institution_id = $2 OR g.beneficiary_institution_id = $2
+               OR ($3::text IS NOT NULL AND lower(g.beneficiary_name) = lower($3)))
+      ))`;
   }
 
   private maxBytes(): number {
@@ -124,7 +197,7 @@ export class DocumentsService {
 
     const safeName = sanitizeFilename(file.originalname);
     const storageKey = `${randomUUID()}_${safeName}`;
-    const fullPath = join(this.uploadDir(), storageKey);
+    const fullPath = this.safeStoragePath(storageKey);
     writeFileSync(fullPath, file.buffer, { mode: 0o600 });
 
     const { rows } = await this.pool.query(
@@ -169,36 +242,9 @@ export class DocumentsService {
     query: { entityType?: string; entityId?: string; search?: string; page?: number; size?: number },
   ) {
     const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR";
-    const instRes = user.institutionId
-      ? await this.pool.query<{ legal_name: string }>(
-          "SELECT legal_name FROM institution WHERE id = $1 LIMIT 1",
-          [user.institutionId],
-        )
-      : { rows: [] };
-    const instName = instRes.rows[0]?.legal_name ?? null;
+    const instName = await this.institutionName(user.institutionId);
 
-    const conditions: string[] = [
-      `($1::boolean
-        OR d.owner_institution_id = $2
-        OR EXISTS (
-          SELECT 1 FROM guarantee_application ga
-          WHERE ga.id = d.entity_id
-            AND (ga.applicant_institution_id = $2 OR ga.issuer_institution_id = $2 OR ga.beneficiary_institution_id = $2)
-        )
-        OR EXISTS (
-          SELECT 1 FROM guarantee g
-          WHERE g.id = d.entity_id
-            AND (g.applicant_institution_id = $2 OR g.issuer_institution_id = $2 OR g.beneficiary_institution_id = $2
-                 OR ($3::text IS NOT NULL AND lower(g.beneficiary_name) = lower($3)))
-        )
-        OR EXISTS (
-          SELECT 1 FROM dispute dp
-          JOIN guarantee g ON g.id = dp.guarantee_id
-          WHERE dp.id = d.entity_id
-            AND (g.applicant_institution_id = $2 OR g.issuer_institution_id = $2
-                 OR ($3::text IS NOT NULL AND lower(g.beneficiary_name) = lower($3)))
-        ))`,
-    ];
+    const conditions: string[] = [this.visibilityConditionSql()];
     const values: unknown[] = [isGlobal, user.institutionId, instName];
 
     if (query.entityType) {
@@ -236,25 +282,27 @@ export class DocumentsService {
   }
 
   async download(user: NgelpPrincipal, documentId: string, correlationId?: string) {
-    const visible = await this.list(user, {});
-    const allowed = visible.content.find((d) => d.id === documentId);
-    if (!allowed) {
+    if (!UUID_REGEX.test(documentId)) {
+      throw new NotFoundException({ code: "NOT_FOUND", detail: "Document not found." });
+    }
+    const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR";
+    const instName = await this.institutionName(user.institutionId);
+    const { rows } = await this.pool.query(
+      `SELECT d.* FROM document d
+       WHERE d.id = $4
+         AND ${this.visibilityConditionSql()}
+       LIMIT 1`,
+      [isGlobal, user.institutionId, instName, documentId],
+    );
+    const doc = rows[0];
+    if (!doc) {
       throw new ForbiddenException({
         code: "DOCUMENT_ACCESS_DENIED",
         detail: "Document does not exist or is outside your institutional scope.",
       });
     }
 
-    const { rows } = await this.pool.query(
-      "SELECT * FROM document WHERE id = $1 LIMIT 1",
-      [documentId],
-    );
-    const doc = rows[0];
-    if (!doc) {
-      throw new NotFoundException({ code: "NOT_FOUND", detail: "Document not found." });
-    }
-
-    const filePath = join(this.uploadDir(), doc.storage_key);
+    const filePath = this.safeStoragePath(String(doc.storage_key ?? ""));
     if (!existsSync(filePath)) {
       throw new NotFoundException({
         code: "FILE_MISSING_IN_STORAGE",
@@ -302,10 +350,25 @@ export class DocumentsService {
       });
     }
     const upper = entityType.toUpperCase();
+    if (!ALLOWED_ENTITY_TYPES.has(upper)) {
+      throw new BadRequestException({
+        code: "INVALID_ENTITY_TYPE",
+        detail: "Supported document entity types: APPLICATION, GUARANTEE, CLAIM, DISPUTE, ONBOARDING.",
+      });
+    }
+    if (!entityId || !UUID_REGEX.test(entityId)) {
+      throw new BadRequestException({
+        code: "INVALID_ENTITY_ID",
+        detail: "Target entityId must be a valid UUID.",
+      });
+    }
+
+    const instName = await this.institutionName(user.institutionId);
+
     if (upper === "APPLICATION") {
       const { rows } = await this.pool.query(
         `SELECT id FROM guarantee_application
-         WHERE id::text = $1
+         WHERE id = $1
            AND ($2 = 'PLATFORM_OPERATOR' OR applicant_institution_id = $3 OR issuer_institution_id = $3)
          LIMIT 1`,
         [entityId, user.role, user.institutionId],
@@ -321,15 +384,71 @@ export class DocumentsService {
     if (upper === "GUARANTEE") {
       const { rows } = await this.pool.query(
         `SELECT id FROM guarantee
-         WHERE id::text = $1
-           AND ($2 = 'PLATFORM_OPERATOR' OR applicant_institution_id = $3 OR issuer_institution_id = $3 OR beneficiary_institution_id = $3)
+         WHERE id = $1
+           AND ($2 = 'PLATFORM_OPERATOR'
+                OR applicant_institution_id = $3
+                OR issuer_institution_id = $3
+                OR beneficiary_institution_id = $3
+                OR ($4::text IS NOT NULL AND lower(beneficiary_name) = lower($4)))
          LIMIT 1`,
-        [entityId, user.role, user.institutionId],
+        [entityId, user.role, user.institutionId, instName],
       );
       if (!rows[0]) {
         throw new ForbiddenException({
           code: "FORBIDDEN",
           detail: "Cannot attach documents to a guarantee outside your institution.",
+        });
+      }
+      return;
+    }
+    if (upper === "CLAIM") {
+      const { rows } = await this.pool.query(
+        `SELECT c.id FROM claim c
+         JOIN guarantee g ON g.id = c.guarantee_id
+         WHERE c.id = $1
+           AND ($2 = 'PLATFORM_OPERATOR'
+                OR g.applicant_institution_id = $3
+                OR g.issuer_institution_id = $3
+                OR g.beneficiary_institution_id = $3
+                OR c.claimant_institution_id = $3
+                OR ($4::text IS NOT NULL AND lower(g.beneficiary_name) = lower($4)))
+         LIMIT 1`,
+        [entityId, user.role, user.institutionId, instName],
+      );
+      if (!rows[0]) {
+        throw new ForbiddenException({
+          code: "FORBIDDEN",
+          detail: "Cannot attach documents to a claim outside your institution.",
+        });
+      }
+      return;
+    }
+    if (upper === "DISPUTE") {
+      const { rows } = await this.pool.query(
+        `SELECT d.id FROM dispute d
+         JOIN guarantee g ON g.id = d.guarantee_id
+         WHERE d.id = $1
+           AND ($2 = 'PLATFORM_OPERATOR'
+                OR g.applicant_institution_id = $3
+                OR g.issuer_institution_id = $3
+                OR g.beneficiary_institution_id = $3
+                OR ($4::text IS NOT NULL AND lower(g.beneficiary_name) = lower($4)))
+         LIMIT 1`,
+        [entityId, user.role, user.institutionId, instName],
+      );
+      if (!rows[0]) {
+        throw new ForbiddenException({
+          code: "FORBIDDEN",
+          detail: "Cannot attach documents to a dispute outside your institution.",
+        });
+      }
+      return;
+    }
+    if (upper === "ONBOARDING") {
+      if (user.role !== "PLATFORM_OPERATOR" && entityId !== user.institutionId) {
+        throw new ForbiddenException({
+          code: "FORBIDDEN",
+          detail: "Cannot attach onboarding documents for another institution.",
         });
       }
     }

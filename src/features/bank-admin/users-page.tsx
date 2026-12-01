@@ -13,13 +13,19 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Input, Select } from "@/components/ui/form-controls";
 import { useDemo } from "@/store/demo-store";
-import { bankRoleLabels } from "@/mocks/roles-config";
 import type { BankUser, BankUserRole } from "@/types";
+
+const BANK_ROLE_LABELS: Record<BankUserRole, string> = {
+  maker: "Issuer Maker",
+  checker: "Issuer Checker",
+  approver: "Issuer Approver",
+  admin: "Institution Admin",
+};
 
 type EditorState = { mode: "create" } | { mode: "edit"; user: BankUser } | null;
 
 export function BankUsersPage() {
-  const { bankUsers, bankBranches, currentUser, createBankUser, updateBankUser, deleteBankUser, busyAction } =
+  const { bankUsers, bankBranches, createBankUser, updateBankUser, deleteBankUser, busyAction } =
     useDemo();
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -94,7 +100,7 @@ export function BankUsersPage() {
       header: "Role",
       render: (item) => (
         <div>
-          <p className="text-xs font-semibold text-slate-700">{bankRoleLabels[item.role] ?? item.role}</p>
+          <p className="text-xs font-semibold text-slate-700">{BANK_ROLE_LABELS[item.role] ?? item.role}</p>
           <p className="mt-0.5 text-[11px] text-slate-400">{item.id}</p>
         </div>
       ),

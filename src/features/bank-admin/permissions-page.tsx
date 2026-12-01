@@ -1,12 +1,15 @@
 "use client";
 
+"use client";
+
 import { KeyRound, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { bankRoles } from "@/mocks/roles-config";
+import { useDemo } from "@/store/demo-store";
 
 export function BankPermissionsPage() {
+  const { bankRoles } = useDemo();
   const modules: { label: string; actions: string[] }[] = [
     { label: "Guarantee requests", actions: ["create", "read", "update", "review", "approve", "sign"] },
     { label: "Applications", actions: ["create", "read", "update", "delete", "review", "approve", "return"] },

@@ -1,87 +1,85 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { BadgeCheck, FileSignature, Fingerprint, ShieldCheck, Stamp } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { BadgeCheck, FileSignature, ShieldCheck, Stamp } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { SearchAndFilterBar } from "@/components/shared/search-filter-bar";
 import { DataTable, type DataColumn } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Tabs } from "@/components/ui/tabs";
-import { Modal } from "@/components/ui/modal";
-import { Checkbox } from "@/components/ui/form-controls";
+import { ApiClient } from "@/lib/api-client";
+import { config } from "@/config/runtime";
+import { currentAccessToken } from "@/services/auth.service";
 import { useDemo } from "@/store/demo-store";
-import type { DigitalSignature } from "@/types";
+import { formatMoney } from "@/lib/utils";
+import type { Application } from "@/types";
 
-const signedCount = (items: DigitalSignature[]) =>
-  items.filter((item) => item.status === "SIGNED").length;
-const pendingCount = (items: DigitalSignature[]) =>
-  items.filter((item) => item.status === "PENDING" || item.status === "REQUESTED").length;
+interface ConfirmationRow {
+  id: string;
+  reference: string;
+  application_reference: string;
+  guarantee_reference: string | null;
+  issuer_instrument_ref: string;
+  source_channel: string;
+  validation_status: string;
+  amount: string;
+  received_at: string;
+}
 
 export function SignatureList() {
-  const { signatures, currentUser, transitionSignature, addToast, busyAction } = useDemo();
-  const [query, setQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<string>("all");
-  const [status, setStatus] = useState("any");
-  const [selected, setSelected] = useState<DigitalSignature | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
+  const { applications } = useDemo();
+  const router = useRouter();
+  const [confirmations, setConfirmations] = useState<ConfirmationRow[]>([]);
 
-  const rows = useMemo(() => {
-    const needle = query.toLowerCase();
-    return signatures.filter((item) => {
-      const matchesQuery = [
-        item.documentName,
-        item.guaranteeReference ?? "",
-        item.signerName,
-        item.signerRole,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle);
-
-      const matchesDropdown = status === "any" || item.status === status;
-
-      let matchesTab = true;
-      if (activeTab === "pending") matchesTab = item.status === "PENDING";
-      else if (activeTab === "requests") matchesTab = item.status === "REQUESTED";
-      else if (activeTab === "signed") matchesTab = item.status === "SIGNED";
-
-      return matchesQuery && matchesDropdown && matchesTab;
+  useEffect(() => {
+    const client = new ApiClient({
+      baseUrl: config.apiBaseUrl,
+      getToken: currentAccessToken,
     });
-  }, [query, status, activeTab, signatures]);
+    client
+      .get<{ content: ConfirmationRow[] }>("/api/v1/issuance/confirmations")
+      .then((res) => setConfirmations(res.content ?? []))
+      .catch(() => setConfirmations([]));
+  }, [applications]);
 
-  const columns: DataColumn<DigitalSignature>[] = [
+  const pendingConfirmation = applications.filter((a) =>
+    [
+      "PENDING_ISSUANCE_CONFIRMATION",
+      "ISSUER_APPROVED",
+      "REGISTRY_EXCEPTION",
+      "APPROVED",
+      "PENDING_SIGNATURE",
+    ].includes(a.status),
+  );
+
+  const appColumns: DataColumn<Application>[] = [
     {
-      key: "document",
-      header: "Document",
+      key: "reference",
+      header: "Application",
       render: (item) => (
         <div>
-          <div className="flex items-center gap-2">
-            <p className="font-semibold text-slate-800">{item.documentName}</p>
-          </div>
-          <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-            {item.documentId} · {item.guaranteeReference ?? "—"}
-          </p>
+          <p className="font-mono text-xs font-bold text-[#093566]">{item.reference}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">{item.type}</p>
         </div>
       ),
     },
     {
-      key: "type",
-      header: "Type",
-      render: (item) => <StatusBadge status={item.documentType} />,
-    },
-    {
-      key: "signer",
-      header: "Signer / role",
+      key: "parties",
+      header: "Applicant / Beneficiary",
       render: (item) => (
         <div>
-          <p className="text-xs font-medium text-slate-700">{item.signerName}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">{item.signerRole}</p>
+          <p className="text-xs font-semibold text-slate-800">{item.applicant}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">{item.beneficiary}</p>
         </div>
       ),
+    },
+    {
+      key: "amount",
+      header: "Amount",
+      render: (item) => <span className="font-mono text-xs font-semibold">{formatMoney(item.amount)}</span>,
     },
     {
       key: "status",
@@ -89,218 +87,133 @@ export function SignatureList() {
       render: (item) => <StatusBadge status={item.status} />,
     },
     {
-      key: "timestamp",
-      header: "Signed at",
+      key: "action",
+      header: "",
       render: (item) => (
-        <span className="text-xs text-slate-500">{item.signatureTimestamp ?? "—"}</span>
+        <Button
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            router.push(`/bank/applications/${item.id}/sign`);
+          }}
+        >
+          Confirm issuance
+        </Button>
       ),
     },
   ];
 
-  const signFlow = () => {
-    if (!selected) return;
-    transitionSignature(selected.id, "SIGNED");
-    setConfirmed(false);
-    setSelected(null);
-  };
+  const confColumns: DataColumn<ConfirmationRow>[] = [
+    {
+      key: "reference",
+      header: "Confirmation Ref",
+      render: (row) => (
+        <div>
+          <p className="font-mono text-xs font-semibold text-slate-900">{row.reference}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">App: {row.application_reference}</p>
+        </div>
+      ),
+    },
+    {
+      key: "instrument",
+      header: "Issuer Instrument Ref",
+      render: (row) => <span className="font-mono text-xs">{row.issuer_instrument_ref}</span>,
+    },
+    {
+      key: "guarantee",
+      header: "Registry Guarantee",
+      render: (row) => (
+        <span className="font-mono text-xs font-semibold text-[#093566]">
+          {row.guarantee_reference ?? "Quarantined"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Validation",
+      render: (row) => <StatusBadge status={row.validation_status} />,
+    },
+    {
+      key: "channel",
+      header: "Channel",
+      render: (row) => <span className="text-xs text-slate-600">{row.source_channel}</span>,
+    },
+  ];
+
+  const validatedCount = confirmations.filter((c) => c.validation_status === "VALIDATED").length;
+  const quarantinedCount = confirmations.filter((c) => c.validation_status === "QUARANTINED").length;
 
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
-        title="Digital signature manager"
-        actions={
-          <Button
-            variant="outline"
-            onClick={() =>
-              addToast(
-                "Signature ledger",
-                "All signed records remain immutable in the demonstration ledger.",
-                "info",
-              )
-            }
-          >
-            <Stamp className="size-4" />
-            Ledger
-          </Button>
-        }
+        title="Issuance confirmation & signature console"
+        description="Approved applications awaiting authoritative issuer confirmation and National Registry publication."
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Pending signatures" value={String(pendingCount(signatures))} icon={FileSignature} tone="amber" helper="Awaiting approver action" />
-        <StatCard label="Signed records" value={String(signedCount(signatures))} icon={BadgeCheck} tone="teal" />
-        <StatCard label="Active certificates" value="2" icon={Fingerprint} tone="navy" helper="Demo operator & approver" />
-        <StatCard label="Ledger status" value="Healthy" icon={ShieldCheck} tone="slate" helper="Hash chain verified" />
+        <StatCard
+          label="Awaiting confirmation"
+          value={String(pendingConfirmation.length)}
+          icon={FileSignature}
+          tone="amber"
+        />
+        <StatCard
+          label="Validated confirmations"
+          value={String(validatedCount)}
+          icon={BadgeCheck}
+          tone="teal"
+        />
+        <StatCard
+          label="Quarantined exceptions"
+          value={String(quarantinedCount)}
+          icon={Stamp}
+          tone="rose"
+        />
+        <StatCard
+          label="Total confirmations"
+          value={String(confirmations.length)}
+          icon={ShieldCheck}
+          tone="navy"
+        />
       </div>
 
-      {/* Institutional PKI Digital Signing Lifecycle Banner */}
-      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#093566]">
-              Digital Signature & Attestation Lifecycle
-            </p>
-            <p className="text-xs text-slate-500">
-              Dual-control digital signing ceremony with cryptographic audit hashing.
-            </p>
-          </div>
-          <div className="hidden xl:flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
-            <span className="rounded bg-slate-100 px-2 py-1 font-semibold text-slate-700">Document Created</span>
-            <span className="text-slate-400">→</span>
-            <span className="rounded bg-slate-100 px-2 py-1 font-semibold text-slate-700">Submitted</span>
-            <span className="text-slate-400">→</span>
-            <span className="rounded bg-slate-100 px-2 py-1 font-semibold text-slate-700">Approved</span>
-            <span className="text-slate-400">→</span>
-            <span className="rounded bg-amber-50 px-2 py-1 font-semibold text-amber-800">Signature Requested</span>
-            <span className="text-slate-400">→</span>
-            <span className="rounded bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">Signed</span>
-            <span className="text-slate-400">→</span>
-            <span className="rounded bg-[#093566]/10 px-2 py-1 font-semibold text-[#093566]">Guarantee Activated</span>
-          </div>
+      <Card className="overflow-hidden">
+        <div className="border-b border-slate-200 px-5 py-3.5">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Approved applications awaiting issuer confirmation
+          </h2>
         </div>
-      </div>
-
-      <div className="mt-6">
-        <Tabs
-          value={activeTab}
-          onValueChange={setActiveTab}
-          tabs={[
-            { value: "all", label: `All Signatures (${signatures.length})` },
-            {
-              value: "pending",
-              label: `Pending Signatures (${
-                signatures.filter((s) => s.status === "PENDING").length
-              })`,
-            },
-            {
-              value: "requests",
-              label: `Signature Requests (${
-                signatures.filter((s) => s.status === "REQUESTED").length
-              })`,
-            },
-            {
-              value: "signed",
-              label: `Signed Documents (${signedCount(signatures)})`,
-            },
-          ]}
-        />
-      </div>
-
-      <Card className="mt-3 overflow-hidden">
-        <SearchAndFilterBar
-          query={query}
-          onQueryChange={setQuery}
-          filters={[
-            {
-              ariaLabel: "Signature status",
-              value: status,
-              onChange: setStatus,
-              options: [
-                { label: "Any status", value: "any" },
-                { label: "Pending", value: "PENDING" },
-                { label: "Signed", value: "SIGNED" },
-                { label: "Rejected", value: "REJECTED" },
-                { label: "Expired", value: "EXPIRED" },
-              ],
-            },
-          ]}
-        />
         <DataTable
-          rows={rows}
-          columns={columns}
+          rows={pendingConfirmation}
+          columns={appColumns}
           getRowKey={(item) => item.id}
-          onRowClick={(item) => setSelected(item)}
+          onRowClick={(item) => router.push(`/bank/applications/${item.id}/sign`)}
           empty={
             <EmptyState
-              title="No signature records"
-              description="No digital signatures match the current filter."
+              title="No applications awaiting confirmation"
+              description="Applications approved by an Issuer Approver will appear here for authoritative issuance confirmation."
             />
           }
         />
-        <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
-          {rows.length} records · {signedCount(signatures)} signed · signature store powering bank issuance
-        </div>
       </Card>
 
-      <Modal
-        open={selected !== null}
-        onClose={() => {
-          setSelected(null);
-          setConfirmed(false);
-        }}
-        title={selected ? "Review and sign " + selected.documentName : ""}
-        description={selected
-          ? "Prototype signature ceremony for " + (selected.guaranteeReference ?? selected.documentId) + "."
-          : ""}
-        size="lg"
-        footer={
-          selected &&
-          selected.status !== "SIGNED" ? (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  transitionSignature(selected.id, "REJECTED");
-                  setSelected(null);
-                  setConfirmed(false);
-                }}
-              >
-                Reject
-              </Button>
-              <Button disabled={!confirmed || busyAction !== null} onClick={signFlow}>
-                <FileSignature className="size-4" />
-                Sign document
-              </Button>
-            </>
-          ) : (
-            <Button onClick={() => setSelected(null)}>Done</Button>
-          )
-        }
-      >
-        {selected ? (
-          <div className="space-y-5">
-            <div className="rounded-lg border border-slate-200 p-4">
-              <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-[#093566]/10 text-[#093566]">
-                  <FileSignature className="size-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">{selected.documentName}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {selected.documentId} · {selected.documentType}
-                  </p>
-                </div>
-                <StatusBadge status={selected.status} className="ml-auto" />
-              </div>
-              {currentUser.name === selected.signerName ? (
-                <p className="mt-3 rounded-md bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-                  You are the designated signer for this record ({selected.signerName}).
-                </p>
-              ) : (
-                <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-                  Active demo user differs from the recorded signer — proceeding as the prototype operator.
-                </p>
-              )}
-            </div>
-            <div className="grid gap-x-8 gap-y-4 rounded-lg border border-slate-200 bg-slate-50/60 p-4 text-xs sm:grid-cols-2">
-              <p><span className="text-slate-400">Certificate issuer:</span> <strong className="text-slate-800">{selected.certificateIssuer}</strong></p>
-              <p><span className="text-slate-400">Certificate status:</span> <StatusBadge status={selected.certificateStatus} /></p>
-              <p><span className="text-slate-400">Signature hash:</span> <strong className="font-mono text-slate-800">{selected.hash}</strong></p>
-              <p><span className="text-slate-400">Signer:</span> <strong className="text-slate-800">{selected.signerName} · {selected.signerRole}</strong></p>
-            </div>
-            {selected.status !== "SIGNED" ? (
-              <Checkbox
-                checked={confirmed}
-                onChange={setConfirmed}
-                label="I confirm this signature is authorized for the bank"
-                description="The prototype does not contact INSA or any real-time-of-signing authority."
-              />
-            ) : (
-              <p className="rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-600">
-                This record was already signed at {selected.signatureTimestamp} and is immutable.
-              </p>
-            )}
-          </div>
-        ) : null}
-      </Modal>
-    </>
+      <Card className="overflow-hidden">
+        <div className="border-b border-slate-200 px-5 py-3.5">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Issuance confirmation ledger
+          </h2>
+        </div>
+        <DataTable
+          rows={confirmations}
+          columns={confColumns}
+          getRowKey={(row) => row.id}
+          empty={
+            <EmptyState
+              title="No issuance confirmations yet"
+              description="Recorded issuer confirmations and quarantined exceptions appear here."
+            />
+          }
+        />
+      </Card>
+    </div>
   );
 }
