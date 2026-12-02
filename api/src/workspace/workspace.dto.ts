@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsBoolean,
+  IsEmail,
   IsIn,
   IsNumber,
   IsOptional,
@@ -705,4 +706,100 @@ export class DisputeDecisionDto {
   @IsOptional()
   @IsBoolean()
   isFinal?: boolean;
+}
+
+export class DisputeTransitionDto {
+  @IsString()
+  @MinLength(2)
+  status!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
+
+  @IsOptional()
+  @IsString()
+  responseDeadline?: string;
+}
+
+export class DisputeAssignmentDto {
+  @IsOptional()
+  @IsString()
+  assignedToUserId?: string;
+
+  @IsOptional()
+  @IsEmail()
+  assignedToEmail?: string;
+}
+
+export class DisputeResponseDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(4000)
+  response!: string;
+
+  @IsOptional()
+  @IsString()
+  responseDeadline?: string;
+
+  @IsOptional()
+  @IsString()
+  documentId?: string;
+}
+
+export class DisputeEscalationDto {
+  @IsString()
+  @MinLength(10)
+  @MaxLength(2000)
+  reason!: string;
+
+  @IsOptional()
+  @IsString()
+  responseDeadline?: string;
+}
+
+export class DisputeInternalNoteDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  note!: string;
+}
+
+export class DisputeClosureDto {
+  @IsString()
+  @MinLength(5)
+  @MaxLength(2000)
+  reason!: string;
+}
+
+export class DisputeCourtReferralDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(250)
+  courtName!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  courtCaseNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  caseType?: string;
+
+  @IsOptional()
+  @IsString()
+  filingDate?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  externalReference?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  notes?: string;
 }

@@ -12,6 +12,11 @@ import { AuditService } from "../common/audit.service";
 import type { NgelpPrincipal } from "../common/jwt-auth.guard";
 import { NotificationService } from "../common/notification.service";
 import { PG_POOL } from "../database";
+import { LegalHoldService } from "../legal/legal-hold.service";
+import {
+  assertDisputeTransition,
+  assertCourtReferralAllowed,
+} from "../legal/legal-state";
 import {
   ClaimSettlementDto,
   CollateralDto,
@@ -20,9 +25,16 @@ import {
   CreateDisputeDto,
   CreateLifecycleRequestDto,
   DischargeGuaranteeDto,
+  DisputeAssignmentDto,
+  DisputeClosureDto,
+  DisputeCourtReferralDto,
   DisputeDecisionDto,
+  DisputeEscalationDto,
   DisputeEvidenceDto,
+  DisputeInternalNoteDto,
   DisputeMessageDto,
+  DisputeResponseDto,
+  DisputeTransitionDto,
   IssueGuaranteeDto,
   LifecycleDecisionDto,
 } from "./workspace.dto";
@@ -50,6 +62,7 @@ export class WorkspaceService {
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly audit: AuditService,
     private readonly notifications: NotificationService,
+    private readonly legalHolds: LegalHoldService,
   ) {}
 
   async listProducts() {
@@ -1481,6 +1494,10 @@ export class WorkspaceService {
       });
     }
 
+    // A legally effective hold suspends collateral/guarantee release. Revalidate inside
+    // the same transaction that locks the guarantee row.
+    await this.legalHolds.assertNoActiveHold(client, guaranteeId);
+
     const ref = `DIS-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`;
     const { rows } = await client.query(
       `INSERT INTO discharge_record
@@ -1836,6 +1853,8 @@ export class WorkspaceService {
           detail: `Cannot record settlement for claim in status ${claim.status}.`,
         });
       }
+      // Settling a claim moves funds; a legally effective hold must block it.
+      await this.legalHolds.assertNoActiveHold(client, claim.guarantee_id);
       const payableLimit = Number(claim.approved_amount ?? claim.amount);
       if (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > payableLimit) {
         throw new BadRequestException({
@@ -1965,9 +1984,15 @@ export class WorkspaceService {
     const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR";
     const { rows } = await this.pool.query(
       `SELECT d.*, g.reference AS guarantee_reference, g.applicant_name, g.beneficiary_name, g.issuer_name,
+              au.full_name AS assigned_to_name,
+              jc.reference AS judicial_case_reference,
+              lh.reference AS legal_hold_reference,
               (SELECT count(*)::int FROM dispute_evidence e WHERE e.dispute_id = d.id) AS evidence_count
        FROM dispute d
        JOIN guarantee g ON g.id = d.guarantee_id
+       LEFT JOIN platform_user au ON au.id = d.assigned_to_user_id
+       LEFT JOIN judicial_case jc ON jc.id = d.judicial_case_id
+       LEFT JOIN legal_hold lh ON lh.id = d.legal_hold_id
        WHERE $1::boolean
           OR g.applicant_institution_id = $2
           OR g.issuer_institution_id = $2
@@ -1985,10 +2010,15 @@ export class WorkspaceService {
     const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR";
     const { rows } = await this.pool.query(
       `SELECT d.*, g.reference AS guarantee_reference, g.applicant_name, g.beneficiary_name, g.issuer_name,
-              g.issuer_institution_id,
+              g.issuer_institution_id, au.full_name AS assigned_to_name,
+              jc.reference AS judicial_case_reference,
+              lh.reference AS legal_hold_reference,
               (SELECT count(*)::int FROM dispute_evidence e WHERE e.dispute_id = d.id) AS evidence_count
        FROM dispute d
        JOIN guarantee g ON g.id = d.guarantee_id
+       LEFT JOIN platform_user au ON au.id = d.assigned_to_user_id
+       LEFT JOIN judicial_case jc ON jc.id = d.judicial_case_id
+       LEFT JOIN legal_hold lh ON lh.id = d.legal_hold_id
        WHERE (d.id::text = $1 OR upper(d.case_number) = upper($1))
          AND ($2::boolean
               OR g.applicant_institution_id = $3
@@ -2004,7 +2034,7 @@ export class WorkspaceService {
     const canSeeInternal =
       user.role === "PLATFORM_OPERATOR" ||
       (Boolean(user.institutionId) && rows[0].issuer_institution_id === user.institutionId);
-    const [evidence, messages, decisions] = await Promise.all([
+    const [evidence, messages, decisions, parties, history] = await Promise.all([
       this.pool.query(
         `SELECT e.*, u.full_name AS submitted_by_name
          FROM dispute_evidence e
@@ -2028,6 +2058,21 @@ export class WorkspaceService {
          WHERE dd.dispute_id = $1 ORDER BY dd.created_at DESC`,
         [rows[0].id],
       ),
+      this.pool.query(
+        `SELECT p.*, i.legal_name AS institution_name, u.full_name AS user_name
+         FROM dispute_party p
+         LEFT JOIN institution i ON i.id = p.institution_id
+         LEFT JOIN platform_user u ON u.id = p.user_id
+         WHERE p.dispute_id = $1 ORDER BY p.created_at ASC`,
+        [rows[0].id],
+      ),
+      this.pool.query(
+        `SELECT h.*, u.full_name AS actor_name
+         FROM dispute_status_history h
+         LEFT JOIN platform_user u ON u.id = h.actor_user_id
+         WHERE h.dispute_id = $1 ORDER BY h.created_at ASC`,
+        [rows[0].id],
+      ),
     ]);
     return {
       ...mapDispute(rows[0]),
@@ -2035,6 +2080,23 @@ export class WorkspaceService {
       evidence: evidence.rows,
       messages: messages.rows,
       decisions: decisions.rows,
+      parties: parties.rows.map((party) => ({
+        id: party.id,
+        partyRole: party.party_role,
+        institutionId: party.institution_id,
+        institutionName: party.institution_name,
+        userId: party.user_id,
+        userName: party.user_name,
+        displayName: party.display_name,
+      })),
+      statusHistory: history.rows.map((entry) => ({
+        id: entry.id,
+        fromStatus: entry.from_status,
+        toStatus: entry.to_status,
+        actorName: entry.actor_name,
+        reason: entry.reason,
+        createdAt: entry.created_at,
+      })),
     };
   }
 
@@ -2045,44 +2107,78 @@ export class WorkspaceService {
     const guarantee = await this.getGuarantee(user, input.guaranteeId);
     const caseNumber = `DSP-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`;
 
-    const { rows } = await this.pool.query(
-      `INSERT INTO dispute
-         (case_number, guarantee_id, claim_id, institution_id, opened_by_user_id,
-          dispute_type, subject, description, status, priority)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'OPEN',$9)
-       RETURNING *`,
-      [
-        caseNumber,
-        guarantee.id,
-        input.claimId || null,
-        user.institutionId,
-        user.sub,
-        input.disputeType.trim(),
-        input.subject.trim(),
-        input.description?.trim() || null,
-        input.priority || "NORMAL",
-      ],
-    );
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows } = await client.query(
+        `INSERT INTO dispute
+           (case_number, guarantee_id, claim_id, institution_id, opened_by_user_id,
+            dispute_type, subject, description, status, priority)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'OPEN',$9)
+         RETURNING *`,
+        [
+          caseNumber,
+          guarantee.id,
+          input.claimId || null,
+          user.institutionId,
+          user.sub,
+          input.disputeType.trim(),
+          input.subject.trim(),
+          input.description?.trim() || null,
+          input.priority || "NORMAL",
+        ],
+      );
+      const disputeId = rows[0].id;
+      await client.query(
+        `INSERT INTO dispute_status_history
+           (dispute_id, from_status, to_status, actor_user_id, reason)
+         VALUES ($1,NULL,'OPEN',$2,$3)`,
+        [disputeId, user.sub, `Dispute opened: ${input.subject.trim()}`],
+      );
+      const partyRows: Array<[string, string | null, string]> = [
+        ["APPLICANT", guarantee.applicantInstitutionId ?? null, guarantee.applicantName],
+        ["BENEFICIARY", guarantee.beneficiaryInstitutionId ?? null, guarantee.beneficiaryName],
+        ["ISSUER", guarantee.issuerInstitutionId ?? null, guarantee.issuerName],
+      ];
+      for (const [role, institutionId, displayName] of partyRows) {
+        if (!displayName) continue;
+        await client.query(
+          `INSERT INTO dispute_party
+             (dispute_id, party_role, institution_id, display_name)
+           VALUES ($1,$2,$3,$4)
+           ON CONFLICT DO NOTHING`,
+          [disputeId, role, institutionId, displayName],
+        );
+      }
+      await this.audit.record(
+        {
+          actorEmail: user.email,
+          actorUserId: user.sub,
+          institutionId: user.institutionId,
+          action: "DISPUTE_OPENED",
+          entityType: "dispute",
+          entityId: disputeId,
+          detail: `${caseNumber} on ${guarantee.reference}: ${input.subject}`,
+          resultingState: "OPEN",
+        },
+        client,
+      );
+      await client.query("COMMIT");
 
-    await this.audit.record({
-      actorEmail: user.email,
-      actorUserId: user.sub,
-      institutionId: user.institutionId,
-      action: "DISPUTE_OPENED",
-      entityType: "dispute",
-      entityId: rows[0].id,
-      detail: `${caseNumber} on ${guarantee.reference}: ${input.subject}`,
-      resultingState: "OPEN",
-    });
-
-    return mapDispute({
-      ...rows[0],
-      guarantee_reference: guarantee.reference,
-      applicant_name: guarantee.applicantName,
-      beneficiary_name: guarantee.beneficiaryName,
-      issuer_name: guarantee.issuerName,
-      evidence_count: 0,
-    });
+      return mapDispute({
+        ...rows[0],
+        guarantee_reference: guarantee.reference,
+        applicant_name: guarantee.applicantName,
+        beneficiary_name: guarantee.beneficiaryName,
+        issuer_name: guarantee.issuerName,
+        evidence_count: 0,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async addDisputeMessage(user: NgelpPrincipal, disputeId: string, input: DisputeMessageDto) {
@@ -2131,6 +2227,7 @@ export class WorkspaceService {
         detail: "Closed disputes cannot receive new evidence.",
       });
     }
+    let integrityHash: string;
     if (input.documentId) {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.documentId)) {
         throw new BadRequestException({
@@ -2138,8 +2235,8 @@ export class WorkspaceService {
           detail: "Referenced documentId must be a valid UUID.",
         });
       }
-      const docCheck = await this.pool.query(
-        "SELECT id FROM document WHERE id = $1 LIMIT 1",
+      const docCheck = await this.pool.query<{ sha256_hash: string }>(
+        "SELECT id, sha256_hash FROM document WHERE id = $1 LIMIT 1",
         [input.documentId],
       );
       if (!docCheck.rows[0]) {
@@ -2148,10 +2245,15 @@ export class WorkspaceService {
           detail: "Referenced document was not found.",
         });
       }
+      // Preserve the actual stored-file digest so integrity can be re-verified.
+      integrityHash = docCheck.rows[0].sha256_hash;
+    } else {
+      // Evidence without an attached file is a metadata-only entry. The digest covers
+      // the immutable descriptor so the record still has a verifiable fingerprint.
+      integrityHash = createHash("sha256")
+        .update(`${dispute.id}|${input.title}|${input.description ?? ""}|${Date.now()}`)
+        .digest("hex");
     }
-    const integrityHash = createHash("sha256")
-      .update(`${dispute.id}|${input.title}|${input.description ?? ""}|${Date.now()}`)
-      .digest("hex");
     const { rows } = await this.pool.query(
       `INSERT INTO dispute_evidence
          (dispute_id, document_id, submitted_by_user_id, category, title, description, integrity_hash)
@@ -2177,6 +2279,531 @@ export class WorkspaceService {
       detail: `Evidence '${input.title}' added to ${dispute.caseNumber}`,
     });
     return rows[0];
+  }
+
+  private assertDisputeWriter(user: NgelpPrincipal): void {
+    if (user.role === "REGULATOR" || user.role === "PLATFORM_AUDITOR") {
+      throw new ForbiddenException({
+        code: "READ_ONLY_ROLE",
+        detail: "Read-only roles cannot modify dispute workflow state.",
+      });
+    }
+  }
+
+  private async recordDisputeStatus(
+    client: import("pg").PoolClient,
+    input: {
+      disputeId: string;
+      fromStatus: string;
+      toStatus: string;
+      actorUserId: string;
+      reason?: string | null;
+    },
+  ): Promise<void> {
+    await client.query(
+      `INSERT INTO dispute_status_history
+         (dispute_id, from_status, to_status, actor_user_id, reason)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [
+        input.disputeId,
+        input.fromStatus,
+        input.toStatus,
+        input.actorUserId,
+        input.reason?.trim() || null,
+      ],
+    );
+  }
+
+  async transitionDispute(
+    user: NgelpPrincipal,
+    disputeId: string,
+    input: DisputeTransitionDto,
+  ) {
+    this.assertDisputeWriter(user);
+    const dispute = await this.getDispute(user, disputeId);
+    const target = input.status.trim().toUpperCase();
+    if (["COURT_REFERRED", "DECISION_ISSUED", "APPEALED"].includes(target)) {
+      throw new BadRequestException({
+        code: "DEDICATED_ENDPOINT_REQUIRED",
+        detail: `${target} must be recorded through its dedicated authorized operation.`,
+      });
+    }
+    assertDisputeTransition(dispute.status, target);
+    if (["RESOLVED", "CLOSED"].includes(target)) {
+      const isIssuer =
+        user.role === "PLATFORM_OPERATOR" ||
+        (Boolean(user.institutionId) &&
+          dispute.issuerInstitutionId === user.institutionId);
+      if (!isIssuer) {
+        throw new ForbiddenException({
+          code: "CROSS_TENANT_DENIED",
+          detail: "Only the issuing institution or platform operator may resolve or close a dispute.",
+        });
+      }
+    }
+    const responseDeadline = input.responseDeadline ?? null;
+    if (responseDeadline && Number.isNaN(new Date(responseDeadline).getTime())) {
+      throw new BadRequestException({
+        code: "INVALID_RESPONSE_DEADLINE",
+        detail: "responseDeadline must be a valid ISO date or timestamp.",
+      });
+    }
+
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `UPDATE dispute
+         SET status = $2,
+             response_deadline = COALESCE($3, response_deadline),
+             updated_at = now()
+         WHERE id = $1`,
+        [dispute.id, target, responseDeadline],
+      );
+      await this.recordDisputeStatus(client, {
+        disputeId: dispute.id,
+        fromStatus: dispute.status,
+        toStatus: target,
+        actorUserId: user.sub,
+        reason: input.note,
+      });
+      await this.audit.record(
+        {
+          actorEmail: user.email,
+          actorUserId: user.sub,
+          institutionId: user.institutionId,
+          action: "DISPUTE_STATUS_CHANGED",
+          entityType: "dispute",
+          entityId: dispute.id,
+          detail: `${dispute.caseNumber} -> ${target}${input.note ? `: ${input.note}` : ""}`,
+          previousState: dispute.status,
+          resultingState: target,
+        },
+        client,
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    return this.getDispute(user, dispute.id);
+  }
+
+  async assignDispute(
+    user: NgelpPrincipal,
+    disputeId: string,
+    input: DisputeAssignmentDto,
+  ) {
+    if (!["PLATFORM_OPERATOR", "ISSUER_APPROVER", "INSTITUTION_ADMIN"].includes(user.role)) {
+      throw new ForbiddenException({
+        code: "FORBIDDEN",
+        detail: "Only an authorized dispute manager may assign a dispute officer.",
+      });
+    }
+    const dispute = await this.getDispute(user, disputeId);
+    if (
+      user.role !== "PLATFORM_OPERATOR" &&
+      dispute.issuerInstitutionId !== user.institutionId
+    ) {
+      throw new ForbiddenException({
+        code: "CROSS_TENANT_DENIED",
+        detail: "Only the issuing institution or platform operator may assign this dispute.",
+      });
+    }
+    if (!input.assignedToUserId && !input.assignedToEmail) {
+      throw new BadRequestException({
+        code: "ASSIGNEE_REQUIRED",
+        detail: "Provide assignedToUserId or assignedToEmail.",
+      });
+    }
+    const assignee = await this.pool.query<{ id: string; institution_id: string | null }>(
+      input.assignedToUserId
+        ? "SELECT id, institution_id FROM platform_user WHERE id = $1 LIMIT 1"
+        : "SELECT id, institution_id FROM platform_user WHERE lower(email) = lower($1) LIMIT 1",
+      [input.assignedToUserId ?? input.assignedToEmail],
+    );
+    if (!assignee.rows[0]) {
+      throw new NotFoundException({
+        code: "ASSIGNEE_NOT_FOUND",
+        detail: "The selected officer account was not found.",
+      });
+    }
+    if (
+      user.role !== "PLATFORM_OPERATOR" &&
+      assignee.rows[0].institution_id !== dispute.issuerInstitutionId
+    ) {
+      throw new ForbiddenException({
+        code: "CROSS_TENANT_ASSIGNEE",
+        detail: "Dispute officers must belong to the issuing institution.",
+      });
+    }
+    await this.pool.query(
+      "UPDATE dispute SET assigned_to_user_id = $2, updated_at = now() WHERE id = $1",
+      [dispute.id, assignee.rows[0].id],
+    );
+    await this.audit.record({
+      actorEmail: user.email,
+      actorUserId: user.sub,
+      institutionId: dispute.issuerInstitutionId ?? user.institutionId,
+      action: "DISPUTE_ASSIGNED",
+      entityType: "dispute",
+      entityId: dispute.id,
+      detail: `${dispute.caseNumber} assigned to ${assignee.rows[0].id}`,
+    });
+    return this.getDispute(user, dispute.id);
+  }
+
+  async respondToDispute(
+    user: NgelpPrincipal,
+    disputeId: string,
+    input: DisputeResponseDto,
+  ) {
+    this.assertDisputeWriter(user);
+    const dispute = await this.getDispute(user, disputeId);
+    if (dispute.status !== "RESPONSE_REQUIRED") {
+      throw new ConflictException({
+        code: "RESPONSE_NOT_REQUIRED",
+        detail: `A response cannot be submitted while the dispute is ${dispute.status}.`,
+      });
+    }
+    if (input.documentId) {
+      const document = await this.pool.query(
+        "SELECT id FROM document WHERE id = $1 LIMIT 1",
+        [input.documentId],
+      );
+      if (!document.rows[0]) {
+        throw new NotFoundException({
+          code: "DOCUMENT_NOT_FOUND",
+          detail: "Referenced response document was not found.",
+        });
+      }
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `INSERT INTO dispute_message
+           (dispute_id, sender_user_id, message, confidentiality)
+         VALUES ($1,$2,$3,'PARTIES')`,
+        [dispute.id, user.sub, input.response.trim()],
+      );
+      if (input.documentId) {
+        await client.query(
+          `INSERT INTO dispute_evidence
+             (dispute_id, document_id, submitted_by_user_id, category, title, description, integrity_hash)
+           SELECT $1, d.id, $2, 'RESPONSE', 'Dispute response attachment', NULL, d.sha256_hash
+           FROM document d WHERE d.id = $3`,
+          [dispute.id, user.sub, input.documentId],
+        );
+      }
+      await client.query(
+        `UPDATE dispute
+         SET status = 'RESPONSE_SUBMITTED', response_submitted_at = now(),
+             response_deadline = COALESCE($2, response_deadline), updated_at = now()
+         WHERE id = $1`,
+        [dispute.id, input.responseDeadline ?? null],
+      );
+      await this.recordDisputeStatus(client, {
+        disputeId: dispute.id,
+        fromStatus: dispute.status,
+        toStatus: "RESPONSE_SUBMITTED",
+        actorUserId: user.sub,
+        reason: "Counterparty response submitted",
+      });
+      await this.audit.record(
+        {
+          actorEmail: user.email,
+          actorUserId: user.sub,
+          institutionId: user.institutionId,
+          action: "DISPUTE_RESPONSE_SUBMITTED",
+          entityType: "dispute",
+          entityId: dispute.id,
+          detail: `Response submitted on ${dispute.caseNumber}`,
+          previousState: dispute.status,
+          resultingState: "RESPONSE_SUBMITTED",
+        },
+        client,
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    return this.getDispute(user, dispute.id);
+  }
+
+  async escalateDispute(
+    user: NgelpPrincipal,
+    disputeId: string,
+    input: DisputeEscalationDto,
+  ) {
+    if (!["PLATFORM_OPERATOR", "ISSUER_APPROVER", "ISSUER_SIGNATORY", "INSTITUTION_ADMIN"].includes(user.role)) {
+      throw new ForbiddenException({
+        code: "FORBIDDEN",
+        detail: "Only an authorized officer may escalate a dispute.",
+      });
+    }
+    const dispute = await this.getDispute(user, disputeId);
+    if (
+      user.role !== "PLATFORM_OPERATOR" &&
+      dispute.issuerInstitutionId !== user.institutionId
+    ) {
+      throw new ForbiddenException({
+        code: "CROSS_TENANT_DENIED",
+        detail: "Only the issuing institution or platform operator may escalate this dispute.",
+      });
+    }
+    assertDisputeTransition(dispute.status, "ESCALATED");
+    if (input.responseDeadline && Number.isNaN(new Date(input.responseDeadline).getTime())) {
+      throw new BadRequestException({
+        code: "INVALID_RESPONSE_DEADLINE",
+        detail: "responseDeadline must be a valid ISO date or timestamp.",
+      });
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `UPDATE dispute
+         SET status = 'ESCALATED', escalated_at = now(), escalation_reason = $2,
+             response_deadline = COALESCE($3, response_deadline), updated_at = now()
+         WHERE id = $1`,
+        [dispute.id, input.reason.trim(), input.responseDeadline ?? null],
+      );
+      await this.recordDisputeStatus(client, {
+        disputeId: dispute.id,
+        fromStatus: dispute.status,
+        toStatus: "ESCALATED",
+        actorUserId: user.sub,
+        reason: input.reason,
+      });
+      await this.audit.record(
+        {
+          actorEmail: user.email,
+          actorUserId: user.sub,
+          institutionId: dispute.issuerInstitutionId ?? user.institutionId,
+          action: "DISPUTE_ESCALATED",
+          entityType: "dispute",
+          entityId: dispute.id,
+          detail: `${dispute.caseNumber}: ${input.reason}`,
+          previousState: dispute.status,
+          resultingState: "ESCALATED",
+        },
+        client,
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    return this.getDispute(user, dispute.id);
+  }
+
+  async addDisputeInternalNote(
+    user: NgelpPrincipal,
+    disputeId: string,
+    input: DisputeInternalNoteDto,
+  ) {
+    if (!["PLATFORM_OPERATOR", "ISSUER_APPROVER", "ISSUER_CHECKER", "ISSUER_MAKER", "ISSUER_OFFICER", "INSTITUTION_ADMIN"].includes(user.role)) {
+      throw new ForbiddenException({
+        code: "FORBIDDEN",
+        detail: "Only institution officers may add restricted internal notes.",
+      });
+    }
+    const dispute = await this.getDispute(user, disputeId);
+    if (
+      user.role !== "PLATFORM_OPERATOR" &&
+      dispute.issuerInstitutionId !== user.institutionId
+    ) {
+      throw new ForbiddenException({
+        code: "CROSS_TENANT_DENIED",
+        detail: "Internal notes are restricted to the issuing institution.",
+      });
+    }
+    const { rows } = await this.pool.query(
+      `INSERT INTO dispute_message
+         (dispute_id, sender_user_id, message, confidentiality)
+       VALUES ($1,$2,$3,'INTERNAL')
+       RETURNING *`,
+      [dispute.id, user.sub, input.note.trim()],
+    );
+    await this.audit.record({
+      actorEmail: user.email,
+      actorUserId: user.sub,
+      institutionId: dispute.issuerInstitutionId ?? user.institutionId,
+      action: "DISPUTE_INTERNAL_NOTE_ADDED",
+      entityType: "dispute",
+      entityId: dispute.id,
+      detail: `Restricted note added to ${dispute.caseNumber}`,
+    });
+    return rows[0];
+  }
+
+  async closeDispute(
+    user: NgelpPrincipal,
+    disputeId: string,
+    input: DisputeClosureDto,
+  ) {
+    if (!["PLATFORM_OPERATOR", "ISSUER_APPROVER", "ISSUER_SIGNATORY", "INSTITUTION_ADMIN"].includes(user.role)) {
+      throw new ForbiddenException({
+        code: "FORBIDDEN",
+        detail: "Only an authorized officer may close a dispute.",
+      });
+    }
+    const dispute = await this.getDispute(user, disputeId);
+    if (
+      user.role !== "PLATFORM_OPERATOR" &&
+      dispute.issuerInstitutionId !== user.institutionId
+    ) {
+      throw new ForbiddenException({
+        code: "CROSS_TENANT_DENIED",
+        detail: "Only the issuing institution or platform operator may close this dispute.",
+      });
+    }
+    assertDisputeTransition(dispute.status, "CLOSED");
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `UPDATE dispute
+         SET status = 'CLOSED', closure_reason = $2, resolution_summary = $2, updated_at = now()
+         WHERE id = $1`,
+        [dispute.id, input.reason.trim()],
+      );
+      await this.recordDisputeStatus(client, {
+        disputeId: dispute.id,
+        fromStatus: dispute.status,
+        toStatus: "CLOSED",
+        actorUserId: user.sub,
+        reason: input.reason,
+      });
+      await this.audit.record(
+        {
+          actorEmail: user.email,
+          actorUserId: user.sub,
+          institutionId: dispute.issuerInstitutionId ?? user.institutionId,
+          action: "DISPUTE_CLOSED",
+          entityType: "dispute",
+          entityId: dispute.id,
+          detail: `${dispute.caseNumber}: ${input.reason}`,
+          previousState: dispute.status,
+          resultingState: "CLOSED",
+        },
+        client,
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    return this.getDispute(user, dispute.id);
+  }
+
+  async referDisputeToCourt(
+    user: NgelpPrincipal,
+    disputeId: string,
+    input: DisputeCourtReferralDto,
+  ) {
+    if (!["PLATFORM_OPERATOR", "ISSUER_APPROVER", "ISSUER_SIGNATORY", "INSTITUTION_ADMIN"].includes(user.role)) {
+      throw new ForbiddenException({
+        code: "FORBIDDEN",
+        detail: "Only an authorized officer may refer a dispute to court.",
+      });
+    }
+    const dispute = await this.getDispute(user, disputeId);
+    if (
+      user.role !== "PLATFORM_OPERATOR" &&
+      dispute.issuerInstitutionId !== user.institutionId
+    ) {
+      throw new ForbiddenException({
+        code: "CROSS_TENANT_DENIED",
+        detail: "Only the issuing institution or platform operator may refer this dispute.",
+      });
+    }
+    assertCourtReferralAllowed({
+      currentStatus: dispute.status,
+      judicialCaseId: dispute.judicialCaseId,
+    });
+    if (!dispute.issuerInstitutionId) {
+      throw new ConflictException({
+        code: "ISSUER_SCOPE_REQUIRED",
+        detail: "The dispute guarantee has no issuing institution.",
+      });
+    }
+
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const seq = await client.query<{ seq: string }>(
+        "SELECT nextval('seq_judicial_case')::text AS seq",
+      );
+      const reference = `JC-${new Date().getFullYear()}-${seq.rows[0].seq.padStart(6, "0")}`;
+      const judicial = await client.query<{ id: string }>(
+        `INSERT INTO judicial_case
+           (reference, court_case_number, court_name, case_type, guarantee_id, claim_id,
+            dispute_id, issuer_institution_id, external_reference, filing_date, notes,
+            created_by_user_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         RETURNING id`,
+        [
+          reference,
+          input.courtCaseNumber?.trim() || null,
+          input.courtName.trim(),
+          (input.caseType ?? "CIVIL").toUpperCase(),
+          dispute.guaranteeId,
+          dispute.claimId,
+          dispute.id,
+          dispute.issuerInstitutionId,
+          input.externalReference?.trim() || null,
+          input.filingDate ?? null,
+          input.notes?.trim() || null,
+          user.sub,
+        ],
+      );
+      await client.query(
+        `UPDATE dispute
+         SET status = 'COURT_REFERRED', judicial_case_id = $2, court_referred_at = now(),
+             updated_at = now()
+         WHERE id = $1`,
+        [dispute.id, judicial.rows[0].id],
+      );
+      await this.recordDisputeStatus(client, {
+        disputeId: dispute.id,
+        fromStatus: dispute.status,
+        toStatus: "COURT_REFERRED",
+        actorUserId: user.sub,
+        reason: `Referred to ${input.courtName.trim()}`,
+      });
+      await this.audit.record(
+        {
+          actorEmail: user.email,
+          actorUserId: user.sub,
+          institutionId: dispute.issuerInstitutionId,
+          action: "DISPUTE_COURT_REFERRED",
+          entityType: "dispute",
+          entityId: dispute.id,
+          detail: `${dispute.caseNumber} referred to ${input.courtName.trim()} as ${reference}`,
+          previousState: dispute.status,
+          resultingState: "COURT_REFERRED",
+        },
+        client,
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    return this.getDispute(user, dispute.id);
   }
 
   async decideDispute(user: NgelpPrincipal, disputeId: string, input: DisputeDecisionDto) {
@@ -2231,6 +2858,13 @@ export class WorkspaceService {
          WHERE id = $1`,
         [dispute.id, nextStatus, input.reason.trim()],
       );
+      await this.recordDisputeStatus(client, {
+        disputeId: dispute.id,
+        fromStatus: dispute.status,
+        toStatus: nextStatus,
+        actorUserId: user.sub,
+        reason: `${input.decision}: ${input.reason}`,
+      });
       await this.audit.record(
         {
           actorEmail: user.email,
@@ -2738,6 +3372,17 @@ function mapDispute(row: any) {
     description: row.description,
     status: row.status,
     priority: row.priority,
+    assignedToUserId: row.assigned_to_user_id ?? null,
+    assignedToName: row.assigned_to_name ?? null,
+    responseDeadline: row.response_deadline ?? null,
+    responseSubmittedAt: row.response_submitted_at ?? null,
+    escalatedAt: row.escalated_at ?? null,
+    escalationReason: row.escalation_reason ?? null,
+    judicialCaseId: row.judicial_case_id ?? null,
+    judicialCaseReference: row.judicial_case_reference ?? null,
+    legalHoldId: row.legal_hold_id ?? null,
+    legalHoldReference: row.legal_hold_reference ?? null,
+    closureReason: row.closure_reason ?? null,
     evidenceCount: Number(row.evidence_count ?? 0),
     resolutionSummary: row.resolution_summary ?? null,
     createdAt: row.created_at,

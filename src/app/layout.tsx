@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   description:
     "National Guarantee Exchange and Lifecycle Platform: multi-institution guarantee applications, " +
     "registry, verification and lifecycle.",
+  icons: {
+    icon: "/ngelp-logo.png",
+    shortcut: "/ngelp-logo.png",
+    apple: "/ngelp-logo.png",
+  },
 };
 
 export default function RootLayout({

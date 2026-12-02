@@ -32,9 +32,16 @@ import {
   CreateDisputeDto,
   CreateLifecycleRequestDto,
   DischargeGuaranteeDto,
+  DisputeAssignmentDto,
+  DisputeClosureDto,
+  DisputeCourtReferralDto,
   DisputeDecisionDto,
+  DisputeEscalationDto,
   DisputeEvidenceDto,
+  DisputeInternalNoteDto,
   DisputeMessageDto,
+  DisputeResponseDto,
+  DisputeTransitionDto,
   IssuanceConfirmationDto,
   IssueGuaranteeDto,
   LifecycleDecisionDto,
@@ -769,6 +776,69 @@ export class WorkspaceController {
     @Body() body: DisputeDecisionDto,
   ) {
     return this.workspace.decideDispute(request.user!, id, body);
+  }
+
+  @Post("disputes/:id/transitions")
+  transitionDispute(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: DisputeTransitionDto,
+  ) {
+    return this.workspace.transitionDispute(request.user!, id, body);
+  }
+
+  @Post("disputes/:id/assignment")
+  assignDispute(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: DisputeAssignmentDto,
+  ) {
+    return this.workspace.assignDispute(request.user!, id, body);
+  }
+
+  @Post("disputes/:id/response")
+  respondToDispute(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: DisputeResponseDto,
+  ) {
+    return this.workspace.respondToDispute(request.user!, id, body);
+  }
+
+  @Post("disputes/:id/escalation")
+  escalateDispute(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: DisputeEscalationDto,
+  ) {
+    return this.workspace.escalateDispute(request.user!, id, body);
+  }
+
+  @Post("disputes/:id/internal-notes")
+  addDisputeInternalNote(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: DisputeInternalNoteDto,
+  ) {
+    return this.workspace.addDisputeInternalNote(request.user!, id, body);
+  }
+
+  @Post("disputes/:id/closure")
+  closeDispute(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: DisputeClosureDto,
+  ) {
+    return this.workspace.closeDispute(request.user!, id, body);
+  }
+
+  @Post("disputes/:id/referral")
+  referDisputeToCourt(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: DisputeCourtReferralDto,
+  ) {
+    return this.workspace.referDisputeToCourt(request.user!, id, body);
   }
 
   @Get("notifications")

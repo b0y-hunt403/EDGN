@@ -144,6 +144,47 @@ export class DocumentsService {
     return Number(this.config.get<string>("MAX_UPLOAD_BYTES") ?? 10 * 1024 * 1024);
   }
 
+  /**
+   * Legal holds suspend prohibited modification. New evidence may still be added during a
+   * hold, but an existing document cannot be replaced by a new version.
+   */
+  private async assertNoHoldForVersioning(entityType: string, entityId: string): Promise<void> {
+    const upper = entityType.toUpperCase();
+    let query: string | null = null;
+    if (upper === "GUARANTEE") {
+      query = `SELECT 1 FROM legal_hold lh
+               WHERE lh.guarantee_id = $1 AND lh.status = ANY($2::text[])
+                 AND lh.effective_date <= CURRENT_DATE
+                 AND (lh.expiry_date IS NULL OR lh.expiry_date >= CURRENT_DATE)
+               LIMIT 1`;
+    } else if (upper === "CLAIM") {
+      query = `SELECT 1 FROM legal_hold lh
+               JOIN claim c ON c.guarantee_id = lh.guarantee_id
+               WHERE c.id = $1 AND lh.status = ANY($2::text[])
+                 AND lh.effective_date <= CURRENT_DATE
+                 AND (lh.expiry_date IS NULL OR lh.expiry_date >= CURRENT_DATE)
+               LIMIT 1`;
+    } else if (upper === "DISPUTE") {
+      query = `SELECT 1 FROM legal_hold lh
+               JOIN dispute d ON d.guarantee_id = lh.guarantee_id
+               WHERE d.id = $1 AND lh.status = ANY($2::text[])
+                 AND lh.effective_date <= CURRENT_DATE
+                 AND (lh.expiry_date IS NULL OR lh.expiry_date >= CURRENT_DATE)
+               LIMIT 1`;
+    }
+    if (!query) return;
+    const { rows } = await this.pool.query(query, [
+      entityId,
+      ["ACTIVE", "UNDER_REVIEW", "RELEASE_REQUESTED"],
+    ]);
+    if (rows[0]) {
+      throw new ForbiddenException({
+        code: "LEGAL_HOLD_ACTIVE",
+        detail: "Document versioning is suspended while a legal hold is active.",
+      });
+    }
+  }
+
   async upload(
     user: NgelpPrincipal,
     file: { originalname: string; mimetype: string; size: number; buffer: Buffer } | undefined,
@@ -182,6 +223,9 @@ export class DocumentsService {
     }
 
     await this.assertEntityWriteAccess(user, meta.entityType, meta.entityId);
+    if (meta.parentDocumentId) {
+      await this.assertNoHoldForVersioning(meta.entityType, meta.entityId);
+    }
 
     const sha256Hash = createHash("sha256").update(file.buffer).digest("hex");
     let versionNo = 1;
@@ -335,6 +379,65 @@ export class DocumentsService {
       mimeType: doc.mime_type as string,
       sha256Hash: doc.sha256_hash as string,
       buffer,
+    };
+  }
+
+  async verifyIntegrity(
+    user: NgelpPrincipal,
+    documentId: string,
+    correlationId?: string,
+  ): Promise<{
+    intact: boolean;
+    expectedHash: string;
+    actualHash: string | null;
+    status: string;
+  }> {
+    if (!UUID_REGEX.test(documentId)) {
+      throw new NotFoundException({ code: "NOT_FOUND", detail: "Document not found." });
+    }
+    const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR";
+    const instName = await this.institutionName(user.institutionId);
+    const { rows } = await this.pool.query(
+      `SELECT d.* FROM document d
+       WHERE d.id = $4 AND ${this.visibilityConditionSql()}
+       LIMIT 1`,
+      [isGlobal, user.institutionId, instName, documentId],
+    );
+    const doc = rows[0];
+    if (!doc) {
+      throw new ForbiddenException({
+        code: "DOCUMENT_ACCESS_DENIED",
+        detail: "Document does not exist or is outside your institutional scope.",
+      });
+    }
+    const filePath = this.safeStoragePath(String(doc.storage_key ?? ""));
+    if (!existsSync(filePath)) {
+      return {
+        intact: false,
+        expectedHash: String(doc.sha256_hash),
+        actualHash: null,
+        status: "FILE_MISSING_IN_STORAGE",
+      };
+    }
+    const buffer = readFileSync(filePath);
+    const actualHash = createHash("sha256").update(buffer).digest("hex");
+    const intact = actualHash === doc.sha256_hash;
+    await this.audit.record({
+      actorEmail: user.email,
+      actorUserId: user.sub,
+      institutionId: user.institutionId,
+      action: "DOCUMENT_INTEGRITY_VERIFIED",
+      entityType: "document",
+      entityId: doc.id,
+      detail: intact ? "Integrity verified" : "Integrity check failed",
+      resultingState: intact ? "INTACT" : "TAMPERED",
+      correlationId,
+    });
+    return {
+      intact,
+      expectedHash: String(doc.sha256_hash),
+      actualHash,
+      status: intact ? "INTACT" : "HASH_MISMATCH",
     };
   }
 

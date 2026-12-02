@@ -11,6 +11,9 @@ import { WorkQueue } from "@/features/bank/work-queue";
 import { ApplicationReview } from "@/features/bank/application-review";
 import { SignatoryFlow } from "@/features/bank/signatory-flow";
 import { BankOperationsPage, type BankOperationsView } from "@/features/bank/bank-operations-page";
+import { CashMarginPage } from "@/features/bank/cash-margin-page";
+import { LegalHoldsPage } from "@/features/bank/legal-holds-page";
+import { EvidencePage } from "@/features/bank/evidence-page";
 import { AdminDashboard } from "@/features/admin/admin-dashboard";
 import { ManagementPage } from "@/features/admin/management-page";
 import { IntegrationMonitor } from "@/features/admin/integration-monitor";
@@ -52,6 +55,7 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (first === "guarantees" && second) return <GuaranteeDetail portal="applicant" guaranteeId={second} />;
     if (first === "guarantees") return <GuaranteeList portal="applicant" />;
     if (first === "documents") return <DocumentCenter />;
+    if (first === "evidence") return <EvidencePage />;
     if (first === "requests") return <LifecycleRequests />;
     if (first === "claims" && second) return <ClaimDetail claimId={second} />;
     if (first === "claims") return <ClaimsPage portal="applicant" />;
@@ -86,6 +90,9 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (first === "pending-reviews") return <WorkQueue queueType="checker" />;
     if (first === "pending-approvals") return <WorkQueue queueType="approver" />;
     if (first === "signatures") return <SignatureList />;
+    if (first === "cash-margin") return <CashMarginPage />;
+    if (first === "legal-holds") return <LegalHoldsPage />;
+    if (first === "evidence") return <EvidencePage />;
     if (first === "registry") return <GuaranteeList portal="bank" />;
     if (first === "guarantees" && second) return <GuaranteeDetail portal="bank" guaranteeId={second} />;
     if (first === "claims" && second) return <ClaimDetail claimId={second} />;
@@ -120,6 +127,8 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (first === "claims") return <ClaimsWorking monitoring />;
     if (first === "integrations") return <IntegrationMonitor />;
     if (first === "webhooks") return <WebhookMonitor />;
+    if (first === "legal-holds") return <LegalHoldsPage />;
+    if (first === "evidence") return <EvidencePage />;
     if (first === "audit") return <AuditPage />;
     if (first === "reports") return <AdminReportsPage />;
     if (first === "notifications") return <NotificationsPage />;

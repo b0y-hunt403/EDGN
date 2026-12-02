@@ -21,6 +21,12 @@ import { EmptyState } from "@/components/shared/states";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { Tabs } from "@/components/ui/tabs";
 import { useDemo } from "@/store/demo-store";
+import {
+  disputeWorkflowService,
+  legalHoldService,
+  type LegalHold,
+} from "@/services/legal.service";
+import { hasPermission } from "@/config/permissions";
 import type { Dispute, PortalId } from "@/types";
 
 interface DisputeMessageRow {
@@ -54,12 +60,44 @@ interface DisputeDecisionRow {
   created_at: string;
 }
 
+interface DisputePartyRow {
+  id: string;
+  partyRole: string;
+  institutionName?: string | null;
+  userName?: string | null;
+  displayName: string;
+}
+
+interface DisputeStatusHistoryRow {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  actorName?: string | null;
+  reason?: string | null;
+  createdAt: string;
+}
+
 interface LiveDisputeDetail {
+  id?: string;
+  guaranteeId?: string;
   status?: string;
   resolutionSummary?: string | null;
+  responseDeadline?: string | null;
+  responseSubmittedAt?: string | null;
+  escalatedAt?: string | null;
+  escalationReason?: string | null;
+  judicialCaseId?: string | null;
+  judicialCaseReference?: string | null;
+  legalHoldId?: string | null;
+  legalHoldReference?: string | null;
+  closureReason?: string | null;
+  assignedToName?: string | null;
+  issuerInstitutionId?: string | null;
   messages?: DisputeMessageRow[];
   evidence?: DisputeEvidenceRow[];
   decisions?: DisputeDecisionRow[];
+  parties?: DisputePartyRow[];
+  statusHistory?: DisputeStatusHistoryRow[];
 }
 
 export function DisputesPage({ portal }: { portal: PortalId }) {
@@ -79,6 +117,24 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
   const [decisionReason, setDecisionReason] = useState("");
   const [isFinal, setIsFinal] = useState(false);
   const [isAppeal, setIsAppeal] = useState(false);
+
+  const [workflowBusy, setWorkflowBusy] = useState<string | null>(null);
+  const [transitionTarget, setTransitionTarget] = useState("UNDER_REVIEW");
+  const [transitionNote, setTransitionNote] = useState("");
+  const [responseText, setResponseText] = useState("");
+  const [responseDeadline, setResponseDeadline] = useState("");
+  const [escalationReason, setEscalationReason] = useState("");
+  const [internalNote, setInternalNote] = useState("");
+  const [assigneeEmail, setAssigneeEmail] = useState("");
+  const [referralCourt, setReferralCourt] = useState("");
+  const [referralCaseNumber, setReferralCaseNumber] = useState("");
+  const [referralNotes, setReferralNotes] = useState("");
+  const [holdReason, setHoldReason] = useState("");
+  const [holdAuthority, setHoldAuthority] = useState("");
+  const [holdEffectiveDate, setHoldEffectiveDate] = useState(
+    new Date().toISOString().slice(0, 10),
+  );
+  const [linkedHold, setLinkedHold] = useState<LegalHold | null>(null);
 
   const {
     disputes,
@@ -144,6 +200,11 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
     currentUser.roleId === "super-admin" ||
     currentUser.roleId === "bank-approver" ||
     currentUser.roleId === "bank-admin";
+  const canManageDispute =
+    canDecideDispute || currentUser.roleId === "bank-checker" || currentUser.roleId === "bank-maker";
+  const canCreateHold = hasPermission(currentUser.roleId, "legalhold", "create");
+  const canReferToCourt =
+    canDecideDispute && hasPermission(currentUser.roleId, "judicial", "create");
 
   const submit = async () => {
     const targetId = guaranteeId || guarantees[0]?.id;
@@ -218,6 +279,145 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
     setIsAppeal(false);
     await loadDisputeDetail(currentDispute.id);
   };
+
+  async function runWorkflow(
+    key: string,
+    action: () => Promise<unknown>,
+    successTitle: string,
+  ) {
+    if (!currentDispute) return;
+    setWorkflowBusy(key);
+    try {
+      await action();
+      addToast(successTitle, "Workflow state and audit history updated.", "success");
+      await refreshWorkspaceData();
+      await loadDisputeDetail(currentDispute.id);
+    } catch (cause) {
+      addToast(
+        "Workflow action failed",
+        cause instanceof Error ? cause.message : "Please retry.",
+        "danger",
+      );
+    } finally {
+      setWorkflowBusy(null);
+    }
+  }
+
+  async function handleTransition() {
+    if (!currentDispute) return;
+    await runWorkflow(
+      "transition",
+      () =>
+        disputeWorkflowService.transition(currentDispute.id, {
+          status: transitionTarget,
+          note: transitionNote.trim() || undefined,
+          responseDeadline: responseDeadline || undefined,
+        }),
+      `Dispute moved to ${transitionTarget.toLowerCase().replaceAll("_", " ")}`,
+    );
+    setTransitionNote("");
+  }
+
+  async function handleResponse() {
+    if (!currentDispute || responseText.trim().length < 3) return;
+    await runWorkflow(
+      "response",
+      () =>
+        disputeWorkflowService.respond(currentDispute.id, {
+          response: responseText.trim(),
+          responseDeadline: responseDeadline || undefined,
+        }),
+      "Response submitted",
+    );
+    setResponseText("");
+  }
+
+  async function handleEscalation() {
+    if (!currentDispute || escalationReason.trim().length < 10) return;
+    await runWorkflow(
+      "escalate",
+      () =>
+        disputeWorkflowService.escalate(currentDispute.id, {
+          reason: escalationReason.trim(),
+          responseDeadline: responseDeadline || undefined,
+        }),
+      "Dispute escalated",
+    );
+    setEscalationReason("");
+  }
+
+  async function handleInternalNote() {
+    if (!currentDispute || !internalNote.trim()) return;
+    await runWorkflow(
+      "internal-note",
+      () => disputeWorkflowService.internalNote(currentDispute.id, internalNote.trim()),
+      "Restricted internal note recorded",
+    );
+    setInternalNote("");
+  }
+
+  async function handleAssign() {
+    if (!currentDispute || !assigneeEmail.trim()) return;
+    await runWorkflow(
+      "assign",
+      () =>
+        disputeWorkflowService.assign(currentDispute.id, {
+          assignedToEmail: assigneeEmail.trim(),
+        }),
+      "Dispute officer assigned",
+    );
+    setAssigneeEmail("");
+  }
+
+  async function handleClose() {
+    if (!currentDispute || transitionNote.trim().length < 5) return;
+    await runWorkflow(
+      "close",
+      () => disputeWorkflowService.close(currentDispute.id, transitionNote.trim()),
+      "Dispute closed",
+    );
+    setTransitionNote("");
+  }
+
+  async function handleReferral() {
+    if (!currentDispute || !referralCourt.trim()) return;
+    await runWorkflow(
+      "referral",
+      () =>
+        disputeWorkflowService.referToCourt(currentDispute.id, {
+          courtName: referralCourt.trim(),
+          courtCaseNumber: referralCaseNumber.trim() || undefined,
+          notes: referralNotes.trim() || undefined,
+        }),
+      "Dispute referred to court",
+    );
+    setReferralCourt("");
+    setReferralCaseNumber("");
+    setReferralNotes("");
+  }
+
+  async function handleCreateHold() {
+    if (!currentDispute || !detail?.guaranteeId) return;
+    if (holdReason.trim().length < 10 || holdAuthority.trim().length < 2) return;
+    await runWorkflow(
+      "create-hold",
+      async () => {
+        const hold = await legalHoldService.create({
+          guaranteeId: detail.guaranteeId!,
+          disputeId: currentDispute.id,
+          reason: holdReason.trim(),
+          requestingAuthority: holdAuthority.trim(),
+          effectiveDate: holdEffectiveDate,
+          submit: true,
+        });
+        setLinkedHold(hold);
+        return hold;
+      },
+      "Legal hold submitted for approval",
+    );
+    setHoldReason("");
+    setHoldAuthority("");
+  }
 
   const disputeDocs = currentDispute
     ? allDocs.filter((d) => d.entityType === "DISPUTE" && d.entityId === currentDispute.id)
@@ -388,6 +588,7 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
                 { value: "messages", label: `Messages (${detail?.messages?.length ?? 0})` },
                 { value: "evidence", label: `Evidence (${detail?.evidence?.length ?? currentDispute.evidenceCount})` },
                 { value: "decisions", label: `Decisions (${detail?.decisions?.length ?? 0})` },
+                { value: "workflow", label: "Workflow & history" },
               ]}
             />
 
@@ -614,6 +815,314 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
                   <div className="border-t border-slate-100 pt-3">
                     <Button variant="outline" size="sm" onClick={() => setIsAppeal(true)}>
                       Reopen via appeal
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {roomTab === "workflow" ? (
+              <div className="space-y-5">
+                <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={currentStatus} />
+                    {detail?.legalHoldReference ? (
+                      <StatusBadge status="LEGAL_HOLD" label={`Hold ${detail.legalHoldReference}`} />
+                    ) : linkedHold ? (
+                      <StatusBadge status={linkedHold.status} label={`Hold ${linkedHold.reference}`} />
+                    ) : null}
+                    {detail?.judicialCaseReference ? (
+                      <StatusBadge status="COURT_REFERRED" label={detail.judicialCaseReference} />
+                    ) : null}
+                  </div>
+                  <p>
+                    <span className="text-slate-500">Assigned officer:</span>{" "}
+                    <strong>{detail?.assignedToName ?? "Unassigned"}</strong>
+                  </p>
+                  <p>
+                    <span className="text-slate-500">Response deadline:</span>{" "}
+                    <strong>{detail?.responseDeadline ? String(detail.responseDeadline).slice(0, 10) : "Not set"}</strong>
+                    {detail?.responseSubmittedAt ? (
+                      <span className="ml-2 text-slate-500">
+                        · Submitted {String(detail.responseSubmittedAt).slice(0, 10)}
+                      </span>
+                    ) : null}
+                  </p>
+                  {detail?.escalationReason ? (
+                    <p>
+                      <span className="text-slate-500">Escalation:</span>{" "}
+                      <strong>{detail.escalationReason}</strong>
+                    </p>
+                  ) : null}
+                  {detail?.closureReason ? (
+                    <p>
+                      <span className="text-slate-500">Closure:</span>{" "}
+                      <strong>{detail.closureReason}</strong>
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Parties</h3>
+                  {(detail?.parties ?? []).length === 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">No parties recorded.</p>
+                  ) : (
+                    <ul className="mt-2 grid gap-2 sm:grid-cols-3">
+                      {(detail?.parties ?? []).map((party) => (
+                        <li key={party.id} className="rounded-lg border border-slate-200 p-3 text-xs">
+                          <p className="font-semibold text-slate-800">{party.partyRole.replaceAll("_", " ")}</p>
+                          <p className="mt-1 text-slate-600">{party.displayName}</p>
+                          {party.institutionName ? (
+                            <p className="text-slate-500">{party.institutionName}</p>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Status history</h3>
+                  {(detail?.statusHistory ?? []).length === 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">No status transitions recorded.</p>
+                  ) : (
+                    <ol className="mt-2 space-y-2 border-l border-slate-200 pl-4">
+                      {(detail?.statusHistory ?? []).map((entry) => (
+                        <li key={entry.id} className="text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <StatusBadge status={entry.toStatus} />
+                            <span className="text-slate-500">
+                              {entry.fromStatus ? `${entry.fromStatus} → ` : ""}
+                              {entry.toStatus}
+                            </span>
+                            <span className="text-slate-400">
+                              {String(entry.createdAt).slice(0, 16).replace("T", " ")}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-slate-600">
+                            {entry.actorName ?? "System"}
+                            {entry.reason ? ` · ${entry.reason}` : ""}
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+
+                {canManageDispute && !["CLOSED", "COURT_REFERRED"].includes(currentStatus) ? (
+                  <div className="space-y-4 border-t border-slate-100 pt-4">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">Advance workflow</h3>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <Field label="Target status">
+                          <Select value={transitionTarget} onChange={(e) => setTransitionTarget(e.target.value)}>
+                            <option value="UNDER_REVIEW">Under review</option>
+                            <option value="RESPONSE_REQUIRED">Response required</option>
+                            <option value="RESPONSE_SUBMITTED">Response submitted</option>
+                            <option value="RESOLVED">Resolved</option>
+                          </Select>
+                        </Field>
+                        <Field label="Response deadline (optional)">
+                          <Input
+                            type="date"
+                            value={responseDeadline}
+                            onChange={(e) => setResponseDeadline(e.target.value)}
+                          />
+                        </Field>
+                      </div>
+                      <Field label="Transition note" className="mt-2">
+                        <Textarea
+                          rows={2}
+                          value={transitionNote}
+                          onChange={(e) => setTransitionNote(e.target.value)}
+                          placeholder="Reason for the status change."
+                        />
+                      </Field>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          loading={workflowBusy === "transition"}
+                          onClick={() => void handleTransition()}
+                        >
+                          Apply transition
+                        </Button>
+                        {["RESOLVED", "UNDER_REVIEW", "ESCALATED"].includes(currentStatus) ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            loading={workflowBusy === "close"}
+                            onClick={() => void handleClose()}
+                          >
+                            Close dispute
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {currentStatus === "RESPONSE_REQUIRED" ? (
+                      <div>
+                        <h3 className="text-sm font-semibold text-slate-900">Submit party response</h3>
+                        <Field label="Response" className="mt-2">
+                          <Textarea
+                            rows={3}
+                            value={responseText}
+                            onChange={(e) => setResponseText(e.target.value)}
+                            placeholder="Counterparty response to the raised dispute."
+                          />
+                        </Field>
+                        <Button
+                          className="mt-2"
+                          size="sm"
+                          loading={workflowBusy === "response"}
+                          disabled={responseText.trim().length < 3}
+                          onClick={() => void handleResponse()}
+                        >
+                          Submit response
+                        </Button>
+                      </div>
+                    ) : null}
+
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">Escalate</h3>
+                      <Field label="Escalation reason" className="mt-2">
+                        <Textarea
+                          rows={2}
+                          value={escalationReason}
+                          onChange={(e) => setEscalationReason(e.target.value)}
+                          placeholder="Why does this matter require senior or judicial escalation?"
+                        />
+                      </Field>
+                      <Button
+                        className="mt-2"
+                        size="sm"
+                        variant="outline"
+                        loading={workflowBusy === "escalate"}
+                        disabled={escalationReason.trim().length < 10}
+                        onClick={() => void handleEscalation()}
+                      >
+                        Escalate dispute
+                      </Button>
+                    </div>
+
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">Assign officer</h3>
+                      <Field label="Officer email" className="mt-2">
+                        <Input
+                          value={assigneeEmail}
+                          onChange={(e) => setAssigneeEmail(e.target.value)}
+                          placeholder="officer@issuer.example"
+                        />
+                      </Field>
+                      <Button
+                        className="mt-2"
+                        size="sm"
+                        variant="outline"
+                        loading={workflowBusy === "assign"}
+                        disabled={!assigneeEmail.trim()}
+                        onClick={() => void handleAssign()}
+                      >
+                        Assign
+                      </Button>
+                    </div>
+
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">Restricted internal note</h3>
+                      <Field label="Internal note" className="mt-2">
+                        <Textarea
+                          rows={2}
+                          value={internalNote}
+                          onChange={(e) => setInternalNote(e.target.value)}
+                          placeholder="Visible only to the issuing institution and platform operators."
+                        />
+                      </Field>
+                      <Button
+                        className="mt-2"
+                        size="sm"
+                        variant="outline"
+                        loading={workflowBusy === "internal-note"}
+                        disabled={!internalNote.trim()}
+                        onClick={() => void handleInternalNote()}
+                      >
+                        Add internal note
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {canCreateHold && !detail?.legalHoldId && detail?.guaranteeId ? (
+                  <div className="space-y-3 border-t border-slate-100 pt-4">
+                    <h3 className="text-sm font-semibold text-slate-900">Place legal hold</h3>
+                    <p className="text-xs text-slate-500">
+                      A hold is submitted for independent approval. It blocks release, refund, and document modification once active.
+                    </p>
+                    <Field label="Requesting authority" required>
+                      <Input
+                        value={holdAuthority}
+                        onChange={(e) => setHoldAuthority(e.target.value)}
+                        placeholder="Court, regulator, or law-enforcement body"
+                      />
+                    </Field>
+                    <Field label="Reason" required>
+                      <Textarea
+                        rows={2}
+                        value={holdReason}
+                        onChange={(e) => setHoldReason(e.target.value)}
+                        placeholder="Legal basis for the hold."
+                      />
+                    </Field>
+                    <Field label="Effective date" required>
+                      <Input
+                        type="date"
+                        value={holdEffectiveDate}
+                        onChange={(e) => setHoldEffectiveDate(e.target.value)}
+                      />
+                    </Field>
+                    <Button
+                      size="sm"
+                      loading={workflowBusy === "create-hold"}
+                      disabled={holdReason.trim().length < 10 || holdAuthority.trim().length < 2}
+                      onClick={() => void handleCreateHold()}
+                    >
+                      Submit legal hold
+                    </Button>
+                  </div>
+                ) : null}
+
+                {canReferToCourt && !detail?.judicialCaseId && ["UNDER_REVIEW", "RESPONSE_SUBMITTED", "ESCALATED"].includes(currentStatus) ? (
+                  <div className="space-y-3 border-t border-slate-100 pt-4">
+                    <h3 className="text-sm font-semibold text-slate-900">Refer to court</h3>
+                    <p className="text-xs text-slate-500">
+                      Records an internal judicial referral. External court integration is not configured; no court decision is fabricated.
+                    </p>
+                    <Field label="Court name" required>
+                      <Input
+                        value={referralCourt}
+                        onChange={(e) => setReferralCourt(e.target.value)}
+                        placeholder="e.g. Federal High Court, Commercial Division"
+                      />
+                    </Field>
+                    <Field label="Court case number">
+                      <Input
+                        value={referralCaseNumber}
+                        onChange={(e) => setReferralCaseNumber(e.target.value)}
+                        placeholder="If allocated by the court"
+                      />
+                    </Field>
+                    <Field label="Referral notes">
+                      <Textarea
+                        rows={2}
+                        value={referralNotes}
+                        onChange={(e) => setReferralNotes(e.target.value)}
+                      />
+                    </Field>
+                    <Button
+                      size="sm"
+                      loading={workflowBusy === "referral"}
+                      disabled={!referralCourt.trim()}
+                      onClick={() => void handleReferral()}
+                    >
+                      <Gavel className="size-4" />
+                      Record court referral
                     </Button>
                   </div>
                 ) : null}
