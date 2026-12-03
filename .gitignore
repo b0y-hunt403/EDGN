@@ -1,11 +1,8 @@
 node_modules
 .next
-out
-.env
-.env.local
-*.log
-.DS_Store
 
+
+.
 # Backend build output and local runtime state
 backend/target/
 backend/var/
@@ -13,4 +10,3 @@ var/
 
 # NestJS demo API
 api/dist/
-api/.env

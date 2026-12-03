@@ -537,6 +537,22 @@ export class LegalHoldService {
         "SELECT id FROM guarantee WHERE id = $1 FOR UPDATE",
         [hold.guarantee_id],
       );
+      if (nextStatus === "ACTIVE") {
+        const existing = await client.query<{ reference: string }>(
+          `SELECT reference FROM legal_hold
+           WHERE guarantee_id = $1
+             AND id <> $2
+             AND status = ANY($3::text[])
+           LIMIT 1`,
+          [hold.guarantee_id, hold.id, [...BLOCKING_HOLD_STATUSES]],
+        );
+        if (existing.rows[0]) {
+          throw new ConflictException({
+            code: "LEGAL_HOLD_ALREADY_ACTIVE",
+            detail: `Guarantee already has an active legal hold (${existing.rows[0].reference}). Release it before activating another.`,
+          });
+        }
+      }
       await client.query(
         `UPDATE legal_hold
          SET status = $2,
