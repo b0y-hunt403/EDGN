@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Eye, Plus, Power, ShieldAlert, XCircle } from "lucide-react";
+import { Check, Eye, Plus, Power, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form-controls";
@@ -395,15 +395,6 @@ export function ManagementPage({ datasetKey }: { datasetKey: string }) {
           )
         }
       />
-
-      {!canCreate ? (
-        <div className="mb-5 flex items-center gap-3 rounded-xl border border-[#C7D9EC] bg-[#EEF4FA] px-4 py-3 text-xs text-[#07182C]">
-          <ShieldAlert className="size-4 shrink-0 text-[#093566]" />
-          <span>
-            Supervisory governance ledger — {effectiveDataset.title.toLowerCase()} synchronized directly from NGELP PostgreSQL.
-          </span>
-        </div>
-      ) : null}
 
       <Card className="overflow-hidden">
         <SearchAndFilterBar

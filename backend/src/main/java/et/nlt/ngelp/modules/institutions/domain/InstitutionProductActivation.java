@@ -9,10 +9,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Per-institution product activation (SRS 4.2, 4.3). Records that a product version is eligible for
- * an institution. It never grants issuance authority by itself and never auto-activates.
- */
 @Entity
 @Table(name = "institution_product_activation", indexes = {
         @Index(name = "ix_upa_institution", columnList = "institution_id"),

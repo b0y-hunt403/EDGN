@@ -533,7 +533,6 @@ export class LegalHoldService {
     assertLegalHoldTransition(hold.status, nextStatus);
 
     await this.withTransaction(async (client) => {
-      // Lock the guarantee so an in-flight release authorization cannot race the hold.
       await client.query(
         "SELECT id FROM guarantee WHERE id = $1 FOR UPDATE",
         [hold.guarantee_id],
@@ -846,10 +845,6 @@ export class LegalHoldService {
     return rows[0] ?? null;
   }
 
-  /**
-   * Called inside the transaction that authorizes a release/refund. Locks the guarantee
-   * row so legal-hold activation and release authorization are serialized.
-   */
   async assertNoActiveHold(
     client: PoolClient,
     guaranteeId: string | null | undefined,

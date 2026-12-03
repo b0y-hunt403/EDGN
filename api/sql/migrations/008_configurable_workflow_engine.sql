@@ -1,5 +1,3 @@
--- Migration 008: Configurable Multi-Issuer Workflow Engine & National Exchange Separation
-
 ALTER TABLE institution ADD COLUMN IF NOT EXISTS issuer_category VARCHAR(40) NOT NULL DEFAULT 'BANK';
 
 CREATE TABLE IF NOT EXISTS workflow_definition (
@@ -7,7 +5,7 @@ CREATE TABLE IF NOT EXISTS workflow_definition (
   institution_id  UUID NOT NULL REFERENCES institution(id) ON DELETE CASCADE,
   code            VARCHAR(80) NOT NULL,
   name            VARCHAR(200) NOT NULL,
-  workflow_mode   VARCHAR(40) NOT NULL, -- INTERNAL_NGELP | EXTERNAL_ISSUER | SIMPLIFIED_INTERNAL | MANUAL_AUTHORIZED | custom
+  workflow_mode   VARCHAR(40) NOT NULL,
   product_code    VARCHAR(60),
   description     VARCHAR(1000),
   is_active       BOOLEAN NOT NULL DEFAULT TRUE,
@@ -23,7 +21,7 @@ CREATE TABLE IF NOT EXISTS workflow_definition_version (
   definition_id                UUID NOT NULL REFERENCES workflow_definition(id) ON DELETE CASCADE,
   institution_id               UUID NOT NULL REFERENCES institution(id) ON DELETE CASCADE,
   version_no                   INT NOT NULL,
-  status                       VARCHAR(30) NOT NULL DEFAULT 'DRAFT', -- DRAFT | APPROVED | SUPERSEDED | ARCHIVED
+  status                       VARCHAR(30) NOT NULL DEFAULT 'DRAFT',
   workflow_mode                VARCHAR(40) NOT NULL,
   product_code                 VARCHAR(60),
   initial_issuer_stage         VARCHAR(80) NOT NULL,
@@ -95,7 +93,6 @@ ALTER TABLE guarantee_application ADD COLUMN IF NOT EXISTS last_issuer_event_seq
 CREATE INDEX IF NOT EXISTS ix_app_canonical_status ON guarantee_application(canonical_status);
 CREATE INDEX IF NOT EXISTS ix_app_issuer_stage ON guarantee_application(issuer_institution_id, issuer_stage);
 
--- Backfill canonical_status and issuer_stage for pre-existing applications
 UPDATE guarantee_application
 SET
   canonical_status = CASE
@@ -122,7 +119,7 @@ CREATE TABLE IF NOT EXISTS issuer_workflow_event (
   application_id  UUID NOT NULL REFERENCES guarantee_application(id) ON DELETE CASCADE,
   event_id        VARCHAR(120) NOT NULL,
   correlation_id  VARCHAR(80) NOT NULL,
-  source_channel  VARCHAR(40) NOT NULL, -- INTEGRATION_API | SANDBOX_ADAPTER | MANUAL_AUTHORIZED | PORTAL
+  source_channel  VARCHAR(40) NOT NULL,
   event_type      VARCHAR(80) NOT NULL,
   event_seq       BIGINT,
   issuer_stage    VARCHAR(80) NOT NULL,

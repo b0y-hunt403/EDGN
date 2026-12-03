@@ -1,15 +1,3 @@
-/**
- * Typed, centralized HTTP client for the NGELP API.
- *
- * Responsibilities (SRS 6.8, 11.2):
- * - attaches the bearer access token from the session store,
- * - generates and propagates `X-Correlation-ID`,
- * - attaches an `Idempotency-Key` for retryable state-changing commands,
- * - normalizes the backend's RFC 9457 error body into a typed `ApiClientError`,
- * - surfaces expired sessions and denied permissions distinctly so the UI can react,
- * - never leaks confidential detail into error text shown to the user.
- */
-
 import { config } from "@/config/runtime";
 
 export interface ApiFieldError {
@@ -54,7 +42,6 @@ export interface ApiErrorBody {
   fieldErrors?: ApiFieldError[];
 }
 
-/** Normalized error raised for every non-2xx API response. */
 export class ApiClientError extends Error {
   readonly code: ApiErrorCode | "NETWORK_ERROR" | "UNKNOWN";
   readonly status: number;
@@ -84,17 +71,14 @@ export class ApiClientError extends Error {
       init.status === 504;
   }
 
-  /** True when the session has expired or was never valid. */
   get isUnauthenticated(): boolean {
     return this.status === 401;
   }
 
-  /** True when the caller is authenticated but not permitted. */
   get isForbidden(): boolean {
     return this.status === 403;
   }
 
-  /** Human-readable summary suitable for a toast. */
   get displayMessage(): string {
     if (this.fieldErrors.length > 0) {
       return this.fieldErrors.map((error) => `${error.field}: ${error.message}`).join("; ");
@@ -111,7 +95,6 @@ export interface ApiClientOptions {
   getToken?: TokenProvider;
   onUnauthorized?: UnauthorizedHandler;
   fetchImpl?: typeof fetch;
-  /** Send every request without an Authorization header (public verification only). */
   anonymous?: boolean;
 }
 
@@ -119,10 +102,8 @@ export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   query?: Record<string, string | number | boolean | undefined | null>;
   body?: unknown;
-  /** Supply for retryable state-changing commands (SRS 11.6). */
   idempotencyKey?: string;
   signal?: AbortSignal;
-  /** Skip the Authorization header (public verification only). */
   anonymous?: boolean;
   headers?: Record<string, string>;
 }
@@ -147,10 +128,6 @@ function buildQuery(query: RequestOptions["query"]): string {
   return serialized ? `?${serialized}` : "";
 }
 
-/**
- * Thin, dependency-free API client. One instance per application; the token provider is supplied
- * by the session store so this module has no React dependency and stays testable.
- */
 export class ApiClient {
   private readonly baseUrl: string;
   private readonly getToken: TokenProvider;
@@ -175,8 +152,11 @@ export class ApiClient {
       "X-Correlation-ID": correlationId,
       ...options.headers,
     };
-    if (options.body !== undefined) {
-      headers["Content-Type"] = isFormData ? "multipart/form-data" : "application/json";
+    if (isFormData) {
+      delete headers["Content-Type"];
+      delete headers["content-type"];
+    } else if (options.body !== undefined) {
+      headers["Content-Type"] = "application/json";
     }
     if (!options.anonymous && !this.anonymousByDefault) {
       const token = this.getToken();
@@ -322,7 +302,6 @@ function codeFromStatus(status: number): ApiErrorCode | "UNKNOWN" {
   return "UNKNOWN";
 }
 
-/** Generates an idempotency key for a retryable command. */
 export function newIdempotencyKey(prefix = "ngelp"): string {
   const random =
     typeof crypto !== "undefined" && "randomUUID" in crypto

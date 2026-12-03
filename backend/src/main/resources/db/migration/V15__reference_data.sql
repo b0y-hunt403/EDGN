@@ -1,8 +1,3 @@
--- ---------------------------------------------------------------------------
--- Reference data: permissions, roles and role/permission grants.
--- Role codes match the Keycloak realm contract and the `roles` token claim.
--- ---------------------------------------------------------------------------
-
 INSERT INTO app_permission (code, description, sensitive) VALUES
  ('institution:read',        'Read institution records', FALSE),
  ('institution:manage',      'Create and update institution records', TRUE),
@@ -62,7 +57,6 @@ INSERT INTO app_role (code, name, description, scope, institution_scoped) VALUES
  ('DISPUTE_DECISION_MAKER','Dispute Decision Maker','Records authorized dispute decisions', 'INSTITUTION', TRUE),
  ('INTEGRATION_SERVICE',  'Institutional Adapter Service', 'Certified machine identity for institutional interfaces', 'INSTITUTION', TRUE);
 
--- Platform operator / auditor / regulator: technical and oversight scope only.
 INSERT INTO role_permission (role_code, permission_code) VALUES
  ('PLATFORM_OPERATOR','institution:read'), ('PLATFORM_OPERATOR','institution:manage'),
  ('PLATFORM_OPERATOR','institution:activate'), ('PLATFORM_OPERATOR','user:read'),
@@ -107,8 +101,6 @@ INSERT INTO role_permission (role_code, permission_code) VALUES
  ('INSTITUTION_AUDITOR','claim:read'), ('INSTITUTION_AUDITOR','audit:read'),
  ('INSTITUTION_AUDITOR','report:read');
 
--- Issuer maker-checker-approver-signatory. Deliberately disjoint decision rights:
--- a maker cannot approve, a checker cannot issue, an approver cannot sign.
 INSERT INTO role_permission (role_code, permission_code) VALUES
  ('ISSUER_MAKER','institution:read'), ('ISSUER_MAKER','application:read'),
  ('ISSUER_MAKER','application:review'), ('ISSUER_MAKER','approval:read'),

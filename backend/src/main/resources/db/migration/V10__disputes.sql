@@ -1,9 +1,3 @@
--- ---------------------------------------------------------------------------
--- V10: guarantee-linked dispute cases (SRS 4.20, 7.1.2).
--- A dispute records a case; it never mutates the linked guarantee, claim or
--- settlement records.
--- ---------------------------------------------------------------------------
-
 CREATE TABLE dispute_case (
   id                       UUID PRIMARY KEY,
   case_number              VARCHAR(40)  NOT NULL,
@@ -75,7 +69,6 @@ CREATE INDEX ix_dispute_decision_institution ON dispute_decision(institution_id)
 CREATE TRIGGER trg_dispute_decision_immutable BEFORE UPDATE OR DELETE ON dispute_decision
   FOR EACH ROW EXECUTE FUNCTION ngep_reject_immutable_change();
 
--- The initiator of a dispute may never decide it (SRS 9.6.1, AC04).
 CREATE OR REPLACE FUNCTION ngep_enforce_dispute_sod() RETURNS TRIGGER AS $$
 DECLARE
   initiator VARCHAR(160);

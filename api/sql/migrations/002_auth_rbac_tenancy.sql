@@ -1,11 +1,9 @@
--- Migration 002: RBAC, Permissions, Institutional Memberships, Sessions, MFA, Reset & Verification, Onboarding
-
 CREATE TABLE IF NOT EXISTS role (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   code           VARCHAR(60) UNIQUE NOT NULL,
   name           VARCHAR(120) NOT NULL,
   description    VARCHAR(400),
-  scope_type     VARCHAR(30) NOT NULL, -- PLATFORM | INSTITUTION | SERVICE
+  scope_type     VARCHAR(30) NOT NULL,
   is_privileged  BOOLEAN NOT NULL DEFAULT FALSE,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );

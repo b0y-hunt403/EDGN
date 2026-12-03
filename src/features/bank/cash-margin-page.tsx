@@ -270,8 +270,6 @@ export function CashMarginPage() {
     }
   }
 
-  const environment = catalog?.adapters[0]?.environment ?? "SANDBOX";
-
   return (
     <div className="space-y-5">
       <PageHeader
@@ -284,17 +282,9 @@ export function CashMarginPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#EAECF0] bg-white px-4 py-3">
-        <StatusBadge status={environment} label={`${environment} adapter`} />
-        <p className="text-xs leading-5 text-slate-500">
-          {catalog?.adapters[0]?.notice ??
-            "Core Banking remains the authoritative source of balances and financial execution."}
-        </p>
-      </div>
-
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Verify applicant account" description="Verify ownership, TIN and account status before any margin instruction." />
+          <CardHeader title="Verify applicant account" />
           <CardContent className="space-y-4">
             <Field label="Account number" required>
               <Input
@@ -379,7 +369,7 @@ export function CashMarginPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Initiate cash margin" description="Maker initiates; a different checker/approver must authorize before the adapter is called." />
+          <CardHeader title="Initiate cash margin" />
           <CardContent className="space-y-4">
             <Field label="Guarantee" required>
               <Select
@@ -447,7 +437,7 @@ export function CashMarginPage() {
       </div>
 
       <Card>
-        <CardHeader title="Cash-margin ledger" description="NDGP tracking and reconciliation record; Core Banking remains authoritative." />
+        <CardHeader title="Cash-margin ledger" />
         <CardContent className="p-0">
           {ledger.length === 0 ? (
             <EmptyState title="No cash-margin records" description="Verify an account and initiate a margin request to create the first ledger entry." />
@@ -496,7 +486,7 @@ export function CashMarginPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Authorization queue" description="Maker–checker–approver separation is enforced by the API." />
+        <CardHeader title="Authorization queue" />
         <CardContent className="p-0">
           {pending.length === 0 ? (
             <EmptyState title="Nothing awaiting authorization" description="New margin and release requests appear here for a different authorized officer." />
@@ -557,7 +547,7 @@ export function CashMarginPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Transaction history" description="Adapter references and confirmed execution evidence." />
+        <CardHeader title="Transaction history" />
         <CardContent className="p-0">
           {transactions.length === 0 ? (
             <EmptyState title="No transactions yet" description="Authorization and bank-adapter results are recorded here." />

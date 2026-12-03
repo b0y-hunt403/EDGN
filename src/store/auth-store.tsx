@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Authentication state.
- *
- * Production sessions come from the approved identity provider through the OIDC
- * authorization-code + PKCE flow. The local stakeholder demo sends credentials to the NestJS API,
- * which verifies them against Neon Postgres and issues the signed access token stored here.
- */
-
 import {
   createContext,
   useCallback,
@@ -29,13 +21,12 @@ import type {
 interface AuthContextValue {
   user: User | null;
   session: Session | null;
+  avatarObjectUrl: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
 
-  /** True when the identity provider redirect flow is in use. */
   usesIdentityProvider: boolean;
-  /** Redirect URI to pass back to the identity provider. */
   redirectUri: string;
 
   beginLogin: () => Promise<void>;
@@ -51,6 +42,7 @@ interface AuthContextValue {
   register: (request: RegistrationRequest) => Promise<{ reference: string; message: string }>;
   forgotPassword: (identifier: string) => Promise<{ acknowledged: boolean; message: string }>;
   updateProfile: (patch: { fullName?: string; jobTitle?: string; phone?: string }) => Promise<User>;
+  refreshUser: () => Promise<User>;
   clearError: () => void;
 }
 
@@ -64,6 +56,7 @@ function computeRedirectUri(): string {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [avatarObjectUrl, setAvatarObjectUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,7 +72,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Proactively refresh an expiring access token so an in-flight request is never rejected.
+  useEffect(() => {
+    const userId = session?.user?.id;
+    const avatarUrl = session?.user?.avatarUrl;
+    if (!userId || avatarUrl === null) {
+      setAvatarObjectUrl(null);
+      return;
+    }
+    let active = true;
+    let createdUrl: string | null = null;
+    authService
+      .getAvatar(userId)
+      .then((avatar) => {
+        if (!active) return;
+        if (!avatar) {
+          setAvatarObjectUrl(null);
+          return;
+        }
+        createdUrl = URL.createObjectURL(avatar.blob);
+        setAvatarObjectUrl(createdUrl);
+      })
+      .catch(() => {
+        if (active) setAvatarObjectUrl(null);
+      });
+    return () => {
+      active = false;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [session?.user?.id, session?.user?.avatarUrl]);
+
   useEffect(() => {
     if (!session) return;
     const remaining = session.expiresAt - Date.now();
@@ -141,7 +162,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const message =
           cause instanceof Error ? cause.message : "Sign-in failed. Please try again.";
         setError(message);
-        // Rethrow the original error so callers can inspect status/code (e.g. 401 vs 403).
         throw cause instanceof Error ? cause : new Error(message);
       } finally {
         setIsLoading(false);
@@ -201,12 +221,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const refreshUser = useCallback(async () => {
+    const updated = await authService.refreshUser();
+    setSession((current) => (current ? { ...current, user: updated } : current));
+    return updated;
+  }, []);
+
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user: session?.user ?? null,
       session,
+      avatarObjectUrl,
       isAuthenticated: !!session,
       isLoading,
       error,
@@ -221,10 +248,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       forgotPassword,
       updateProfile,
+      refreshUser,
       clearError,
     }),
     [
       session,
+      avatarObjectUrl,
       isLoading,
       error,
       beginLogin,
@@ -236,6 +265,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       forgotPassword,
       updateProfile,
+      refreshUser,
       clearError,
     ],
   );

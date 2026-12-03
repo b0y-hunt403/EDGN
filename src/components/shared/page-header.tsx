@@ -4,7 +4,6 @@ import { ChevronRight } from "lucide-react";
 export function PageHeader({
   eyebrow,
   title,
-  description,
   actions,
   breadcrumbs,
 }: {
@@ -38,11 +37,6 @@ export function PageHeader({
           <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#101828] sm:text-[24px]">
             {title}
           </h1>
-          {description ? (
-            <p className="mt-1 max-w-3xl text-[13px] leading-5 text-[#667085]">
-              {description}
-            </p>
-          ) : null}
         </div>
         {actions ? (
           <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>

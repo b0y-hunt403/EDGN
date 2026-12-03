@@ -29,10 +29,6 @@ import et.nlt.ngelp.testsupport.ActorContextRunner;
 import et.nlt.ngelp.testsupport.NgelpTestFixtures;
 import et.nlt.ngelp.testsupport.PostgresIntegrationTest;
 
-/**
- * Public verification disclosure rules (SRS 4.7, 7.5, AC08): privacy-safe projections only, no
- * confidential banking or unrelated transaction data.
- */
 @SpringBootTest
 @ActiveProfiles("test")
 class PublicVerificationServiceTest extends PostgresIntegrationTest {

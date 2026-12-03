@@ -11,11 +11,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Secure document metadata (SRS 4.13, 7.4, 8.5). Content bytes are held in encrypted storage; this
- * table records the object key, SHA-256 digest, size, type and access policy so integrity can be
- * verified before release or processing.
- */
 @Entity
 @Table(name = "document", indexes = {
         @Index(name = "ix_document_institution", columnList = "institution_id"),
@@ -49,11 +44,9 @@ public class Document extends TenantEntity {
     @Column(name = "size_bytes", nullable = false)
     private Long sizeBytes;
 
-    /** SHA-256 digest computed over the preserved original bytes. */
     @Column(name = "checksum", nullable = false, length = 64)
     private String checksum;
 
-    /** Encrypted storage key. Never a publicly readable URL. */
     @Column(name = "storage_key", nullable = false, length = 400)
     private String storageKey;
 
@@ -74,7 +67,6 @@ public class Document extends TenantEntity {
     private String classification = "INSTITUTIONAL_CONFIDENTIAL";
 
     public enum DocumentStatus {
-        /** Uploaded but not yet released for processing. */
         QUARANTINED,
         VALIDATED,
         REJECTED,

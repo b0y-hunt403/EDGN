@@ -19,7 +19,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Request/response contracts for the guarantee application module (SRS 4.4, 11.2). */
 public final class ApplicationApi {
 
     private ApplicationApi() {

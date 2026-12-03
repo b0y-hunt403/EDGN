@@ -9,10 +9,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Append-only dispute decision record (SRS 4.20 FR-DR-009/FR-DR-010). The original decision is never
- * modified; an appeal creates a new linked record.
- */
 @Entity
 @Table(name = "dispute_decision", indexes = {
         @Index(name = "ix_dispute_decision_case", columnList = "dispute_case_id"),

@@ -19,10 +19,6 @@ import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
 
-/**
- * Wire format conventions (SRS 6.10): ISO-8601 timestamps in UTC, {@code yyyy-MM-dd} dates, and
- * decimal monetary values serialized as strings to avoid binary floating-point loss.
- */
 @Configuration
 public class JacksonConfig {
 

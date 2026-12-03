@@ -9,7 +9,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/** Ordered, human-readable lifecycle event shown in case timelines. */
 @Entity
 @Table(name = "case_event", indexes = {
         @Index(name = "ix_case_event_object", columnList = "object_type,object_id"),

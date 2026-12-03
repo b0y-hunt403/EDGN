@@ -41,13 +41,6 @@ import et.nlt.ngelp.modules.products.domain.GuaranteeProductRepository;
 import et.nlt.ngelp.modules.products.domain.GuaranteeProductVersion;
 import et.nlt.ngelp.modules.products.domain.GuaranteeProductVersionRepository;
 
-/**
- * Guarantee application lifecycle (SRS 4.4, 4.5, 10.3).
- *
- * <p>Authority boundary: NGELP validates, routes, records and traces. It never underwrites. Approval
- * and rejection are issuer decisions and can only be recorded by the responsible issuer
- * institution through its own maker-checker-approver chain.
- */
 @Service
 public class ApplicationService {
 
@@ -82,12 +75,6 @@ public class ApplicationService {
         this.referenceGenerator = referenceGenerator;
     }
 
-    // ---------------------------------------------------------------- create / read
-
-    /**
-     * Applicant correction of a draft or returned application (SRS 4.4: authorized corrections with
-     * version history). A submitted application cannot be edited.
-     */
     @Transactional
     public GuaranteeApplication update(UUID applicationId,
             et.nlt.ngelp.modules.applications.api.ApplicationApi.UpdateApplicationRequest request) {
@@ -195,10 +182,6 @@ public class ApplicationService {
         return application;
     }
 
-    /**
-     * Party-based access: the applicant organization, the responsible issuer and authorized
-     * platform/oversight identities only. Anything else is a cross-tenant denial.
-     */
     private void assertPartyAccess(GuaranteeApplication application, AuthenticatedActor actor) {
         UUID caller = actor.institutionId();
         if (caller == null) {
@@ -216,8 +199,6 @@ public class ApplicationService {
         throw new NgelpException(ErrorCode.CROSS_TENANT_ACCESS_DENIED,
                 "The requested application belongs to a different institution");
     }
-
-    // ---------------------------------------------------------------- submit
 
     @Transactional
     public GuaranteeApplication submit(UUID applicationId) {
@@ -264,7 +245,6 @@ public class ApplicationService {
         application.setSubmittedAt(Instant.now());
         application.setSlaDueAt(Instant.now().plusSeconds(REVIEW_SLA_HOURS * 3600L));
 
-        // Issuer acknowledgement is recorded separately from issuer approval (SRS 10.3).
         application.setIssuerAcknowledgedAt(Instant.now());
 
         auditService.record(AuditActions.APPLICATION_SUBMITTED, OBJECT_TYPE, application.getId(),
@@ -272,8 +252,6 @@ public class ApplicationService {
                 Outcome.SUCCESS);
         return application;
     }
-
-    // ---------------------------------------------------------------- issuer workflow
 
     @Transactional
     public ApprovalTransitionResult startReview(UUID applicationId) {
@@ -293,10 +271,6 @@ public class ApplicationService {
         return new ApprovalTransitionResult(application, task.getId());
     }
 
-    /**
-     * Records an issuer workflow transition. Approve/reject are issuer decisions and are always
-     * performed through the approval chain so separation of duties is enforced.
-     */
     @Transactional
     public ApprovalTransitionResult decide(UUID applicationId, ApplicationStatus target, String reason,
             String issuerDecisionReference) {
@@ -320,7 +294,6 @@ public class ApplicationService {
         return new ApprovalTransitionResult(application, null);
     }
 
-    /** Opens the next maker-checker-approver stage for a submitted application. */
     @Transactional
     public UUID openStage(UUID applicationId, ApprovalStage stage, String reason) {
         AuthenticatedActor actor = authorizationService.requireActor(AuthenticatedActor.Permissions.APPLICATION_REVIEW);
@@ -388,13 +361,6 @@ public class ApplicationService {
         return application;
     }
 
-    // ---------------------------------------------------------------- validation
-
-    /**
-     * Deterministic, versioned validation of the application against the effective product rule
-     * version. Validation outcomes are proposed checks, never legal determinations reserved to the
-     * issuer (SRS 4.4, 8.15).
-     */
     @Transactional(readOnly = true)
     public ValidationOutcome validate(GuaranteeApplication application) {
         GuaranteeProductVersion version = productVersionRepository.findById(application.getProductVersionId())
@@ -431,8 +397,6 @@ public class ApplicationService {
         return new ValidationOutcome("product:" + version.getId() + "@" + version.versionLabel(),
                 issues.stream().noneMatch(ValidationIssue::blocking), List.copyOf(issues));
     }
-
-    // ---------------------------------------------------------------- helpers
 
     public record ApprovalTransitionResult(GuaranteeApplication application, UUID approvalTaskId) {
     }
@@ -541,7 +505,6 @@ public class ApplicationService {
         return value.length() <= max ? value : value.substring(0, max) + "...";
     }
 
-    /** Exposed for the read-side query service. */
     @Transactional(readOnly = true)
     public Institution issuerOf(GuaranteeApplication application) {
         return institutionRepository.findById(application.getIssuerInstitutionId()).orElse(null);

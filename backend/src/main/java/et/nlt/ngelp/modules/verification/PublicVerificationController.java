@@ -10,10 +10,6 @@ import et.nlt.ngelp.modules.registry.api.RegistryApi.PublicVerificationResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-/**
- * Public, unauthenticated guarantee verification surface (SRS 4.7). Responses are privacy-safe and
- * rate-limited by the gateway; nothing here reveals confidential banking or customer information.
- */
 @RestController
 @RequestMapping("/api/v1/public/verification")
 @Tag(name = "Public verification", description = "Privacy-safe public guarantee verification")

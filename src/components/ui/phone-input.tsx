@@ -13,26 +13,18 @@ const DIAL_OPTIONS: SelectOption[] = COUNTRY_DIAL_CODES.map((country) => ({
 export interface PhoneInputProps {
   id?: string;
   name?: string;
-  /** ISO 3166-1 alpha-2 country code selected in the dial-code menu (e.g. "ET"). */
   country: string;
   onCountryChange: (iso: string) => void;
-  /** National phone number digits, without the country dial code. */
   value: string;
   onValueChange: (value: string) => void;
   placeholder?: string;
   autoComplete?: string;
   hasError?: boolean;
-  /** "light" = default forms, "strong" = rounded login form border. */
   tone?: "light" | "strong";
   rounded?: "lg" | "full";
   describedBy?: string;
 }
 
-/**
- * Phone number field with a standard dial-code picker (flag + E.164 code) and a
- * numeric-friendly tel input. The dial-code trigger is wrapped in a fixed-width
- * container so the input always keeps its share of the row.
- */
 export function PhoneInput({
   id,
   name,

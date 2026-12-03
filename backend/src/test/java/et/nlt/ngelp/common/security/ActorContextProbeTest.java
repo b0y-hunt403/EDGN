@@ -10,7 +10,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import et.nlt.ngelp.testsupport.ActorContextRunner;
 
-/** Verifies that the test actor context is visible to the production authorization path. */
 class ActorContextProbeTest {
 
     @Test

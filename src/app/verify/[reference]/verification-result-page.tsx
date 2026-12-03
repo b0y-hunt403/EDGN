@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Public verification result for a specific reference, read from the privacy-safe public projection
- * of the NGELP API. Rendering lives in a client component so the server component page can await
- * route parameters.
- */
-
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiClient, ApiClientError } from "@/lib/api-client";

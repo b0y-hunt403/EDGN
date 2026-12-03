@@ -4,11 +4,6 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 
-/**
- * Base NGELP exception. Carries a stable {@link ErrorCode}, an optional safe caller message and
- * optional field-level validation errors. Never wrap confidential internal detail in
- * {@link #getMessage()}.
- */
 public class NgelpException extends RuntimeException {
 
     private final ErrorCode errorCode;

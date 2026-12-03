@@ -5,18 +5,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 
-/**
- * Real PostgreSQL integration-test base.
- *
- * <p>Tests run against a genuine PostgreSQL instance so that Flyway migrations, database
- * constraints, triggers (audit immutability, separation of duties, product-version immutability) and
- * tenant indexes are genuinely exercised rather than approximated by an in-memory substitute.
- *
- * <p>The container is started once for the whole test JVM and deliberately not registered with the
- * Testcontainers JUnit extension: a shared static field annotated with {@code @Container} would be
- * stopped by the extension when the first test class finishes, breaking every later class.
- * Ryuk still reaps the container when the JVM exits.
- */
 @Import({ NgelpTestFixtures.class })
 public abstract class PostgresIntegrationTest {
 

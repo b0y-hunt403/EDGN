@@ -20,6 +20,8 @@ import { IntegrationMonitor } from "@/features/admin/integration-monitor";
 import { WebhookMonitor } from "@/features/admin/webhook-monitor";
 import { AuditPage } from "@/features/admin/audit-page";
 import { AdminReportsPage } from "@/features/admin/reports-page";
+import { SupportPage, type SupportView } from "@/features/admin/support-page";
+import { FinancePage, type FinanceView } from "@/features/admin/finance-page";
 import { GuaranteeList } from "@/features/guarantees/guarantee-list";
 import { GuaranteeDetail } from "@/features/guarantees/guarantee-detail";
 import { ClaimsPage } from "@/features/common/claims-page";
@@ -37,7 +39,6 @@ import { BankBranchesPage } from "@/features/bank-admin/branches-page";
 import { ApprovalMatrixPage } from "@/features/bank-admin/approval-matrix-page";
 import { SlaRulesPage } from "@/features/bank-admin/sla-page";
 import { BankRolesPage } from "@/features/bank-admin/roles-page";
-import { BankPermissionsPage } from "@/features/bank-admin/permissions-page";
 import { GuaranteeMonitoring } from "@/features/bank-admin/monitoring-page";
 import { ClaimMonitoringPage } from "@/features/bank-admin/claim-monitoring-page";
 import { PendingActionsPage } from "@/features/bank-admin/pending-page";
@@ -103,13 +104,13 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
     if (first === "applications" && second && third === "sign") return <SignatoryFlow applicationId={second} />;
     if (second === "users") return <BankUsersPage />;
     if (second === "branches") return <BankBranchesPage />;
+    if (second === "certificates") return <BankBranchesPage initialTab="certificates" />;
     if (second === "approval-matrix") return <ApprovalMatrixPage />;
     if (second === "sla") return <SlaRulesPage />;
-    if (second === "roles") return <BankRolesPage />;
-    if (second === "permissions") return <BankPermissionsPage />;
+    if (second === "roles" || second === "permissions") return <BankRolesPage />;
     if (second === "guarantees") return <GuaranteeList portal="bank" />;
     if (second === "pending") return <PendingActionsPage />;
-    if (second === "monitoring") return <GuaranteeMonitoring />;
+    if (second === "monitoring") return <GuaranteeMonitoring portal="bank" productCode={third || undefined} />;
     if (second === "claim-monitoring") return <ClaimMonitoringPage />;
     if (first === "disputes") return <DisputesPage portal="bank" />;
     if (["collateral", "alerts", "instructions", "exposure", "history"].includes(first)) return <BankOperationsPage view={first as BankOperationsView} />;
@@ -121,8 +122,34 @@ export function WorkspaceRouter({ portal, slug }: { portal: PortalId; slug: stri
 
   if (portal === "admin") {
     if (!first) return <AdminDashboard />;
+    if (first === "support") {
+      const supportView: SupportView =
+        second === "tickets" || second === "new" || second === "onboarding" || second === "access"
+          ? second
+          : "overview";
+      return <SupportPage view={supportView} />;
+    }
+    if (first === "finance") {
+      const validFinanceViews = new Set<FinanceView>([
+        "overview",
+        "transactions",
+        "registration-fees",
+        "service-fees",
+        "processing-fees",
+        "tariffs",
+        "refunds",
+        "settlements",
+        "reconciliation",
+        "reports",
+      ]);
+      const financeView: FinanceView = validFinanceViews.has(second as FinanceView)
+        ? (second as FinanceView)
+        : "overview";
+      return <FinancePage view={financeView} />;
+    }
     if (first === "guarantees" && second) return <GuaranteeDetail portal="admin" guaranteeId={second} />;
     if (first === "guarantees") return <GuaranteeList portal="admin" />;
+    if (first === "monitoring") return <GuaranteeMonitoring portal="admin" productCode={second || undefined} />;
     if (first === "claims" && second) return <ClaimDetail claimId={second} />;
     if (first === "claims") return <ClaimsWorking monitoring />;
     if (first === "integrations") return <IntegrationMonitor />;

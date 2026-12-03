@@ -10,10 +10,6 @@ import java.util.UUID;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
-/**
- * Builds signed, Keycloak-shaped test access tokens so that authorization behaviour can be tested
- * through exactly the same code path used in production.
- */
 public final class TestTokens {
 
     private static final String ISSUER = "http://localhost:8180/realms/ngelp";
@@ -53,10 +49,6 @@ public final class TestTokens {
         return tokenFor(subject, institutionId, roles, permissions);
     }
 
-    /**
-     * Builds an authenticated token whose authorities mirror the production
-     * {@code NgelpClaimAuthoritiesConverter}, so authorization behaviour in tests matches production.
-     */
     public static JwtAuthenticationToken tokenFor(String subject, UUID institutionId, List<String> roles,
             List<String> permissions) {
         List<org.springframework.security.core.authority.SimpleGrantedAuthority> authorities =

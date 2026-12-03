@@ -8,11 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import et.nlt.ngelp.modules.registry.GuaranteeRegistryService;
 import et.nlt.ngelp.modules.registry.domain.Guarantee;
 
-/**
- * Thin seam that lets the claims module read and persist a guarantee status change without
- * depending on registry internals. Cross-module writes always go through the owning module's
- * service.
- */
 @Component
 public class GuaranteeAccess {
 

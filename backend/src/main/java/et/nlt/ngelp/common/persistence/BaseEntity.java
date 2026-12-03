@@ -10,11 +10,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.Version;
 
-/**
- * Base mapped superclass for all NGELP business records: UUID primary key, optimistic-lock version
- * and creation/update audit stamps. Append-only records extend {@link AppendOnlyEntity} instead and
- * must not expose setters for lifecycle columns.
- */
 @MappedSuperclass
 @EntityListeners(AuditStampListener.class)
 public abstract class BaseEntity {

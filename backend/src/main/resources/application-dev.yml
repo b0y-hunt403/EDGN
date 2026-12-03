@@ -1,8 +1,3 @@
-# ---------------------------------------------------------------------------
-# Local development configuration. Not for staging or production: the local
-# token issuer is enabled so the platform can be exercised without a Keycloak
-# instance, and the token secret must be supplied by the developer.
-# ---------------------------------------------------------------------------
 spring:
   flyway:
     locations: classpath:db/migration,classpath:db/seed

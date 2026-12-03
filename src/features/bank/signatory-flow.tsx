@@ -233,10 +233,7 @@ export function SignatoryFlow({ applicationId }: { applicationId: string }) {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card>
-          <CardHeader
-            title="Submit Authoritative Issuer Confirmation"
-            description="NGELP never issues guarantees on behalf of an issuer. Record the issuing bank's signed instrument reference and cryptographic digest to register in the National Guarantee Registry."
-          />
+          <CardHeader title="Submit Authoritative Issuer Confirmation" />
           <CardContent className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Issuer instrument reference" required>

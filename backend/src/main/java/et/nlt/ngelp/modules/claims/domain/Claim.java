@@ -12,13 +12,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Demand/claim against a registered guarantee instrument (SRS 4.9, 10.6).
- *
- * <p>Tenant ownership is the beneficiary institution that presents the demand. The responsible issuer
- * is recorded separately and remains the only party that may examine and decide the claim. NGELP
- * never executes payment; it records issuer-reported payment and settlement status.
- */
 @Entity
 @Table(name = "claim", indexes = {
         @Index(name = "ux_claim_reference", columnList = "reference", unique = true),
@@ -38,7 +31,6 @@ public class Claim extends TenantEntity {
     @Column(name = "guarantee_reference", nullable = false, length = 60)
     private String guaranteeReference;
 
-    /** The specific instrument version the demand is presented against. */
     @Column(name = "guarantee_version_number", nullable = false)
     private Integer guaranteeVersionNumber;
 

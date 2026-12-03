@@ -12,11 +12,6 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-/**
- * Relationship between a guarantee and another instrument (primary guarantee, counter-guarantee,
- * advised guarantee). Each linked instrument keeps its own independent lifecycle and is registered as
- * a separate record (SRS 4.3, 5.11, 7.1).
- */
 @Entity
 @Table(name = "guarantee_relationship",
         uniqueConstraints = @UniqueConstraint(name = "ux_guarantee_relationship",
@@ -37,7 +32,6 @@ public class GuaranteeRelationship extends TenantEntity {
     @Column(name = "relationship_type", nullable = false, length = 30)
     private RelationshipType relationshipType;
 
-    /** Always true: linked instruments are legally independent and are never merged. */
     @Column(name = "independent_instrument", nullable = false)
     private boolean independentInstrument = true;
 
@@ -48,11 +42,8 @@ public class GuaranteeRelationship extends TenantEntity {
     private String notes;
 
     public enum RelationshipType {
-        /** This instrument is backed by the related counter-guarantee. */
         COUNTER_GUARANTEE,
-        /** This instrument is the counter-guarantee backing the related primary guarantee. */
         PRIMARY,
-        /** Foreign-bank guarantee received through an advising bank. */
         ADVISED
     }
 

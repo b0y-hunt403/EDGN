@@ -3,10 +3,6 @@ package et.nlt.ngelp.modules.institutions;
 import et.nlt.ngelp.common.security.AuthenticatedActor;
 import et.nlt.ngelp.common.security.AuthorizationService;
 
-/**
- * Resolves the acting identity for institution management operations. Management requires either the
- * institution-management permission or an authorized platform operator mandate.
- */
 final class AuthorizationSupport {
 
     private AuthorizationSupport() {

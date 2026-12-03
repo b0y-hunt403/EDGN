@@ -6,7 +6,6 @@ import java.util.Set;
 
 import et.nlt.ngelp.common.error.NgelpException;
 
-/** Configurable dispute workflow transitions (SRS 4.20, 12.7.1). */
 public final class DisputeTransitions {
 
     private static final Map<DisputeStatus, Set<DisputeStatus>> ALLOWED = Map.ofEntries(

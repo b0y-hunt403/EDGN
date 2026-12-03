@@ -1,12 +1,5 @@
 "use client";
 
-/*
- * Frontend portal-role guard.
- *
- * Prevents an authenticated identity from opening the wrong portal. The authoritative RBAC check
- * is enforced by the NestJS API on every request, not by this component.
- */
-
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useAuth } from "@/store/auth-store";
@@ -16,7 +9,7 @@ const PORTAL_ROLES: Record<string, string[]> = {
   applicant: ["applicant"],
   beneficiary: ["beneficiary"],
   bank: ["bank-admin", "bank-maker", "bank-checker", "bank-approver"],
-  admin: ["super-admin", "regulator"],
+  admin: ["super-admin", "regulator", "support", "finance"],
 };
 
 export function RoleGuard({ children }: { children: ReactNode }) {

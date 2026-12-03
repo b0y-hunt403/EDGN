@@ -27,13 +27,6 @@ import et.nlt.ngelp.modules.disputes.domain.DisputeTransitions;
 import et.nlt.ngelp.modules.registry.GuaranteeRegistryService;
 import et.nlt.ngelp.modules.registry.domain.Guarantee;
 
-/**
- * Guarantee-linked dispute case management (SRS 4.20, 7.1.2, 9.6.1, 12.7.1).
- *
- * <p>A dispute is a controlled case-management workflow layered on top of an existing transaction.
- * It records decisions and required actions; it never modifies, deletes or overwrites the underlying
- * guarantee, claim, payment or settlement record, and it never confers issuer authority.
- */
 @Service
 public class DisputeService {
 
@@ -140,10 +133,6 @@ public class DisputeService {
         return saved;
     }
 
-    /**
-     * Records an authorized decision. Separation of duties is enforced: the initiator of the case may
-     * not decide it. The decision is append-only and never mutates the underlying guarantee.
-     */
     @Transactional
     public DisputeDecision decide(UUID disputeId, String decision, String reason, String applicablePolicy,
             String responsibleParty, String requiredAction, BigDecimal amountAffected, boolean finalDecision) {
@@ -192,7 +181,6 @@ public class DisputeService {
         return saved;
     }
 
-    /** Appeal against an earlier decision. The original decision is never modified. */
     @Transactional
     public DisputeDecision appeal(UUID disputeId, UUID originalDecisionId, String reason,
             BigDecimal amountAffected) {

@@ -12,14 +12,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Tenant root. Every other institution-scoped record references this row, which makes the tenant
- * boundary explicit and enforceable (SRS 2.5, 9.3).
- *
- * <p>This table is intentionally NOT a {@link et.nlt.ngelp.common.persistence.TenantEntity}: an
- * institution is itself a tenant, so it must be creatable by a platform operator or by self-service
- * registration before it has any users.
- */
 @Entity
 @Table(name = "institution", indexes = {
         @Index(name = "ux_institution_code", columnList = "code", unique = true),
@@ -45,11 +37,9 @@ public class Institution extends BaseEntity {
     @Column(name = "status", nullable = false, length = 30)
     private InstitutionStatus status = InstitutionStatus.DRAFT;
 
-    /** Tax identification number / registration number as issued by the competent authority. */
     @Column(name = "registration_number", length = 80)
     private String registrationNumber;
 
-    /** Authorised licence or certificate reference supporting issuance authority. */
     @Column(name = "licence_reference", length = 120)
     private String licenceReference;
 
@@ -74,7 +64,6 @@ public class Institution extends BaseEntity {
     @Column(name = "contact_phone", length = 40)
     private String contactPhone;
 
-    /** Integration base endpoint. Only ever populated for certified sandbox/production adapters. */
     @Column(name = "integration_base_url", length = 400)
     private String integrationBaseUrl;
 

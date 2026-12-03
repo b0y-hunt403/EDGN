@@ -37,7 +37,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Institutional registration and onboarding (SRS 4.2, WP-016). */
 @RestController
 @RequestMapping("/api/v1/institutions")
 @Tag(name = "Institutions", description = "Institutional registration, onboarding and activation")

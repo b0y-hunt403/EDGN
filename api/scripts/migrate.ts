@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Pool } from "pg";
-import { buildPgSslOption } from "../src/database";
+import { buildPgSslOption, normalizePgConnectionString } from "../src/database";
 
 export async function runMigrations(pool: Pool): Promise<string[]> {
   const migrationsDir = join(__dirname, "..", "sql", "migrations");
@@ -34,7 +34,6 @@ export async function runMigrations(pool: Pool): Promise<string[]> {
       if (existing.rows[0].checksum === checksum) {
         continue;
       }
-      // Re-apply idempotent DDL when a migration file has additive updates in dev
     }
 
     const client = await pool.connect();
@@ -66,8 +65,9 @@ if (require.main === module) {
     process.exit(1);
   }
   const pool = new Pool({
-    connectionString,
+    connectionString: normalizePgConnectionString(connectionString),
     ssl: buildPgSslOption(connectionString),
+    connectionTimeoutMillis: 30_000,
   });
   runMigrations(pool)
     .then(async (applied) => {

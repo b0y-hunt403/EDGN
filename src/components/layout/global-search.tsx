@@ -89,7 +89,6 @@ export function GlobalSearch() {
         open={open}
         onClose={() => setOpen(false)}
         title="Search NGELP"
-        description="Search the demonstration registry and active workflow."
         size="lg"
       >
         <div className="relative">

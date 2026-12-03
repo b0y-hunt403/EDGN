@@ -6,10 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/store/auth-store";
 import { authService } from "@/services/auth.service";
 
-/**
- * OIDC authorization-code callback. Exchanges the authorization code for tokens using PKCE and
- * routes the user to the portal home for their roles.
- */
 export default function AuthCallbackPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -71,7 +67,12 @@ function portalFor(roleId: string): string {
     case "bank-checker":
     case "bank-approver":
       return "/bank";
+    case "support":
+      return "/admin/support";
+    case "finance":
+      return "/admin/finance";
     case "super-admin":
+    case "regulator":
       return "/admin";
     default:
       return "/applicant";

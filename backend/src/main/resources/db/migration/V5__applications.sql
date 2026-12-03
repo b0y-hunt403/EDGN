@@ -1,9 +1,3 @@
--- ---------------------------------------------------------------------------
--- V5: guarantee applications. Tenant ownership is the applicant organization;
--- the responsible issuer and the beneficiary are recorded separately so that
--- party-based authorization can be enforced (SRS 4.4, 9.3).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE guarantee_application (
   id                              UUID PRIMARY KEY,
   reference                       VARCHAR(60)  NOT NULL,
@@ -54,8 +48,6 @@ CREATE TABLE guarantee_application (
   CONSTRAINT ux_application_reference UNIQUE (reference),
   CONSTRAINT ck_application_amount_positive CHECK (amount > 0),
   CONSTRAINT ck_application_currency CHECK (currency ~ '^[A-Z]{3}$'),
-  -- A draft may legitimately be incomplete; date consistency is enforced by the versioned
-  -- application validation at submission, not by the storage layer.
   CONSTRAINT ck_application_dates CHECK (
       status IN ('DRAFT','RETURNED') OR requested_expiry_date > requested_effective_date),
   CONSTRAINT ck_application_status CHECK (status IN (
@@ -68,9 +60,6 @@ CREATE INDEX ix_application_beneficiary ON guarantee_application(beneficiary_ins
 CREATE INDEX ix_application_status ON guarantee_application(status);
 CREATE INDEX ix_application_submitted ON guarantee_application(submitted_at);
 
--- Configurable duplicate prevention across an issuer's open applications.
--- Duplicate prevention applies from the moment an application is actually submitted to an issuer;
--- several drafts may share a reference while the applicant is still editing.
 CREATE UNIQUE INDEX ux_application_issuer_external_reference
   ON guarantee_application(issuer_institution_id, external_reference)
   WHERE external_reference IS NOT NULL

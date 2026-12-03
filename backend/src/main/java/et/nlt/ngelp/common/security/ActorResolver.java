@@ -13,21 +13,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import et.nlt.ngelp.common.error.ErrorCode;
 import et.nlt.ngelp.common.error.NgelpException;
 
-/**
- * Resolves the {@link AuthenticatedActor} from the validated authentication context.
- *
- * <p>Claim contract (agreed with the Keycloak realm/client mappers):
- * <ul>
- * <li>{@code sub} - user or service identifier</li>
- * <li>{@code preferred_username} / {@code email}</li>
- * <li>{@code institution_id} - UUID of the owning institution for institution-scoped identities</li>
- * <li>{@code realm_access.roles} - platform role names</li>
- * <li>{@code resource_access.ngelp.roles} - institution-scoped role names</li>
- * <li>{@code permissions} - granted {@code module:action} authorities</li>
- * <li>{@code azp} / {@code client_id} - calling client</li>
- * <li>{@code jti} - token identifier</li>
- * </ul>
- */
 public final class ActorResolver {
 
     private ActorResolver() {
@@ -52,7 +37,6 @@ public final class ActorResolver {
         if (authentication.getPrincipal() instanceof Jwt jwt) {
             return fromJwt(new JwtAuthenticationToken(jwt));
         }
-        // Fallback used by Spring Security test support (TestingAuthenticationToken).
         Set<String> authorities = new LinkedHashSet<>();
         authentication.getAuthorities().forEach(a -> authorities.add(a.getAuthority()));
         return new AuthenticatedActor(authentication.getName(), null, null, Set.of(), authorities, null, null);

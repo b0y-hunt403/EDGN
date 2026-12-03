@@ -34,14 +34,6 @@ import et.nlt.ngelp.modules.audit.AuditService.Outcome;
 import et.nlt.ngelp.modules.documents.domain.Document;
 import et.nlt.ngelp.modules.documents.domain.DocumentRepository;
 
-/**
- * Secure document storage with checksum verification (SRS 4.13, 8.5, AC08).
- *
- * <p>Uploads enter quarantine, are validated for type/size, stored outside the public web root and
- * fingerprinted with SHA-256 over the preserved original bytes. Retrieval is always authorized and
- * audited. The local filesystem store is the development default; the interface is intentionally
- * narrow so an encrypted object store can replace it without changing business logic.
- */
 @Service
 public class DocumentService {
 
@@ -117,7 +109,6 @@ public class DocumentService {
         document.setStorageKey(storageKey);
         document.setUploadedBy(actor.subject());
         document.setClassification(classification == null ? "INSTITUTIONAL_CONFIDENTIAL" : classification);
-        // Staged in quarantine until validation promotes it.
         document.setStatus(Document.DocumentStatus.QUARANTINED);
         Document saved = repository.save(document);
 
@@ -142,7 +133,6 @@ public class DocumentService {
         return repository.findByObjectTypeAndObjectIdOrderByCreatedAtAsc(objectType, String.valueOf(objectId));
     }
 
-    /** Verified retrieval. The digest is re-checked before the bytes are served. */
     @Transactional
     public DownloadedDocument download(UUID documentId, boolean institutionBound) {
         AuthenticatedActor actor = authorizationService.requireActor(AuthenticatedActor.Permissions.DOCUMENT_READ);
@@ -179,7 +169,6 @@ public class DocumentService {
         return new DownloadedDocument(document.getFileName(), document.getContentType(), path);
     }
 
-    /** Returns stored content plus the recorded digest for signature/integrity verification. */
     @Transactional(readOnly = true)
     public String checksumOf(UUID documentId) {
         return repository.findById(documentId).map(Document::getChecksum).orElse(null);

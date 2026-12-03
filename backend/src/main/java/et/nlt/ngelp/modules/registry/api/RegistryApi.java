@@ -20,7 +20,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Registry and lifecycle contracts (SRS 4.6, 4.7, 4.8, 4.10, 7.1.1). */
 public final class RegistryApi {
 
     private RegistryApi() {

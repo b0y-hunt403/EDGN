@@ -13,11 +13,6 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-/**
- * Immutable signed instrument version (SRS 7.1, 7.2). Each legally relevant instrument and amendment
- * is a separately identifiable version linked to the parent instrument; prior versions are never
- * rewritten or removed.
- */
 @Entity
 @Table(name = "guarantee_version",
         uniqueConstraints = @UniqueConstraint(name = "ux_guarantee_version",

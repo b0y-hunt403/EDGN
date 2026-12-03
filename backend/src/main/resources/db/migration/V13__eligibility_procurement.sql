@@ -1,12 +1,3 @@
--- ---------------------------------------------------------------------------
--- V13: supplier debarment / eligibility registry and procurement references
--- (SRS 4.21, 4.22, 7.1.3, 7.1.4).
---
--- NGELP never originates a debarment. Records are only ever synchronised from an
--- approved authoritative source (FPPA/e-GP, World Bank, AfDB) through a trusted
--- adapter, and every source payload, timestamp and hash is retained.
--- ---------------------------------------------------------------------------
-
 CREATE TABLE debarment_source (
   id                UUID PRIMARY KEY,
   code              VARCHAR(60)  NOT NULL,
@@ -87,7 +78,6 @@ CREATE INDEX ix_debarment_status ON debarment_record(status);
 CREATE TRIGGER trg_debarment_record_touch BEFORE INSERT ON debarment_record
   FOR EACH ROW EXECUTE FUNCTION ngep_touch_audit();
 
--- Authoritative source records are append-only: corrections create a new version.
 CREATE TRIGGER trg_debarment_record_immutable BEFORE UPDATE OR DELETE ON debarment_record
   FOR EACH ROW EXECUTE FUNCTION ngep_reject_immutable_change();
 

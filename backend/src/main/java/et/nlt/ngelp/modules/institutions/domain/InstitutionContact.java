@@ -11,10 +11,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Authorized institutional contact / representative (SRS 4.2). Stores business contact attributes
- * only; no credential material is held here (identity is owned by Keycloak).
- */
 @Entity
 @Table(name = "institution_contact", indexes = {
         @Index(name = "ix_institution_contact_institution", columnList = "institution_id"),

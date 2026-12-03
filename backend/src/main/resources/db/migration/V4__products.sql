@@ -1,8 +1,3 @@
--- ---------------------------------------------------------------------------
--- V4: configurable guarantee product catalogue with versioned, effective-dated
--- rule payloads (SRS 4.3, 5.1-5.12).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE guarantee_product (
   id               UUID PRIMARY KEY,
   code             VARCHAR(60)  NOT NULL,
@@ -61,7 +56,6 @@ CREATE INDEX ix_product_version_effective ON guarantee_product_version(effective
 CREATE TRIGGER trg_product_version_touch BEFORE INSERT ON guarantee_product_version
   FOR EACH ROW EXECUTE FUNCTION ngep_touch_audit();
 
--- A product version is immutable once published: only retirement is permitted.
 CREATE OR REPLACE FUNCTION ngep_block_published_version_change() RETURNS TRIGGER AS $$
 BEGIN
   IF OLD.status = 'PUBLISHED'

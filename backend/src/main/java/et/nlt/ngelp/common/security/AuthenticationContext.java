@@ -3,7 +3,6 @@ package et.nlt.ngelp.common.security;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/** Convenience accessor for the trusted authenticated actor. */
 public final class AuthenticationContext {
 
     private AuthenticationContext() {

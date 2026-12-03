@@ -17,10 +17,6 @@ export const LEGAL_HOLD_STATUSES = {
 export type LegalHoldStatus =
   (typeof LEGAL_HOLD_STATUSES)[keyof typeof LEGAL_HOLD_STATUSES];
 
-/**
- * A hold blocks release/deletion only once it is legally effective. A draft or a hold
- * awaiting approval is recorded but is not yet a legal restriction.
- */
 export const BLOCKING_HOLD_STATUSES = [
   "ACTIVE",
   "UNDER_REVIEW",
@@ -175,7 +171,6 @@ export function assertDisputeTransition(current: string, target: string): void {
   }
 }
 
-/** Judicial referral requires an authorised issuer/platform decision, never an automatic one. */
 export function assertCourtReferralAllowed(input: {
   currentStatus: string;
   judicialCaseId?: string | null;

@@ -13,24 +13,10 @@ import org.springframework.data.repository.NoRepositoryBean;
 
 import jakarta.persistence.criteria.Predicate;
 
-/**
- * Base repository that can compose a mandatory tenant predicate.
- *
- * <p>Application services must always read tenant-owned data through one of the
- * {@code *ByTenant} methods, or an explicit criteria predicate that includes the same scope.
- * Convenience overloads make it impossible to read tenant data without stating the institution
- * scope.
- */
 @NoRepositoryBean
 public interface TenantAwareRepository<T extends TenantEntity>
         extends JpaRepository<T, UUID>, JpaSpecificationExecutor<T> {
 
-    /**
-     * Applies the tenant scope to an existing specification.
-     *
-     * @param specification caller filter, may be {@code null}
-     * @param tenantId      institution whose data may be returned
-     */
     default Specification<T> inTenant(UUID tenantId, Specification<T> specification) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>(2);
@@ -57,10 +43,6 @@ public interface TenantAwareRepository<T extends TenantEntity>
         return count(inTenant(tenantId, specification));
     }
 
-    /**
-     * Loads a record by id restricted to {@code tenantId}. Returns {@code null} when the record does
-     * not exist or belongs to another institution, so existence is never leaked across tenants.
-     */
     default T findOneByTenant(UUID tenantId, UUID id) {
         if (id == null || tenantId == null) {
             return null;

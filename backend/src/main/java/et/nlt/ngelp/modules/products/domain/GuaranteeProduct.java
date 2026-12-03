@@ -12,7 +12,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/** Stable guarantee product identity. Rules live on {@link GuaranteeProductVersion}. */
 @Entity
 @Table(name = "guarantee_product", indexes = {
         @Index(name = "ux_guarantee_product_code", columnList = "code", unique = true),

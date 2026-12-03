@@ -12,13 +12,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Guarantee-linked dispute case (SRS 4.20, 7.1.2).
- *
- * <p>Tenant ownership is the institution that owns the case file. The linked guarantee, claim,
- * contract and procurement references are recorded for traceability only; a dispute never mutates
- * those authoritative records.
- */
 @Entity
 @Table(name = "dispute_case", indexes = {
         @Index(name = "ux_dispute_case_reference", columnList = "case_number", unique = true),

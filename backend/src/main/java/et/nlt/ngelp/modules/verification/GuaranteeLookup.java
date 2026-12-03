@@ -5,7 +5,6 @@ import org.springframework.stereotype.Component;
 import et.nlt.ngelp.modules.registry.GuaranteeRegistryService;
 import et.nlt.ngelp.modules.registry.domain.Guarantee;
 
-/** Narrow lookup seam so the verification module does not depend on registry internals. */
 @Component
 public class GuaranteeLookup {
 

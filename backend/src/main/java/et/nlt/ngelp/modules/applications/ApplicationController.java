@@ -33,12 +33,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-/**
- * Guarantee application API (SRS 4.4, 4.5, 10.3, WP-021).
- *
- * <p>Every mutating endpoint requires an {@code Idempotency-Key} so that a retried submission can
- * never create a duplicate application or a duplicate issuer routing.
- */
 @RestController
 @RequestMapping("/api/v1/applications")
 @Tag(name = "Applications", description = "Guarantee application lifecycle and issuer review workflow")

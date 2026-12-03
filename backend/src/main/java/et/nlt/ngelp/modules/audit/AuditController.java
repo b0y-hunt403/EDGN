@@ -27,10 +27,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.persistence.criteria.Predicate;
 
-/**
- * Authorized audit search and evidence retrieval (SRS 4.15, 9.6, WP-034). Access to audit evidence is
- * itself audited.
- */
 @RestController
 @RequestMapping("/api/v1/audit")
 @Tag(name = "Audit", description = "Immutable audit trail search and integrity verification")
@@ -66,7 +62,6 @@ public class AuditController {
         Specification<AuditEvent> spec = (root, query, cb) -> {
             List<Predicate> predicates = new java.util.ArrayList<>();
             if (!allowedInstitutions.isEmpty()) {
-                // Institution-scoped reader: tenant predicate is mandatory.
                 predicates.add(root.get("institutionId").in(allowedInstitutions));
             }
             if (action != null && !action.isBlank()) {

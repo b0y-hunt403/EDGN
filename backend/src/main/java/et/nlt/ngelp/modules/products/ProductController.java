@@ -26,13 +26,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/**
- * Configurable guarantee product catalogue (SRS 4.3, 5.1-5.12, WP-019).
- *
- * <p>Legal terms, amounts, eligibility and approval paths are versioned configuration. Nothing in this
- * controller invents a legal requirement: a product version is only usable once a versioned rule set
- * with a recorded legal source has been published.
- */
 @RestController
 @RequestMapping("/api/v1/products")
 @Tag(name = "Guarantee products", description = "Configurable, versioned guarantee product catalogue")

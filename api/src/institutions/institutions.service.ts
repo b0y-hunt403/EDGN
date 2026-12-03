@@ -102,7 +102,6 @@ export class InstitutionsService {
     return targetId;
   }
 
-  /** Public self-service institution registration. Always created PENDING_VERIFICATION. */
   async register(input: CreateInstitutionDto, correlationId?: string) {
     const code =
       input.code?.trim().toUpperCase() ||
@@ -229,9 +228,6 @@ export class InstitutionsService {
         client,
       );
 
-      // Local demo convenience (DEMO_AUTO_ACTIVATE=true): activate the institution and its
-      // administrator inside the same transaction so the new account can sign in immediately.
-      // Production deployments leave the flag unset and keep the operator approval workflow.
       const demoAutoActivate = ["true", "1", "yes"].includes(
         String(this.config.get("DEMO_AUTO_ACTIVATE") ?? "").toLowerCase(),
       );
@@ -315,7 +311,6 @@ export class InstitutionsService {
     }
   }
 
-  /** Platform Operator controlled institution onboarding creation. */
   async onboardByOperator(
     actor: NgelpPrincipal,
     input: PlatformOnboardInstitutionDto,
@@ -555,7 +550,7 @@ export class InstitutionsService {
       });
     }
 
-    const [events, products, branches] = await Promise.all([
+    const [events, products, branches, administrators] = await Promise.all([
       this.pool.query(
         `SELECT * FROM institution_onboarding_event WHERE institution_id = $1 ORDER BY created_at DESC`,
         [inst.id],
@@ -572,10 +567,27 @@ export class InstitutionsService {
         `SELECT * FROM institution_branch WHERE institution_id = $1 ORDER BY name ASC`,
         [inst.id],
       ),
+      this.pool.query(
+        `SELECT u.id, u.full_name, u.email, u.role_code, u.job_title, u.phone,
+                u.status, ub.branch_id, ub.branch_name
+         FROM platform_user u
+         LEFT JOIN LATERAL (
+           SELECT bm.branch_id, b.name AS branch_name
+           FROM branch_membership bm
+           JOIN institution_branch b ON b.id = bm.branch_id
+           WHERE bm.user_id = u.id AND bm.status = 'ACTIVE'
+           ORDER BY bm.is_primary DESC, bm.created_at ASC
+           LIMIT 1
+         ) ub ON TRUE
+         WHERE u.institution_id = $1 AND u.role_code IN ('INSTITUTION_ADMIN','BRANCH_MANAGER')
+         ORDER BY u.full_name ASC`,
+        [inst.id],
+      ),
     ]);
 
     return {
       ...inst,
+      administrators: administrators.rows,
       onboardingEvents: events.rows,
       products: products.rows,
       branches: branches.rows,
@@ -594,6 +606,17 @@ export class InstitutionsService {
         detail: "Only an Institution Administrator or Platform Operator may update institution profile.",
       });
     }
+    let safeLogoUrl: string | null = null;
+    if (input.logoUrl !== undefined && input.logoUrl.trim()) {
+      const trimmedLogo = input.logoUrl.trim();
+      if (!/^(\/|https?:\/\/)/i.test(trimmedLogo)) {
+        throw new BadRequestException({
+          code: "INVALID_LOGO_URL",
+          detail: "Logo URL must be a relative path or http(s) URL.",
+        });
+      }
+      safeLogoUrl = trimmedLogo.slice(0, 500);
+    }
     const { rows } = await this.pool.query(
       `UPDATE institution
        SET trading_name = COALESCE($2, trading_name),
@@ -603,6 +626,7 @@ export class InstitutionsService {
            city = COALESCE($6, city),
            address = COALESCE($7, address),
            data_sharing_scope = COALESCE($8, data_sharing_scope),
+           logo_url = COALESCE($9, logo_url),
            updated_at = now()
        WHERE id = $1
        RETURNING *`,
@@ -615,6 +639,7 @@ export class InstitutionsService {
         input.city?.trim() ?? null,
         input.address?.trim() ?? null,
         actor.role === "PLATFORM_OPERATOR" ? (input.dataSharingScope ?? null) : null,
+        safeLogoUrl,
       ],
     );
     if (!rows[0]) {
@@ -888,7 +913,6 @@ export class InstitutionsService {
       }
     }
 
-    // For active ISSUERs without explicitly configured product rows yet, seed BID_GUARANTEE eligibility if requested explicitly later
     await this.notifications.emitForInstitution(
       inst.id,
       {
@@ -977,10 +1001,6 @@ export class InstitutionsService {
       productName: product.name,
     };
   }
-
-  // ---------------------------------------------------------------------------
-  // Users, Invitations, Roles & Permissions
-  // ---------------------------------------------------------------------------
 
   async listInstitutionUsers(actor: NgelpPrincipal, requestedInstitutionId?: string) {
     const isGlobal = actor.role === "PLATFORM_OPERATOR" || actor.role === "REGULATOR";
@@ -1469,10 +1489,6 @@ export class InstitutionsService {
     return { content: rows, totalElements: rows.length };
   }
 
-  // ---------------------------------------------------------------------------
-  // Branches & Branch Memberships
-  // ---------------------------------------------------------------------------
-
   async listBranches(actor: NgelpPrincipal, requestedInstitutionId?: string) {
     const isGlobal = actor.role === "PLATFORM_OPERATOR" || actor.role === "REGULATOR";
     if (requestedInstitutionId && !isGlobal && requestedInstitutionId !== actor.institutionId) {
@@ -1683,10 +1699,6 @@ export class InstitutionsService {
     }
     return branch;
   }
-
-  // ---------------------------------------------------------------------------
-  // Delegations, Approval Matrices & SLA Rules
-  // ---------------------------------------------------------------------------
 
   async listDelegations(actor: NgelpPrincipal, requestedInstitutionId?: string) {
     const targetInstId = this.resolveTargetInstitution(actor, requestedInstitutionId, true);

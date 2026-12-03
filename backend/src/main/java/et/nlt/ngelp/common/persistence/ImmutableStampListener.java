@@ -5,7 +5,6 @@ import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.PrePersist;
 
-/** Stamps creation time and correlation id for append-only records. */
 public class ImmutableStampListener {
 
     @PrePersist

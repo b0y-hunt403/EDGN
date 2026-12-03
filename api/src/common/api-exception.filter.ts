@@ -15,10 +15,6 @@ interface ErrorBody {
   fieldErrors?: unknown;
 }
 
-/**
- * Normalizes every error onto the NGELP API contract used by the web client:
- * { code, title, status, detail, path, timestamp, correlationId, fieldErrors }.
- */
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -53,7 +49,6 @@ export class ApiExceptionFilter implements ExceptionFilter {
         if (parsed.fieldErrors) fieldErrors = parsed.fieldErrors;
       }
     } else if (exception instanceof Error) {
-      // Server-side detail is logged, never returned to the caller.
       console.error("[ngelp-api]", exception);
     }
 

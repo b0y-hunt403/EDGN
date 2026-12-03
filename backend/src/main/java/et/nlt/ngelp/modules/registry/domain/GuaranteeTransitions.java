@@ -6,15 +6,9 @@ import java.util.Set;
 
 import et.nlt.ngelp.common.error.NgelpException;
 
-/**
- * Guarantee status machine. Transitions are explicit and centrally reviewable; every state change
- * requires an authorized issuer or platform action with audit evidence (SRS 4.17, 10.5, 10.7).
- */
 public final class GuaranteeTransitions {
 
     private static final Map<GuaranteeStatus, Set<GuaranteeStatus>> ALLOWED = Map.ofEntries(
-            // An instrument issued today can still be amended, extended, claimed or released before its
-            // effective date, so those transitions are permitted directly from ISSUED.
             Map.entry(GuaranteeStatus.ISSUED, EnumSet.of(GuaranteeStatus.ACTIVE, GuaranteeStatus.AMENDED,
                     GuaranteeStatus.EXTENDED, GuaranteeStatus.UNDER_CLAIM, GuaranteeStatus.RELEASE_REQUESTED,
                     GuaranteeStatus.EXPIRED, GuaranteeStatus.DISCHARGED, GuaranteeStatus.CANCELLED,
@@ -60,7 +54,6 @@ public final class GuaranteeTransitions {
         return ALLOWED.getOrDefault(status, Set.of()).isEmpty();
     }
 
-    /** True when the instrument has passed its calendar expiry date. */
     public static boolean isExpired(GuaranteeStatus status) {
         return status == GuaranteeStatus.EXPIRED || status == GuaranteeStatus.DISCHARGED
                 || status == GuaranteeStatus.CLOSED || status == GuaranteeStatus.CANCELLED;

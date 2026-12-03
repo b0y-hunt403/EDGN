@@ -25,13 +25,6 @@ import et.nlt.ngelp.modules.registry.domain.GuaranteeStatusHistory;
 import et.nlt.ngelp.modules.registry.domain.GuaranteeVersion;
 import jakarta.persistence.criteria.Predicate;
 
-/**
- * Institution-scoped registry search and response mapping (SRS 4.14, 9.3).
- *
- * <p>Results are always restricted to guarantees where the caller is the issuer, the applicant or the
- * beneficiary. Aggregates are computed on the same filtered set, so a cross-tenant total can never be
- * inferred from a dashboard metric.
- */
 @Service
 public class GuaranteeQueryService {
 
@@ -126,10 +119,6 @@ public class GuaranteeQueryService {
                 toCaseEvents(timeline), null);
     }
 
-    /**
-     * Signed versions are append-only, so "current" is derived from the guarantee's authoritative
-     * {@code current_version} rather than from a mutable flag on the historical row.
-     */
     public List<GuaranteeVersionResponse> toVersionResponses(List<GuaranteeVersion> versions,
             Integer currentVersionNumber) {
         return versions.stream()

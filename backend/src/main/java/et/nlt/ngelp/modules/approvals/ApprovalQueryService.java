@@ -20,7 +20,6 @@ import et.nlt.ngelp.modules.approvals.domain.ApprovalTaskStatus;
 import et.nlt.ngelp.modules.approvals.domain.ApprovalTaskType;
 import jakarta.persistence.criteria.Predicate;
 
-/** Institution-scoped approval queue search (SRS 9.3). */
 @Service
 public class ApprovalQueryService {
 

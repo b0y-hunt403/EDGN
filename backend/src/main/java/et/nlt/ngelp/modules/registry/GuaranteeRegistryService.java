@@ -44,14 +44,6 @@ import et.nlt.ngelp.modules.registry.domain.GuaranteeVersion;
 import et.nlt.ngelp.modules.registry.domain.GuaranteeVersionRepository;
 import et.nlt.ngelp.modules.registry.domain.RegistryState;
 
-/**
- * National guarantee registry and instrument lifecycle (SRS 4.6, 4.7, 4.8, 4.10, 7.2, 10.3, 10.5, 10.7).
- *
- * <p>Authority boundary: NGELP assigns the registry reference, stores the structured record and
- * verifies integrity. Issuance, amendments, extensions, release and discharge are recorded only from
- * an authorized issuer action. NGELP never reduces, extends or discharges an obligation on the basis
- * of an external project, payment or procurement signal.
- */
 @Service
 public class GuaranteeRegistryService {
 
@@ -85,19 +77,12 @@ public class GuaranteeRegistryService {
         this.referenceGenerator = referenceGenerator;
     }
 
-    // ---------------------------------------------------------------- issuance
-
-    /**
-     * Registers an issuer-confirmed issuance. Requires an application that has already passed the
-     * issuer's maker-checker-approver chain and reached {@link ApplicationStatus#APPROVED}.
-     */
     @Transactional
     public Guarantee issue(IssueGuaranteeRequest request) {
         AuthenticatedActor actor = authorizationService.requireActor(AuthenticatedActor.Permissions.GUARANTEE_ISSUE);
         GuaranteeApplication application = applicationRepository.findById(request.applicationId())
                 .orElseThrow(() -> NgelpException.notFound("Application not found"));
 
-        // Issuer authority: only the responsible issuer may confirm issuance.
         if (actor.institutionId() == null || !actor.institutionId().equals(application.getIssuerInstitutionId())) {
             throw new NgelpException(ErrorCode.ISSUER_AUTHORITY_REQUIRED,
                     "Only the responsible issuer institution may confirm issuance");
@@ -106,7 +91,6 @@ public class GuaranteeRegistryService {
             throw NgelpException.invalidTransition(
                     "Issuance requires an approved application (current: " + application.getStatus() + ")");
         }
-        // Duplicate-registration guard (SRS 7.2, 4.18).
         List<Guarantee> existing = guaranteeRepository.findByIssuerReference(actor.institutionId(),
                 request.issuerGuaranteeNumber());
         if (!existing.isEmpty()) {
@@ -192,7 +176,6 @@ public class GuaranteeRegistryService {
         appendHistory(saved, null, GuaranteeStatus.ISSUED, "ISSUER_CONFIRMATION", actor.subject(),
                 "Issuer-confirmed issuance", saved.getProductVersionLabel());
 
-        // The application is only marked ISSUED now that the instrument is actually registered.
         ApplicationTransitions.assertAllowed(application.getStatus(), ApplicationStatus.ISSUED);
         application.setStatus(ApplicationStatus.ISSUED);
         applicationRepository.save(application);
@@ -205,8 +188,6 @@ public class GuaranteeRegistryService {
         return saved;
     }
 
-    // ---------------------------------------------------------------- amendment / extension
-
     @Transactional
     public Guarantee amend(UUID guaranteeId, AmendGuaranteeRequest request) {
         AuthenticatedActor actor = authorizationService.requireActor(AuthenticatedActor.Permissions.GUARANTEE_ADMINISTER);
@@ -217,7 +198,6 @@ public class GuaranteeRegistryService {
                     "A " + guarantee.getStatus() + " guarantee cannot be amended");
         }
         if (request.newAmount().compareTo(guarantee.getOutstandingAmount()) > 0) {
-            // Increasing the guaranteed amount is a new instrument, not an amendment of this one.
             throw new NgelpException(ErrorCode.VALIDATION_FAILED,
                     "An amendment may not increase the guaranteed amount; raise a new guarantee request");
         }
@@ -281,8 +261,6 @@ public class GuaranteeRegistryService {
                 saved.getInstitutionId(), saved.getProductVersionLabel(), Outcome.SUCCESS);
         return saved;
     }
-
-    // ---------------------------------------------------------------- release / discharge
 
     @Transactional
     public Guarantee requestRelease(UUID guaranteeId, ReleaseRequestCommand command) {
@@ -385,7 +363,6 @@ public class GuaranteeRegistryService {
         return saved;
     }
 
-    /** Links a counter-guarantee as an independent, separately registered instrument. */
     @Transactional
     public GuaranteeRelationship linkCounterGuarantee(UUID guaranteeId, UUID counterGuaranteeId,
             GuaranteeRelationship.RelationshipType type, String notes) {
@@ -405,12 +382,6 @@ public class GuaranteeRegistryService {
         return relationshipRepository.save(relationship);
     }
 
-    // ---------------------------------------------------------------- scheduled expiry
-
-    /**
-     * Calendar expiry sweep. Expiry never discharges an obligation and never touches a guarantee with
-     * an unresolved demand, amendment or dispute (SRS 4.10).
-     */
     @Transactional
     public int markExpired(LocalDate asOf, List<UUID> excludedGuaranteeIds) {
         int transitioned = 0;
@@ -442,8 +413,6 @@ public class GuaranteeRegistryService {
         return transitioned;
     }
 
-    // ---------------------------------------------------------------- access
-
     @Transactional(readOnly = true)
     public Guarantee requireAccessible(UUID guaranteeId, String permission) {
         AuthenticatedActor actor = authorizationService.requireActor(permission);
@@ -453,10 +422,6 @@ public class GuaranteeRegistryService {
         return guarantee;
     }
 
-    /**
-     * Party-based authorization: issuer, applicant and beneficiary institutions only, plus
-     * explicitly authorized platform/oversight identities.
-     */
     public void assertPartyAccess(Guarantee guarantee, AuthenticatedActor actor) {
         UUID caller = actor.institutionId();
         if (caller == null) {
@@ -497,7 +462,6 @@ public class GuaranteeRegistryService {
         return versionRepository.findByGuaranteeIdOrderByVersionNumberAsc(guaranteeId);
     }
 
-    /** Authoritative current version number for a guarantee. */
     @Transactional(readOnly = true)
     public Integer currentVersionOf(UUID guaranteeId) {
         return guaranteeRepository.findById(guaranteeId).map(Guarantee::getCurrentVersion).orElse(null);
@@ -518,13 +482,9 @@ public class GuaranteeRegistryService {
         return timelineService.timeline(OBJECT_TYPE, String.valueOf(guaranteeId));
     }
 
-    // ---------------------------------------------------------------- helpers
-
     private GuaranteeVersion createVersion(Guarantee guarantee, AuthenticatedActor actor,
             GuaranteeVersion.VersionKind kind, LocalDate effectiveFrom, LocalDate effectiveTo, BigDecimal amount,
             String currency, LocalDate expiryDate, String reason, String confirmationReference) {
-        // Signed instrument versions are append-only: a superseded version is never rewritten. The
-        // authoritative current version is guarantee.current_version.
         Integer nextVersion = guarantee.getCurrentVersion() + 1;
 
         GuaranteeVersion version = new GuaranteeVersion();

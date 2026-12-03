@@ -28,7 +28,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Dispute case management (SRS 4.20, 6.8.1, 12.7.1, WP-035). */
 @RestController
 @RequestMapping("/api/v1/disputes")
 @Tag(name = "Disputes", description = "Guarantee-linked dispute case management")

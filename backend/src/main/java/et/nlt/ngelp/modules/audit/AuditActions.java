@@ -1,6 +1,5 @@
 package et.nlt.ngelp.modules.audit;
 
-/** Stable audit action names. Part of the evidence vocabulary used by institutional audits. */
 public final class AuditActions {
 
     public static final String INSTITUTION_REGISTERED = "INSTITUTION_REGISTERED";

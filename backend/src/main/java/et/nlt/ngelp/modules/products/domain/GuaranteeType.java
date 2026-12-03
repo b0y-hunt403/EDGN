@@ -2,13 +2,6 @@ package et.nlt.ngelp.modules.products.domain;
 
 import java.util.Locale;
 
-/**
- * The twelve configurable guarantee categories defined by the SRS (chapter 5).
- *
- * <p>The catalogue is data-driven: legal terms, amounts, fees, eligibility conditions and approval
- * paths are configured per product version, never hard-coded in application logic. The SRS is
- * explicit that terms remain "proposed baselines" until approved by the responsible institution.
- */
 public enum GuaranteeType {
 
     BID_GUARANTEE("Bid Guarantee"),

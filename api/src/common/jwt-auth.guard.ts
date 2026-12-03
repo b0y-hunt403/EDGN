@@ -73,7 +73,6 @@ export class JwtAuthGuard implements CanActivate {
       });
     }
 
-    // Enforce live user / session / institution / service active status on every request
     if (this.pool) {
       if (payload.tokenType === "SERVICE") {
         const svcRes = await this.pool.query<{

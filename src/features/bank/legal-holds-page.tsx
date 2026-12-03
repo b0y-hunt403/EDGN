@@ -15,7 +15,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs } from "@/components/ui/tabs";
@@ -224,9 +224,7 @@ export function LegalHoldsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Legal & Compliance"
         title="Legal Holds"
-        description="Court-induced restrictions that suspend release, refund, and document modification for a guarantee."
         actions={
           <>
             <Button variant="outline" onClick={() => void load()} disabled={loading}>
@@ -326,11 +324,10 @@ export function LegalHoldsPage() {
         </CardContent>
       </Card>
 
-      <Modal
+      <DetailDrawer
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Create legal hold"
-        description="Record the legal authority and effective window. A fresh hold does not restrict operations until it is approved and active."
         size="lg"
         footer={
           <>
@@ -411,9 +408,9 @@ export function LegalHoldsPage() {
             Submit for authorized approval immediately
           </label>
         </div>
-      </Modal>
+      </DetailDrawer>
 
-      <Modal
+      <DetailDrawer
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
         title={selected ? `Legal hold ${selected.reference}` : "Legal hold"}
@@ -710,7 +707,7 @@ export function LegalHoldsPage() {
             </div>
           </div>
         ) : null}
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PanelLeft, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, PanelLeft, X } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { navigation } from "@/config/navigation";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,32 @@ export function Sidebar({
   const { role } = useDemo();
   const { openNewGuarantee } = useNewGuaranteeDrawer();
   const sections = navigation[role];
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const next: Record<string, boolean> = {};
+    for (const section of sections) {
+      for (const item of section.items) {
+        if (item.children && item.children.length > 0) {
+          const hasActiveChild =
+            pathname === item.href ||
+            item.children.some(
+              (child) => pathname === child.href || pathname.startsWith(child.href + "/"),
+            );
+          if (hasActiveChild) {
+            next[item.href] = true;
+          }
+        }
+      }
+    }
+    if (Object.keys(next).length > 0) {
+      setExpandedGroups((prev) => ({ ...prev, ...next }));
+    }
+  }, [pathname, sections]);
+
+  const toggleGroup = (key: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   return (
     <>
@@ -90,17 +117,104 @@ export function Sidebar({
               ) : null}
               <div className="space-y-0.5">
                 {section.items.map((item) => {
-                  // Permission-aware nav: items declaring a module + permission are hidden
-                  // for roles that lack it (backend remains the authoritative RBAC enforcer).
                   const isAllowed =
                     !item.permission || !item.module || hasPermission(role, item.module, item.permission);
                   if (!isAllowed) return null;
-                  const active =
-                    pathname === item.href ||
-                    (item.href !== "/" && pathname.startsWith(item.href + "/"));
+                  const hasChildren = Boolean(item.children && item.children.length > 0);
+                  const active = hasChildren
+                    ? pathname === item.href ||
+                      item.children!.some(
+                        (child) => pathname === child.href || pathname.startsWith(child.href + "/"),
+                      )
+                    : pathname === item.href ||
+                      (item.href !== "/" && pathname.startsWith(item.href + "/"));
+                  const isExpanded = Boolean(expandedGroups[item.href]);
                   const Icon = item.icon;
                   const isNumericBadge = item.badge && /^\d+$/.test(item.badge);
                   const isDrawerItem = DRAWER_ROUTES.has(item.href);
+
+                  if (hasChildren) {
+                    return (
+                      <div key={item.href} className="space-y-0.5">
+                        <button
+                          type="button"
+                          title={collapsed ? item.label : undefined}
+                          onClick={() => toggleGroup(item.href)}
+                          aria-expanded={isExpanded}
+                          className={cn(
+                            "group relative flex h-9.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition",
+                            active
+                              ? "bg-[#EEF4FA] font-semibold text-[#093566]"
+                              : "font-medium text-[#475467] hover:bg-[#F9FAFB] hover:text-[#101828]",
+                            collapsed && "lg:justify-center lg:px-2",
+                          )}
+                        >
+                          {active && !collapsed ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#093566]"
+                            />
+                          ) : null}
+                          <Icon
+                            className={cn(
+                              "size-[17px] shrink-0 transition",
+                              active
+                                ? "text-[#093566]"
+                                : "text-[#667085] group-hover:text-[#344054]",
+                            )}
+                          />
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 truncate",
+                              collapsed && "lg:hidden",
+                            )}
+                          >
+                            {item.label}
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              "size-4 shrink-0 text-[#667085] transition-transform duration-150",
+                              isExpanded && "rotate-180",
+                              collapsed && "lg:hidden",
+                            )}
+                          />
+                        </button>
+                        {isExpanded && !collapsed ? (
+                          <div className="ml-4 space-y-0.5 border-l border-[#EAECF0] pl-2.5">
+                            {item.children!.map((child) => {
+                              const childActive =
+                                child.href === item.href
+                                  ? pathname === child.href
+                                  : pathname === child.href ||
+                                    pathname.startsWith(child.href + "/");
+                              return (
+                                <Link
+                                  key={child.href}
+                                  href={child.href}
+                                  onClick={() => onClose()}
+                                  className={cn(
+                                    "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] transition",
+                                    childActive
+                                      ? "bg-[#EEF4FA] font-semibold text-[#093566]"
+                                      : "font-medium text-[#475467] hover:bg-[#F9FAFB] hover:text-[#101828]",
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "size-1.5 shrink-0 rounded-full",
+                                      childActive ? "bg-[#093566]" : "bg-[#CBD5E1]",
+                                    )}
+                                  />
+                                  <span className="min-w-0 flex-1 truncate">{child.label}</span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  }
+
                   return (
                     <Link
                       key={item.href}

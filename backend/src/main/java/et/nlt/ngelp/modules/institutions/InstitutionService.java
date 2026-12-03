@@ -35,7 +35,6 @@ import et.nlt.ngelp.modules.products.domain.GuaranteeProductRepository;
 import et.nlt.ngelp.modules.products.domain.GuaranteeProductVersion;
 import et.nlt.ngelp.modules.products.domain.GuaranteeProductVersionRepository;
 
-/** Institutional onboarding lifecycle (SRS 4.2). */
 @Service
 public class InstitutionService {
 
@@ -61,11 +60,6 @@ public class InstitutionService {
         this.auditService = auditService;
     }
 
-    /**
-     * Registration is available to a self-registering organization and to authorized platform
-     * operators. A newly registered institution starts in {@code PENDING_VERIFICATION} and is never
-     * granted issuance authority automatically.
-     */
     @Transactional
     public InstitutionResponse register(RegisterInstitutionRequest request) {
         AuthenticatedActor actor = AuthenticationSupport.currentActor();
@@ -209,10 +203,6 @@ public class InstitutionService {
         return activationRepository.findByInstitutionId(id).stream().map(ProductActivationResponse::from).toList();
     }
 
-    /**
-     * Product eligibility activation records an explicit decision with evidence. It never grants
-     * issuance authority implicitly and requires an operator or the institution's own administrator.
-     */
     @Transactional
     public ProductActivationResponse activateProduct(UUID id, ActivateProductRequest request) {
         requireManageable(id);

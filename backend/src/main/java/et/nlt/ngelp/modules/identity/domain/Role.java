@@ -7,7 +7,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Role definition. Seeded by migration; codes match the Keycloak {@code roles} claim. */
 @Entity
 @Table(name = "app_role")
 public class Role {

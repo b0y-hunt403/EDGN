@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   ArrowRight,
   Building2,
-  Check,
   Landmark,
   LockKeyhole,
   Network,
@@ -26,9 +25,12 @@ import {
 } from "@/components/shared/dashboard-widgets";
 import { useDemo } from "@/store/demo-store";
 import { formatMoney } from "@/lib/utils";
+import { SupportPage } from "@/features/admin/support-page";
+import { FinancePage } from "@/features/admin/finance-page";
 
 export function AdminDashboard() {
   const {
+    role,
     organizations,
     liveInstitutions,
     banks,
@@ -38,6 +40,9 @@ export function AdminDashboard() {
     auditLogs,
     dashboardReport,
   } = useDemo();
+
+  if (role === "support") return <SupportPage view="overview" />;
+  if (role === "finance") return <FinancePage view="overview" />;
 
   const totalInstitutions =
     liveInstitutions.length > 0 ? liveInstitutions.length : organizations.length;
@@ -84,12 +89,6 @@ export function AdminDashboard() {
     <div className="space-y-5">
       <DashboardToolbar
         title="Dashboard"
-        secondaryAction={
-          <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#ABEFC6] bg-[#ECFDF3] px-3 text-[12px] font-medium text-[#027A48]">
-            <Check className="size-3.5" />
-            Core services operational
-          </span>
-        }
         primaryAction={
           <Link href="/admin/audit" className={buttonStyles("primary")}>
             <ScrollText className="size-4" />

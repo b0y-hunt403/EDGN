@@ -11,11 +11,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Time-bounded role grant (SRS 4.1, 7.1, 10.1). An institution-scoped assignment names the
- * institution explicitly; a platform-scoped assignment has a {@code null} institution and is only
- * grantable to platform roles.
- */
 @Entity
 @Table(name = "user_role_assignment", indexes = {
         @Index(name = "ix_ura_user", columnList = "user_id"),

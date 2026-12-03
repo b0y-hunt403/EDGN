@@ -1,5 +1,3 @@
--- Migration 001: Baseline extensions, tenants, institutions, users, core tables & tamper-evident audit
-
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS schema_migrations (

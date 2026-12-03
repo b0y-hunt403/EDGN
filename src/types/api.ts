@@ -1,9 +1,3 @@
-/**
- * Typed DTOs mirroring the NGELP backend contract (`/api/v1`).
- *
- * These are the wire shapes only. Feature-level view models are derived in `src/features`.
- */
-
 export type PageResponse<T> = {
   content: T[];
   page: number;

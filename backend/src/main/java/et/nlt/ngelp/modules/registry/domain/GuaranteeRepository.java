@@ -13,10 +13,6 @@ import org.springframework.data.repository.query.Param;
 
 import et.nlt.ngelp.common.persistence.TenantAwareRepository;
 
-/**
- * Registry access. Tenant-scoped reads always go through {@code findAllByTenant}; cross-tenant
- * search is available only to explicitly authorized platform/oversight identities.
- */
 public interface GuaranteeRepository extends TenantAwareRepository<Guarantee> {
 
     Optional<Guarantee> findByReference(String reference);
@@ -25,10 +21,6 @@ public interface GuaranteeRepository extends TenantAwareRepository<Guarantee> {
 
     boolean existsByReference(String reference);
 
-    /**
-     * Uniqueness of the issuer's own reference within the issuer institution (SRS 4.6: validate
-     * issuer reference uniqueness and detect replayed or conflicting issuance messages).
-     */
     @Query("""
             select g from Guarantee g
             where g.institutionId = :institutionId

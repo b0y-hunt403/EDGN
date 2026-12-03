@@ -23,19 +23,6 @@ import et.nlt.ngelp.modules.audit.AuditActions;
 import et.nlt.ngelp.modules.audit.AuditService;
 import et.nlt.ngelp.modules.audit.AuditService.Outcome;
 
-/**
- * Explicit, configurable maker-checker-approver workflow with enforced separation of duties
- * (SRS 3.7, 4.1, 10.9, AC04).
- *
- * <p>Controls enforced on every decision:
- * <ol>
- * <li>The decider must belong to the institution whose authority the decision exercises.</li>
- * <li>The decider must hold the {@code approval:decide} permission and the stage's required role.</li>
- * <li>The user who prepared the action may not check or approve the same chain (self-approval).</li>
- * <li>A user who already decided an earlier stage of the same chain may not decide a later stage.</li>
- * <li>Terminal tasks cannot be decided again; every decision is preserved and audited.</li>
- * </ol>
- */
 @Service
 public class ApprovalService {
 
@@ -81,19 +68,12 @@ public class ApprovalService {
         return saved;
     }
 
-    /**
-     * Records a decision on a task.
-     *
-     * @throws NgelpException with {@link ErrorCode#SEPARATION_OF_DUTIES_VIOLATION} when the actor
-     *                         prepared the action or already decided an earlier stage of the chain
-     */
     @Transactional
     public ApprovalTask decide(UUID taskId, ApprovalDecisionType decision, String reason) {
         ApprovalTask task = repository.findById(taskId)
                 .orElseThrow(() -> NgelpException.notFound("Approval task not found"));
         AuthenticatedActor actor = authorizationService.requireActor(AuthenticatedActor.Permissions.APPROVAL_DECIDE);
 
-        // Institution authority: only the institution that exercises the decision may record it.
         if (actor.institutionId() == null || !task.getInstitutionId().equals(actor.institutionId())) {
             throw new NgelpException(ErrorCode.ISSUER_AUTHORITY_REQUIRED,
                     "Only the institution responsible for this decision may record it");

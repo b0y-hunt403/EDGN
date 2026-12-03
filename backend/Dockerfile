@@ -1,7 +1,3 @@
-# ---------------------------------------------------------------------------
-# NGELP backend image - multi-stage build.
-# Runs as a non-root user on a JRE base image.
-# ---------------------------------------------------------------------------
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 

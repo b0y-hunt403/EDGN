@@ -7,13 +7,6 @@ import java.util.Set;
 import et.nlt.ngelp.common.error.ErrorCode;
 import et.nlt.ngelp.common.error.NgelpException;
 
-/**
- * Explicit application state machine (SRS 4.17: reject invalid transitions; 10.3: never represent a
- * routed or acknowledged application as an issued guarantee).
- *
- * <p>Transitions are declared here rather than scattered across services so that the approved set is
- * reviewable in one place.
- */
 public final class ApplicationTransitions {
 
     private static final Map<ApplicationStatus, Set<ApplicationStatus>> ALLOWED = Map.ofEntries(

@@ -22,8 +22,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { isLoading, error, role, setRole } = useDemo();
   const { isAuthenticated, user } = useAuth();
 
-  // The authenticated role is authoritative. The demo store only supplies the presentation data
-  // (mock workflow records) for that role; it can never upgrade the signed-in identity.
   useEffect(() => {
     if (user && role !== user.roleId) setRole(user.roleId);
   }, [user, role, setRole]);

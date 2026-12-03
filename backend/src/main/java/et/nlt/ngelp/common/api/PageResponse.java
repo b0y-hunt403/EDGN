@@ -5,10 +5,6 @@ import java.util.function.Function;
 
 import org.springframework.data.domain.Page;
 
-/**
- * Consistent envelope for paginated collections (SRS 6.8: pagination, filtering and
- * access-controlled exports for list endpoints).
- */
 public record PageResponse<T>(
         List<T> content,
         int page,

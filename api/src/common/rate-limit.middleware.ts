@@ -6,9 +6,6 @@ interface Bucket {
   resetAt: number;
 }
 
-/**
- * Sliding-window rate limiter protecting auth, public registration, and verification endpoints.
- */
 @Injectable()
 export class RateLimitMiddleware implements NestMiddleware {
   private readonly buckets = new Map<string, Bucket>();

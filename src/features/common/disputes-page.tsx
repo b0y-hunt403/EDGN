@@ -1052,9 +1052,6 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
                 {canCreateHold && !detail?.legalHoldId && detail?.guaranteeId ? (
                   <div className="space-y-3 border-t border-slate-100 pt-4">
                     <h3 className="text-sm font-semibold text-slate-900">Place legal hold</h3>
-                    <p className="text-xs text-slate-500">
-                      A hold is submitted for independent approval. It blocks release, refund, and document modification once active.
-                    </p>
                     <Field label="Requesting authority" required>
                       <Input
                         value={holdAuthority}
@@ -1091,9 +1088,6 @@ export function DisputesPage({ portal }: { portal: PortalId }) {
                 {canReferToCourt && !detail?.judicialCaseId && ["UNDER_REVIEW", "RESPONSE_SUBMITTED", "ESCALATED"].includes(currentStatus) ? (
                   <div className="space-y-3 border-t border-slate-100 pt-4">
                     <h3 className="text-sm font-semibold text-slate-900">Refer to court</h3>
-                    <p className="text-xs text-slate-500">
-                      Records an internal judicial referral. External court integration is not configured; no court decision is fabricated.
-                    </p>
                     <Field label="Court name" required>
                       <Input
                         value={referralCourt}

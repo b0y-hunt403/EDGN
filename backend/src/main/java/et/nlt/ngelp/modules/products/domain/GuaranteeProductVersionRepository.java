@@ -15,11 +15,6 @@ public interface GuaranteeProductVersionRepository extends JpaRepository<Guarant
 
     Optional<GuaranteeProductVersion> findByProductIdAndVersionNumber(UUID productId, Integer versionNumber);
 
-    /**
-     * Resolves the published product version in force on {@code onDate}. This is the mechanism that
-     * guarantees the correct effective rule version is applied to new transactions without changing
-     * already-issued instruments (SRS 4.3).
-     */
     @Query("""
             select v from GuaranteeProductVersion v
             where v.productId = :productId

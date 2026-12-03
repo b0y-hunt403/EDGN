@@ -52,11 +52,26 @@ export interface LiveInstitution {
   onboarding_status?: string;
   registration_number: string | null;
   tin: string | null;
+  licence_reference?: string | null;
   contact_email: string | null;
   contact_phone: string | null;
   country_code: string;
   region: string | null;
   city: string | null;
+  address?: string | null;
+  logo_url?: string | null;
+  onboarding_stage?: string | null;
+  administrators?: Array<{
+    id: string;
+    full_name: string;
+    email: string;
+    role_code: string;
+    job_title?: string | null;
+    phone?: string | null;
+    status: string;
+    branch_id?: string | null;
+    branch_name?: string | null;
+  }>;
   created_at: string;
 }
 
@@ -289,13 +304,19 @@ function mapRemoteGuarantee(row: Record<string, unknown>): Guarantee {
     bank: String(row.issuerName ?? ""),
     branch: String(row.branch ?? "Head Office"),
     type: String(row.guaranteeType ?? "Bid Guarantee"),
+    productCode: row.productCode ? String(row.productCode) : null,
+    productName: row.productName ? String(row.productName) : null,
     amount: Number(row.amount ?? 0),
     currency: "ETB",
     issueDate: row.issueDate ? displayDate(String(row.issueDate).slice(0, 10)) : "—",
     effectiveDate: row.effectiveDate ? String(row.effectiveDate).slice(0, 10) : undefined,
     expiryDate: row.expiryDate ? displayDate(String(row.expiryDate).slice(0, 10)) : "—",
+    remainingDays: row.remainingDays != null ? Number(row.remainingDays) : null,
     contractReference: String(row.contractReference ?? "—"),
     contractTitle: String(row.contractTitle ?? row.guaranteeType ?? "Guarantee Instrument"),
+    tenderReference: row.tenderReference ? String(row.tenderReference) : null,
+    procurementReference: row.procurementReference ? String(row.procurementReference) : null,
+    applicationPurpose: row.applicationPurpose ? String(row.applicationPurpose) : null,
     status: String(row.status ?? "ACTIVE") as GuaranteeStatus,
     registryStatus: row.registryStatus ? String(row.registryStatus) : "REGISTERED",
     lifecycleStatus: row.lifecycleStatus ? String(row.lifecycleStatus) : String(row.status ?? "ACTIVE"),
@@ -339,6 +360,7 @@ interface DemoContextValue {
   integrations: IntegrationRecord[];
   organizations: Organization[];
   liveInstitutions: LiveInstitution[];
+  myInstitution: LiveInstitution | null;
   activeIssuers: LiveInstitution[];
   activeBeneficiaries: LiveInstitution[];
   products: LiveProduct[];
@@ -364,6 +386,15 @@ interface DemoContextValue {
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
   refreshWorkspaceData: () => Promise<void>;
+  updateMyInstitutionProfile: (patch: {
+    tradingName?: string;
+    contactEmail?: string;
+    contactPhone?: string;
+    region?: string;
+    city?: string;
+    address?: string;
+    logoUrl?: string;
+  }) => Promise<LiveInstitution | null>;
   approveInstitution: (
     id: string,
     status: "ACTIVE" | "SUSPENDED" | "REJECTED",
@@ -531,6 +562,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [integrations, setIntegrations] = useState<IntegrationRecord[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [liveInstitutions, setLiveInstitutions] = useState<LiveInstitution[]>([]);
+  const [myInstitution, setMyInstitution] = useState<LiveInstitution | null>(null);
   const [activeIssuers, setActiveIssuers] = useState<LiveInstitution[]>([]);
   const [activeBeneficiaries, setActiveBeneficiaries] = useState<LiveInstitution[]>([]);
   const [products, setProducts] = useState<LiveProduct[]>([]);
@@ -580,6 +612,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setNotifications([]);
       setAuditLogs([]);
       setLiveInstitutions([]);
+      setMyInstitution(null);
       setActiveIssuers([]);
       setActiveBeneficiaries([]);
       setProducts([]);
@@ -589,6 +622,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
     const client = apiClient();
     const isAdminOrReg = authUser.roleId === "super-admin" || authUser.roleId === "regulator";
+    const isSupportOrFinance = authUser.roleId === "support" || authUser.roleId === "finance";
     const isBankRole = authUser.portal === "bank";
     const isBankAdminOrGlobal = isAdminOrReg || authUser.roleId === "bank-admin";
 
@@ -608,29 +642,37 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       docsRes,
       apiClientsRes,
       intEventsRes,
+      myInstRes,
     ] = await Promise.allSettled([
-      client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/applications"),
-      client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/guarantees"),
-      client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/claims"),
-      client.get<{ content: LiveLifecycleRequest[] }>("/api/v1/lifecycle-requests"),
-      client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/disputes"),
+      isSupportOrFinance ? Promise.resolve({ content: [] }) : client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/applications"),
+      isSupportOrFinance ? Promise.resolve({ content: [] }) : client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/guarantees"),
+      isSupportOrFinance ? Promise.resolve({ content: [] }) : client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/claims"),
+      isSupportOrFinance ? Promise.resolve({ content: [] }) : client.get<{ content: LiveLifecycleRequest[] }>("/api/v1/lifecycle-requests"),
+      isSupportOrFinance ? Promise.resolve({ content: [] }) : client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/disputes"),
       client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/notifications"),
       client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/audit/events"),
       client.get<{ content: LiveProduct[] }>("/api/v1/products"),
       client.get<{ content: LiveInstitution[] }>("/api/v1/institutions/issuers"),
       client.get<{ content: LiveInstitution[] }>("/api/v1/institutions/beneficiaries"),
-      client.get<LiveDashboardReport>("/api/v1/reports/dashboard"),
+      isSupportOrFinance ? Promise.resolve(null as unknown as LiveDashboardReport) : client.get<LiveDashboardReport>("/api/v1/reports/dashboard"),
       isBankAdminOrGlobal
         ? client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/integrations/configs")
         : Promise.resolve({ content: [] }),
-      client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/documents"),
+      isSupportOrFinance ? Promise.resolve({ content: [] }) : client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/documents"),
       isBankAdminOrGlobal
         ? client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/api-clients")
         : Promise.resolve({ content: [] }),
       isBankAdminOrGlobal
         ? client.get<{ content: Array<Record<string, unknown>> }>("/api/v1/integrations/events")
         : Promise.resolve({ content: [] }),
+      authUser.institutionId
+        ? client.get<LiveInstitution>("/api/v1/institutions/my")
+        : Promise.resolve(null as unknown as LiveInstitution),
     ]);
+
+    if (myInstRes.status === "fulfilled" && myInstRes.value) {
+      setMyInstitution(myInstRes.value);
+    }
 
     if (appsRes.status === "fulfilled" && Array.isArray(appsRes.value.content)) {
       setApplications(appsRes.value.content.map(mapRemoteApp));
@@ -662,6 +704,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
               })
             : "Recently",
           status: String(row.status ?? "SUBMITTED") as ClaimStatus,
+          productCode: row.productCode ? String(row.productCode) : null,
+          productName: row.productName ? String(row.productName) : null,
           assignedOfficer: "Issuer Claims Desk",
           dueDate: "Within 7 business days",
           documents: [],
@@ -1029,6 +1073,27 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const refreshWorkspaceData = useCallback(async () => {
     await hydrateFromBackend();
   }, [hydrateFromBackend]);
+
+  const updateMyInstitutionProfile = useCallback(
+    async (patch: {
+      tradingName?: string;
+      contactEmail?: string;
+      contactPhone?: string;
+      region?: string;
+      city?: string;
+      address?: string;
+      logoUrl?: string;
+    }) => {
+      if (!authUser?.institutionId) return null;
+      const updated = await apiClient().patch<LiveInstitution>(
+        `/api/v1/institutions/${encodeURIComponent(authUser.institutionId)}`,
+        patch,
+      );
+      await hydrateFromBackend();
+      return updated;
+    },
+    [authUser?.institutionId, hydrateFromBackend],
+  );
 
   useEffect(() => {
     const savedRole = window.localStorage.getItem(roleStorageKey) as DemoRoleId | null;
@@ -2250,6 +2315,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       integrations,
       organizations,
       liveInstitutions,
+      myInstitution,
       activeIssuers,
       activeBeneficiaries,
       products,
@@ -2275,6 +2341,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       markNotificationRead,
       markAllNotificationsRead,
       refreshWorkspaceData,
+      updateMyInstitutionProfile,
       approveInstitution,
       saveDraft,
       submitApplication,
@@ -2336,6 +2403,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       integrations,
       organizations,
       liveInstitutions,
+      myInstitution,
       activeIssuers,
       activeBeneficiaries,
       products,
@@ -2361,6 +2429,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       markNotificationRead,
       markAllNotificationsRead,
       refreshWorkspaceData,
+      updateMyInstitutionProfile,
       approveInstitution,
       saveDraft,
       submitApplication,

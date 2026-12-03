@@ -45,8 +45,14 @@ interface UserRow {
   institution_id: string | null;
   tenant_id: string | null;
   institution_name: string | null;
+  institution_short_name: string | null;
+  institution_code: string | null;
   institution_type: string | null;
   institution_status: string | null;
+  institution_registration_number: string | null;
+  institution_logo_url: string | null;
+  branch_id: string | null;
+  branch_name: string | null;
   email_verified: boolean;
   phone_verified: boolean;
   mfa_required: boolean;
@@ -69,7 +75,14 @@ export interface UserView {
   institutionId: string | null;
   tenantId: string | null;
   institutionName: string | null;
+  institutionShortName: string | null;
+  institutionCode: string | null;
   institutionType: string | null;
+  institutionStatus: string | null;
+  institutionRegistrationNumber: string | null;
+  institutionLogoUrl: string | null;
+  branchId: string | null;
+  branchName: string | null;
   emailVerified: boolean;
   mfaEnabled: boolean;
   avatarUrl: string | null;
@@ -93,16 +106,29 @@ export interface MfaChallengeResponse {
 
 const USER_SELECT = `
   SELECT u.id, u.email, u.password_hash, u.full_name, u.job_title, u.phone,
-         u.status, u.role_code, u.institution_id,
+         u.status, u.role_code, u.institution_id, ub.branch_id,
          i.tenant_id,
          i.legal_name AS institution_name,
+         i.trading_name AS institution_short_name,
+         i.code AS institution_code,
          i.institution_type,
          i.status AS institution_status,
+         i.registration_number AS institution_registration_number,
+         i.logo_url AS institution_logo_url,
+         ub.branch_name,
          u.email_verified, u.phone_verified, u.mfa_required,
          m.enabled AS mfa_enabled,
          u.failed_login_count, u.locked_until, u.avatar_document_id
   FROM platform_user u
   LEFT JOIN institution i ON i.id = u.institution_id
+  LEFT JOIN LATERAL (
+    SELECT bm.branch_id, b.name AS branch_name
+    FROM branch_membership bm
+    JOIN institution_branch b ON b.id = bm.branch_id
+    WHERE bm.user_id = u.id AND bm.status = 'ACTIVE'
+    ORDER BY bm.is_primary DESC, bm.created_at ASC
+    LIMIT 1
+  ) ub ON TRUE
   LEFT JOIN mfa_enrollment m ON m.user_id = u.id
 `;
 
@@ -176,7 +202,6 @@ export class AuthService {
       );
       const tenantId = tenantRes.rows[0].id;
 
-      // Public registration always creates an applicant organization pending verification/activation
       const instRes = await client.query<{ id: string }>(
         `INSERT INTO institution
            (tenant_id, code, legal_name, institution_type, status, registration_number, tin,
@@ -388,7 +413,6 @@ export class AuthService {
       });
     }
 
-    // Transparently upgrade legacy bcrypt hashes to Argon2id
     if (verification.needsRehash) {
       const upgraded = await hashPassword(password);
       await this.pool.query(
@@ -397,7 +421,6 @@ export class AuthService {
       );
     }
 
-    // Enforce MFA if enrolled & enabled
     if (user.mfa_enabled) {
       if (input.mfaCode) {
         const mfaRes = await this.pool.query<{ secret_encrypted: string }>(
@@ -616,7 +639,6 @@ export class AuthService {
         });
       }
 
-      // Refresh-token reuse detection: revoke the entire session family
       if (existing.revoked_at) {
         await client.query(
           "UPDATE user_session SET revoked_at = now() WHERE family_id = $1 AND revoked_at IS NULL",
@@ -1532,7 +1554,14 @@ function mapUser(row: UserRow, permissions: string[]): UserView {
     institutionId: row.institution_id,
     tenantId: row.tenant_id,
     institutionName: row.institution_name,
+    institutionShortName: row.institution_short_name,
+    institutionCode: row.institution_code,
     institutionType: row.institution_type,
+    institutionStatus: row.institution_status,
+    institutionRegistrationNumber: row.institution_registration_number,
+    institutionLogoUrl: row.institution_logo_url,
+    branchId: row.branch_id,
+    branchName: row.branch_name,
     emailVerified: Boolean(row.email_verified),
     mfaEnabled: Boolean(row.mfa_enabled),
     avatarUrl: row.avatar_document_id

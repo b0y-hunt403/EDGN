@@ -11,14 +11,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Append-only, tamper-evident audit event (SRS 7.9, 9.6).
- *
- * <p>Each row stores a SHA-256 digest over the previous row's digest plus this event's canonical
- * fields. Removing or editing a row breaks verification of every following row. The backing table
- * additionally rejects {@code UPDATE}/{@code DELETE} at the database level, so privileged audit
- * modification is impossible even with direct SQL access.
- */
 @Entity
 @Table(name = "audit_event", indexes = {
         @Index(name = "ix_audit_event_object", columnList = "object_type,object_id"),

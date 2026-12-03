@@ -24,7 +24,6 @@ import et.nlt.ngelp.modules.products.domain.GuaranteeProductVersion;
 import et.nlt.ngelp.modules.products.domain.GuaranteeProductVersionRepository;
 import et.nlt.ngelp.modules.products.domain.GuaranteeType;
 
-/** Versioned product catalogue with maker-checker publication control (SRS 4.3, WP-019). */
 @Service
 public class ProductService {
 
@@ -59,11 +58,6 @@ public class ProductService {
         return new ProductDetailResponse(ProductResponse.from(product), versions);
     }
 
-    /**
-     * Publishes a new effective-dated rule version. Publication records the legal source, the impact
-     * assessment and the publishing actor. Earlier versions stay intact so historical instruments keep
-     * the rules that were in force when they were issued.
-     */
     @Transactional
     public ProductVersionResponse publishVersion(String code, PublishVersionRequest request) {
         AuthenticatedActor actor = authorizationService
@@ -97,7 +91,6 @@ public class ProductService {
         version.setPublishedAt(Instant.now());
         GuaranteeProductVersion saved = versionRepository.save(version);
 
-        // Retire any previously published version that overlaps the new effective window.
         for (GuaranteeProductVersion prior : existing) {
             if (prior.getStatus() == GuaranteeProductVersion.VersionStatus.PUBLISHED
                     && prior.getEffectiveFrom().isBefore(request.effectiveTo())) {

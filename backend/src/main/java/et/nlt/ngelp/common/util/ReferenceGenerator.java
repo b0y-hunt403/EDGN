@@ -8,12 +8,6 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-/**
- * Generates human-readable, non-reusable public references (SRS 7.2: non-reusable national registry
- * reference). The numeric component comes from a dedicated PostgreSQL sequence so concurrent
- * issuance can never collide; the identifier is therefore globally unique and never reused even if
- * the record is later superseded or cancelled.
- */
 @Component
 public class ReferenceGenerator {
 
@@ -49,13 +43,11 @@ public class ReferenceGenerator {
         return format("APR", sequences.nextApproval(), 6);
     }
 
-    /** SRS 4.20 example format: {@code DR-2027-000123}. */
     public String disputeReference() {
         int year = Integer.parseInt(YEAR.format(Instant.now()));
         return "%s-%d-%06d".formatted("DR", year, sequences.nextDispute());
     }
 
-    /** Short, opaque, non-sequential public verification reference. */
     public String newVerificationCode() {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
     }
@@ -64,9 +56,6 @@ public class ReferenceGenerator {
         return String.format(Locale.ROOT, "NGE-%s-%s-%0" + width + "d", kind, YEAR.format(Instant.now()), ordinal);
     }
 
-    /**
-     * Sequence access shim, so that the generator never touches persistence directly.
-     */
     public interface EntityReferenceSequences {
 
         long nextGuarantee();

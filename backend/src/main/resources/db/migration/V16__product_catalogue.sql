@@ -1,17 +1,3 @@
--- ---------------------------------------------------------------------------
--- V16: the twelve configurable guarantee product categories with an initial
--- published rule version (SRS 4.3, chapter 5).
---
--- The rule payloads below contain STRUCTURAL configuration only: which fields,
--- which evidence, which lifecycle events and which issuer eligibility rules are
--- configurable. They deliberately contain no legal amount, fee, deadline or
--- eligibility threshold, because the SRS states that legal terms, authorised
--- issuers and required fields remain "proposed baselines" until approved by the
--- responsible institution and legal/regulatory stakeholders (SRS 5.x validation
--- status). Institutions publish their own approved versions through
--- POST /api/v1/products/{code}/versions.
--- ---------------------------------------------------------------------------
-
 INSERT INTO guarantee_product (id, code, name, guarantee_type, description, created_by)
 VALUES
  (gen_random_uuid(),'BID-GUARANTEE','Bid Guarantee','BID_GUARANTEE',

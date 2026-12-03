@@ -35,12 +35,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-/**
- * Guarantee registry and lifecycle API (SRS 4.6, 4.8, 4.10, WP-024, WP-030, WP-031).
- *
- * <p>Approve, issue, amend, extend, release and discharge are explicit commands with their own
- * authorization and idempotency rules; they are never generic status updates.
- */
 @RestController
 @RequestMapping("/api/v1/guarantees")
 @Tag(name = "Guarantees", description = "National guarantee registry, issuance and lifecycle")

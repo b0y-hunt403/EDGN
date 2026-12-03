@@ -3,10 +3,6 @@ package et.nlt.ngelp.common.util;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/**
- * PostgreSQL sequence-backed reference ordinals. Sequences (not counts or UUID fragments) guarantee
- * that a public reference is never reused, even after record deletion or rollback.
- */
 @Component
 public class ReferenceSequences implements ReferenceGenerator.EntityReferenceSequences {
 
@@ -54,10 +50,6 @@ public class ReferenceSequences implements ReferenceGenerator.EntityReferenceSeq
         return next("ngelp_seq_dispute");
     }
 
-    /**
-     * PostgreSQL does not accept a bind parameter for {@code nextval}; the sequence name is a
-     * compile-time constant here, so it is safely inlined as a {@code regclass} literal.
-     */
     private long next(String sequenceName) {
         if (!SEQUENCE_NAME.matcher(sequenceName).matches()) {
             throw new IllegalArgumentException("Illegal reference sequence name: " + sequenceName);

@@ -12,6 +12,7 @@ import { AuditService } from "../common/audit.service";
 import type { NgelpPrincipal } from "../common/jwt-auth.guard";
 import { NotificationService } from "../common/notification.service";
 import { PG_POOL } from "../database";
+import { resolveIssuanceFee } from "../billing/tariff";
 import { LegalHoldService } from "../legal/legal-hold.service";
 import {
   assertDisputeTransition,
@@ -121,7 +122,6 @@ export class WorkspaceService {
     const status = input.initialStatus === "DRAFT" ? "DRAFT" : "SUBMITTED";
     const riskLevel = input.amount >= 10_000_000 ? "HIGH" : input.amount >= 3_000_000 ? "MEDIUM" : "LOW";
 
-    // Duplicate contract/type/amount warning detection (SRS 4.18)
     const dupCheck = input.contractReference
       ? await this.pool.query<{ reference: string }>(
           `SELECT reference FROM guarantee_application
@@ -390,7 +390,6 @@ export class WorkspaceService {
     issuerDecisionReference?: string,
     correlationId?: string,
   ) {
-    // Platform operators and regulators NEVER make underwriting/issuer decisions
     if (user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR") {
       throw new ForbiddenException({
         code: "AUTHORITY_BOUNDARY_VIOLATION",
@@ -420,7 +419,6 @@ export class WorkspaceService {
       const canonicalTarget = normalizeApplicationStatus(targetStatus);
       assertTransitionAllowed(canonicalCurrent, canonicalTarget, reason);
 
-      // Role & tenant boundary + Separation of Duties (SoD)
       let stage = "APPLICANT";
       let setMaker = false;
       let setChecker = false;
@@ -443,7 +441,6 @@ export class WorkspaceService {
         }
         stage = "APPLICANT_RESPONSE";
       } else {
-        // Issuer workflow transition: must belong to issuer_institution_id
         if (current.issuer_institution_id !== user.institutionId) {
           throw new ForbiddenException({
             code: "CROSS_TENANT_DENIED",
@@ -637,7 +634,6 @@ export class WorkspaceService {
         client,
       );
 
-      // Emit targeted notifications
       if (
         storedTarget === APPLICATION_STATES.RETURNED_TO_APPLICANT ||
         storedTarget === APPLICATION_STATES.ISSUER_REJECTED ||
@@ -743,7 +739,6 @@ export class WorkspaceService {
     idempotencyKey?: string,
     correlationId?: string,
   ) {
-    // Strictly issuer approver/signatory only — NEVER platform operator
     if (!APPROVER_ROLES.has(user.role)) {
       throw new ForbiddenException({
         code: "AUTHORITY_BOUNDARY_VIOLATION",
@@ -911,18 +906,30 @@ export class WorkspaceService {
         ],
       );
 
-      // Record platform exchange fee reference (SRS 4.11)
+      const exchangeFee = await resolveIssuanceFee(
+        client,
+        Number(app.amount),
+        app.currency || "ETB",
+        issueDate,
+      );
       await client.query(
         `INSERT INTO platform_fee_record
-           (reference, institution_id, guarantee_id, fee_type, amount, currency, billing_status, period_month)
-         VALUES ($1,$2,$3,'ISSUANCE_EXCHANGE_FEE',$4,$5,'PENDING',$6)`,
+           (reference, institution_id, guarantee_id, fee_type, amount, currency,
+            billing_status, period_month, tariff_id, tariff_code, tariff_version,
+            fee_source, calculation_note)
+         VALUES ($1,$2,$3,'ISSUANCE_EXCHANGE_FEE',$4,$5,'PENDING',$6,$7,$8,$9,$10,$11)`,
         [
           `FEE-${year}-${seq}`,
           app.issuer_institution_id,
           guaranteeRow.id,
-          Math.max(250, Math.round(Number(app.amount) * 0.0005 * 100) / 100),
-          app.currency || "ETB",
+          exchangeFee.amount,
+          exchangeFee.currency,
           issueDate.slice(0, 7),
+          exchangeFee.tariffId,
+          exchangeFee.tariffCode,
+          exchangeFee.tariffVersion,
+          exchangeFee.source,
+          exchangeFee.note,
         ],
       );
 
@@ -993,7 +1000,18 @@ export class WorkspaceService {
 
   async listGuarantees(
     user: NgelpPrincipal,
-    query: { status?: string; guaranteeType?: string; search?: string; page?: number; size?: number } = {},
+    query: {
+      status?: string;
+      guaranteeType?: string;
+      productCode?: string;
+      from?: string;
+      to?: string;
+      sortBy?: string;
+      sortDir?: string;
+      search?: string;
+      page?: number;
+      size?: number;
+    } = {},
   ) {
     const inst = await this.institutionFor(user.institutionId);
     const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR";
@@ -1014,6 +1032,22 @@ export class WorkspaceService {
       values.push(query.guaranteeType);
       conditions.push(`g.guarantee_type = $${values.length}`);
     }
+    if (query.productCode?.trim()) {
+      values.push(query.productCode.trim().toUpperCase());
+      conditions.push(
+        `(gp.code = $${values.length}
+          OR ga.product_code = $${values.length}
+          OR (g.product_id IS NULL AND upper(regexp_replace(g.guarantee_type, '[^a-zA-Z0-9]+', '_', 'g')) = $${values.length}))`,
+      );
+    }
+    if (query.from) {
+      values.push(query.from);
+      conditions.push(`g.issue_date >= $${values.length}::date`);
+    }
+    if (query.to) {
+      values.push(query.to);
+      conditions.push(`g.issue_date <= $${values.length}::date`);
+    }
     if (query.search?.trim()) {
       values.push(`%${query.search.trim().toLowerCase()}%`);
       conditions.push(
@@ -1021,23 +1055,41 @@ export class WorkspaceService {
           OR lower(coalesce(g.verification_reference, '')) LIKE $${values.length}
           OR lower(g.applicant_name) LIKE $${values.length}
           OR lower(g.beneficiary_name) LIKE $${values.length}
-          OR lower(coalesce(g.contract_reference, '')) LIKE $${values.length})`,
+          OR lower(coalesce(g.contract_reference, '')) LIKE $${values.length}
+          OR lower(coalesce(ga.tender_reference, '')) LIKE $${values.length})`,
       );
     }
 
     const where = conditions.join(" AND ");
     const limit = Math.min(Math.max(query.size ?? 50, 1), 200);
     const offset = Math.max(query.page ?? 0, 0) * limit;
+    const SORT_COLUMNS: Record<string, string> = {
+      created_at: "g.created_at",
+      issue_date: "g.issue_date",
+      expiry_date: "g.expiry_date",
+      amount: "g.amount",
+      reference: "g.reference",
+      status: "g.status",
+    };
+    const sortCol = SORT_COLUMNS[query.sortBy ?? ""] ?? "g.created_at";
+    const sortDir = query.sortDir?.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
     const countRes = await this.pool.query<{ count: number }>(
-      `SELECT count(*)::int AS count FROM guarantee g WHERE ${where}`,
+      `SELECT count(*)::int AS count FROM guarantee g
+       LEFT JOIN guarantee_product gp ON gp.id = g.product_id
+       LEFT JOIN guarantee_application ga ON ga.id = g.application_id
+       WHERE ${where}`,
       values,
     );
 
     const { rows } = await this.pool.query(
-      `SELECT g.* FROM guarantee g
+      `SELECT g.*, gp.code AS product_code, gp.name AS product_name,
+              ga.tender_reference, ga.procurement_reference, ga.purpose AS application_purpose
+       FROM guarantee g
+       LEFT JOIN guarantee_product gp ON gp.id = g.product_id
+       LEFT JOIN guarantee_application ga ON ga.id = g.application_id
        WHERE ${where}
-       ORDER BY g.created_at DESC
+       ORDER BY ${sortCol} ${sortDir}
        LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       [...values, limit, offset],
     );
@@ -1479,7 +1531,6 @@ export class WorkspaceService {
       });
     }
 
-    // SRS rule: An expired or active guarantee with an unresolved claim cannot be silently discharged
     const openClaims = await client.query<{ reference: string }>(
       `SELECT reference FROM claim
        WHERE guarantee_id = $1
@@ -1494,8 +1545,6 @@ export class WorkspaceService {
       });
     }
 
-    // A legally effective hold suspends collateral/guarantee release. Revalidate inside
-    // the same transaction that locks the guarantee row.
     await this.legalHolds.assertNoActiveHold(client, guaranteeId);
 
     const ref = `DIS-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -1853,7 +1902,6 @@ export class WorkspaceService {
           detail: `Cannot record settlement for claim in status ${claim.status}.`,
         });
       }
-      // Settling a claim moves funds; a legally effective hold must block it.
       await this.legalHolds.assertNoActiveHold(client, claim.guarantee_id);
       const payableLimit = Number(claim.approved_amount ?? claim.amount);
       if (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > payableLimit) {
@@ -1913,7 +1961,20 @@ export class WorkspaceService {
     }
   }
 
-  async listClaims(user: NgelpPrincipal, query: { status?: string; search?: string } = {}) {
+  async listClaims(
+    user: NgelpPrincipal,
+    query: {
+      status?: string;
+      productCode?: string;
+      from?: string;
+      to?: string;
+      search?: string;
+      sortBy?: string;
+      sortDir?: string;
+      page?: number;
+      size?: number;
+    } = {},
+  ) {
     const inst = await this.institutionFor(user.institutionId);
     const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR";
     const conditions: string[] = [
@@ -1925,27 +1986,74 @@ export class WorkspaceService {
         OR ($3::text IS NOT NULL AND lower(g.beneficiary_name) = lower($3)))`,
     ];
     const values: unknown[] = [isGlobal, user.institutionId, inst?.legal_name ?? null];
-    if (query.status) {
-      values.push(query.status);
+    if (query.status?.trim()) {
+      values.push(query.status.trim().toUpperCase());
       conditions.push(`c.status = $${values.length}`);
+    }
+    if (query.productCode?.trim()) {
+      values.push(query.productCode.trim().toUpperCase());
+      conditions.push(
+        `(gp.code = $${values.length}
+          OR (g.product_id IS NULL AND upper(regexp_replace(g.guarantee_type, '[^a-zA-Z0-9]+', '_', 'g')) = $${values.length}))`,
+      );
+    }
+    if (query.from) {
+      values.push(query.from);
+      conditions.push(`c.submitted_at >= $${values.length}::date`);
+    }
+    if (query.to) {
+      values.push(query.to);
+      conditions.push(`c.submitted_at < ($${values.length}::date + interval '1 day')`);
     }
     if (query.search?.trim()) {
       values.push(`%${query.search.trim().toLowerCase()}%`);
       conditions.push(
-        `(lower(c.reference) LIKE $${values.length} OR lower(coalesce(c.guarantee_reference, '')) LIKE $${values.length})`,
+        `(lower(c.reference) LIKE $${values.length}
+          OR lower(coalesce(c.guarantee_reference, '')) LIKE $${values.length}
+          OR lower(coalesce(g.applicant_name, '')) LIKE $${values.length}
+          OR lower(coalesce(g.beneficiary_name, '')) LIKE $${values.length}
+          OR lower(coalesce(g.issuer_name, '')) LIKE $${values.length})`,
       );
     }
 
-    const { rows } = await this.pool.query(
-      `SELECT c.*, g.applicant_name, g.beneficiary_name, g.issuer_name
+    const where = conditions.join(" AND ");
+    const limit = Math.min(Math.max(query.size ?? 50, 1), 200);
+    const offset = Math.max(query.page ?? 0, 0) * limit;
+    const SORT_COLUMNS: Record<string, string> = {
+      submitted_at: "c.submitted_at",
+      amount: "c.amount",
+      status: "c.status",
+      reference: "c.reference",
+    };
+    const sortCol = SORT_COLUMNS[query.sortBy ?? ""] ?? "c.submitted_at";
+    const sortDir = query.sortDir?.toUpperCase() === "ASC" ? "ASC" : "DESC";
+
+    const countRes = await this.pool.query<{ count: number }>(
+      `SELECT count(*)::int AS count
        FROM claim c
        JOIN guarantee g ON g.id = c.guarantee_id
-       WHERE ${conditions.join(" AND ")}
-       ORDER BY c.submitted_at DESC
-       LIMIT 200`,
+       LEFT JOIN guarantee_product gp ON gp.id = g.product_id
+       WHERE ${where}`,
       values,
     );
-    return { content: rows.map((row) => mapClaim(row, row)), totalElements: rows.length };
+
+    const { rows } = await this.pool.query(
+      `SELECT c.*, g.applicant_name, g.beneficiary_name, g.issuer_name,
+              gp.code AS product_code, gp.name AS product_name
+       FROM claim c
+       JOIN guarantee g ON g.id = c.guarantee_id
+       LEFT JOIN guarantee_product gp ON gp.id = g.product_id
+       WHERE ${where}
+       ORDER BY ${sortCol} ${sortDir}
+       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+      [...values, limit, offset],
+    );
+    return {
+      content: rows.map((row) => mapClaim(row, row)),
+      totalElements: countRes.rows[0]?.count ?? rows.length,
+      page: query.page ?? 0,
+      size: limit,
+    };
   }
 
   async getClaim(user: NgelpPrincipal, idOrRef: string) {
@@ -2245,11 +2353,8 @@ export class WorkspaceService {
           detail: "Referenced document was not found.",
         });
       }
-      // Preserve the actual stored-file digest so integrity can be re-verified.
       integrityHash = docCheck.rows[0].sha256_hash;
     } else {
-      // Evidence without an attached file is a metadata-only entry. The digest covers
-      // the immutable descriptor so the record still has a verifiable fingerprint.
       integrityHash = createHash("sha256")
         .update(`${dispute.id}|${input.title}|${input.description ?? ""}|${Date.now()}`)
         .digest("hex");
@@ -2890,11 +2995,19 @@ export class WorkspaceService {
   }
 
   async listAuditEvents(user: NgelpPrincipal, query: { action?: string; search?: string } = {}) {
-    const isGlobal = user.role === "PLATFORM_OPERATOR" || user.role === "REGULATOR" || user.role === "PLATFORM_AUDITOR";
+    const isGlobal =
+      user.role === "PLATFORM_OPERATOR" ||
+      user.role === "REGULATOR" ||
+      user.role === "PLATFORM_AUDITOR" ||
+      user.role === "SYSTEM_FINANCE_MANAGER";
+    const isSupport = user.role === "SUPPORT";
     const conditions: string[] = [
-      `($1::boolean OR institution_id = $2 OR lower(actor_email) = lower($3))`,
+      `($1::boolean
+        OR ($2::boolean AND (entity_type IN ('support_ticket','support_access_grant','platform_user','integration_config') OR action LIKE 'SUPPORT_%'))
+        OR institution_id = $3
+        OR lower(actor_email) = lower($4))`,
     ];
-    const values: unknown[] = [isGlobal, user.institutionId, user.email];
+    const values: unknown[] = [isGlobal, isSupport, user.institutionId, user.email];
     if (query.action) {
       values.push(query.action);
       conditions.push(`action = $${values.length}`);
@@ -3231,7 +3344,6 @@ function csvEscape(val: unknown): string {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 function mapApplication(row: any) {
   return {
     id: row.id,
@@ -3270,6 +3382,14 @@ function mapApplication(row: any) {
   };
 }
 
+function computeRemainingDays(expiryDate: string | Date | null | undefined): number | null {
+  if (!expiryDate) return null;
+  const target = new Date(expiryDate);
+  if (Number.isNaN(target.getTime())) return null;
+  const diff = target.getTime() - Date.now();
+  return Math.ceil(diff / (24 * 60 * 60 * 1000));
+}
+
 function mapGuarantee(row: any) {
   return {
     id: row.id,
@@ -3287,6 +3407,8 @@ function mapGuarantee(row: any) {
     issuerName: row.issuer_name,
     issuerInstitutionId: row.issuer_institution_id,
     guaranteeType: row.guarantee_type,
+    productCode: row.product_code ?? null,
+    productName: row.product_name ?? null,
     amount: Number(row.amount),
     currency: row.currency,
     status: row.status,
@@ -3302,9 +3424,13 @@ function mapGuarantee(row: any) {
     issueDate: row.issue_date,
     effectiveDate: row.effective_date ?? row.issue_date,
     expiryDate: row.expiry_date,
+    remainingDays: computeRemainingDays(row.expiry_date),
     branch: row.branch || "Head Office",
     contractReference: row.contract_reference,
     contractTitle: row.contract_title,
+    tenderReference: row.tender_reference ?? null,
+    procurementReference: row.procurement_reference ?? null,
+    applicationPurpose: row.application_purpose ?? null,
     version: row.version ?? 1,
     signatureStatus: row.signature_status ?? "SIGNED",
     signatureAlgorithm: row.signature_algorithm ?? "RSA-SHA256-ISSUER",
@@ -3329,6 +3455,8 @@ function mapClaim(row: any, guarantee?: any) {
     currency: row.currency,
     partial: Boolean(row.partial),
     reason: row.reason,
+    productCode: guarantee?.product_code ?? null,
+    productName: guarantee?.product_name ?? null,
     status: row.status,
     approvedAmount: row.approved_amount === null || row.approved_amount === undefined ? null : Number(row.approved_amount),
     rejectedAmount: row.rejected_amount === null || row.rejected_amount === undefined ? null : Number(row.rejected_amount),

@@ -1,8 +1,3 @@
--- ---------------------------------------------------------------------------
--- V9: claims and issuer payment-status exchange (SRS 4.9, 10.6, 11.8).
--- NGELP records the demand and the issuer-reported status; it never executes payment.
--- ---------------------------------------------------------------------------
-
 CREATE TABLE claim (
   id                      UUID PRIMARY KEY,
   reference               VARCHAR(60)  NOT NULL,

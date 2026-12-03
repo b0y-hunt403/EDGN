@@ -404,9 +404,6 @@ export function GuaranteeDetail({
                 <ShieldCheck className="size-5" />
               </div>
               <h2 className="mt-3 text-sm font-semibold text-slate-900">Digitally verified</h2>
-              <p className="mt-1 text-xs leading-5 text-slate-500">
-                Registered instrument in the controlled NGELP national registry.
-              </p>
               <div className="mt-4">
                 <QrMark size={150} />
               </div>

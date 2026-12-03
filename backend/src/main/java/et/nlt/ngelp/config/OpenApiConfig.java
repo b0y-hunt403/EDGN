@@ -14,7 +14,6 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 
-/** OpenAPI 3 documentation for every published NGELP endpoint (SRS 6.8, 11.2). */
 @Configuration
 public class OpenApiConfig {
 

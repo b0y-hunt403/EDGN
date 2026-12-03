@@ -23,7 +23,6 @@ import { CashMarginService } from "./cash-margin.service";
 export class CashMarginController {
   constructor(private readonly cashMargin: CashMarginService) {}
 
-  /** Adapter transparency: environment and capabilities (never secrets). */
   @Get("banks/adapters")
   adapters() {
     return this.cashMargin.adapterInfo();

@@ -11,14 +11,6 @@ import et.nlt.ngelp.common.security.AuthenticatedActor;
 import et.nlt.ngelp.modules.audit.AuditEventWriter.ActorKindHint;
 import et.nlt.ngelp.modules.audit.domain.AuditEvent;
 
-/**
- * Application-facing audit trail API (SRS 4.1, 4.17, 7.9, 9.6).
- *
- * <p>Every state-changing operation records actor/service identity, institution, authorization
- * outcome, timestamp, applicable rule version, correlation reference and result. Entries are chained
- * with SHA-256 digests so removal or modification of any row is detectable, and the backing table
- * rejects {@code UPDATE}/{@code DELETE} at database level.
- */
 @Service
 public class AuditService {
 
@@ -65,7 +57,6 @@ public class AuditService {
                 ActorKindHint.PUBLIC);
     }
 
-    /** Records a refused or denied operation (SRS 4.1: failed access attempts must be recorded). */
     public void recordDenied(String action, String objectType, Object objectId, String reasonCode) {
         UUID institutionId = null;
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -74,14 +65,12 @@ public class AuditService {
                 AuthenticatedActor actor = ActorResolver.from(authentication);
                 institutionId = actor.institutionId();
             } catch (RuntimeException ignored) {
-                // unauthenticated denial; recorded without an institution binding
             }
         }
         append(action, objectType, objectId, null, null, institutionId, null, Outcome.DENIED, null, null, reasonCode,
                 ActorKindHint.USER);
     }
 
-    /** Returns the sequence position of the first broken hash link, or 0 when the chain is intact. */
     public long verifyIntegrity() {
         return writer.verifyChain();
     }
@@ -95,8 +84,6 @@ public class AuditService {
         event.setObjectId(objectId == null ? null : String.valueOf(objectId));
         event.setObjectReference(objectReference);
         event.setObjectVersion(objectVersion);
-        // The institution recorded on the audit entry is the institution that OWNS the affected
-        // record, so institutional evidence packages remain retrievable after membership changes.
         event.setInstitutionId(institutionId);
         event.setRuleVersion(ruleVersion);
         event.setOutcome(outcome.name());
@@ -106,7 +93,6 @@ public class AuditService {
         return writer.append(event, actorKind);
     }
 
-    /** Audit outcome vocabulary. */
     public enum Outcome {
         SUCCESS, FAILURE, DENIED, PENDING
     }

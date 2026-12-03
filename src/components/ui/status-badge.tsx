@@ -82,7 +82,6 @@ export function StatusBadge({
   className?: string;
 }) {
   const tone = toneForStatus(status);
-  // Standardized rectangular status pill: plain rectangle, soft tint background, no icon.
   return (
     <span
       className={cn(

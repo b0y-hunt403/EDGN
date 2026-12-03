@@ -1,8 +1,3 @@
--- ---------------------------------------------------------------------------
--- V7: national guarantee registry - structured guarantee record, immutable
--- instrument versions, relationships and status history (SRS 4.6, 7.1, 7.2).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE guarantee (
   id                          UUID PRIMARY KEY,
   reference                   VARCHAR(60)  NOT NULL,
@@ -77,7 +72,6 @@ CREATE INDEX ix_guarantee_expiry ON guarantee(expiry_date);
 CREATE INDEX ix_guarantee_type ON guarantee(guarantee_type);
 CREATE INDEX ix_guarantee_application ON guarantee(application_id);
 
--- Issuer reference uniqueness inside the issuing institution (SRS 4.6).
 CREATE UNIQUE INDEX ux_guarantee_issuer_reference
   ON guarantee(institution_id, issuer_guarantee_number)
   WHERE issuer_guarantee_number IS NOT NULL;
@@ -116,7 +110,6 @@ CREATE TABLE guarantee_version (
 CREATE INDEX ix_guarantee_version_guarantee ON guarantee_version(guarantee_id);
 CREATE INDEX ix_guarantee_version_current ON guarantee_version(guarantee_id, is_current);
 
--- Signed instrument versions are append-only: no update, no delete.
 CREATE OR REPLACE FUNCTION ngep_reject_immutable_change() RETURNS TRIGGER AS $$
 BEGIN
   RAISE EXCEPTION 'Table % is append-only; % is not permitted', TG_TABLE_NAME, TG_OP;

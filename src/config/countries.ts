@@ -1,20 +1,9 @@
-/**
- * Standard country dial codes (E.164) with ISO 3166-1 alpha-2 codes and English names.
- *
- * Used by the phone input on the login and signup pages. The national flag is derived
- * from the ISO code (regional indicator symbols) so it can never drift out of sync.
- */
-
 export interface CountryDialCode {
-  /** ISO 3166-1 alpha-2 code. */
   iso: string;
-  /** E.164 dial code including the leading "+". */
   dial: string;
-  /** English country / territory name. */
   name: string;
 }
 
-/** Regional-indicator flag emoji for an ISO alpha-2 code (e.g. "ET" → 🇪🇹). */
 export function flagEmoji(iso: string): string {
   const code = iso.trim().toUpperCase();
   if (code.length !== 2) return "";
@@ -24,7 +13,6 @@ export function flagEmoji(iso: string): string {
   );
 }
 
-/** Ethiopia first (platform default), then alphabetical by name. */
 export const COUNTRY_DIAL_CODES: CountryDialCode[] = [
   { iso: "ET", dial: "+251", name: "Ethiopia" },
   { iso: "AO", dial: "+244", name: "Angola" },
@@ -229,7 +217,6 @@ const BY_ISO: Record<string, CountryDialCode> = Object.fromEntries(
   COUNTRY_DIAL_CODES.map((c) => [c.iso, c]),
 );
 
-/** Dial code for an ISO alpha-2 code; defaults to Ethiopia (+251). */
 export function dialCodeFor(iso: string): string {
   return BY_ISO[iso.toUpperCase()]?.dial ?? "+251";
 }

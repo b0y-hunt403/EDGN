@@ -1,10 +1,5 @@
 "use client";
 
-/*
- * MOCK AUTHENTICATION — DEMO ONLY
- * Unauthorized access page.
- */
-
 import Link from "next/link";
 import { ShieldAlert, ArrowLeft, Home } from "lucide-react";
 import { useAuth } from "@/store/auth-store";

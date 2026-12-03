@@ -1,12 +1,8 @@
-/**
- * Session type. `token` is either an OIDC access token from the approved identity provider or, in
- * the local demo only, a signed access token issued by the NestJS API after server-side credential
- * verification. Passwords are never stored in browser state.
- */
-
 export type UserRole =
   | "super-admin"
   | "regulator"
+  | "support"
+  | "finance"
   | "bank-admin"
   | "bank-maker"
   | "bank-checker"
@@ -29,23 +25,25 @@ export interface User {
   phone?: string;
   emailVerified: boolean;
   createdAt: string;
-  /** Profile picture served by the API (`/api/v1/auth/avatar/:userId`). */
   avatarUrl?: string | null;
-  /** Authoritative backend role code, e.g. ISSUER_MAKER. */
   roleCode?: string;
-  /** All backend role codes granted to the identity. */
   roles?: string[];
-  /** Permission codes granted to the identity (module:action). */
   permissions?: string[];
   institutionId?: string;
+  institutionShortName?: string;
+  institutionCode?: string;
   institutionType?: string;
+  institutionStatus?: string;
+  institutionRegistrationNumber?: string;
+  institutionLogoUrl?: string | null;
+  branchId?: string;
+  branchName?: string;
   status?: string;
 }
 
 export interface Session {
   id: string;
   user: User;
-  /** OIDC access token. */
   token: string;
   refreshToken?: string;
   expiresAt: number;

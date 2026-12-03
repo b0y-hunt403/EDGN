@@ -40,7 +40,6 @@ import { InstitutionsService } from "./institutions.service";
 export class InstitutionsController {
   constructor(private readonly institutions: InstitutionsService) {}
 
-  /** Public self-service registration. Always created PENDING_VERIFICATION / PENDING_REVIEW. */
   @Post()
   register(@Body() body: CreateInstitutionDto, @Req() req: Request) {
     return this.institutions.register(
@@ -49,7 +48,6 @@ export class InstitutionsController {
     );
   }
 
-  /** Platform Operator controlled institution onboarding creation. */
   @Post("onboard")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("PLATFORM_OPERATOR")
@@ -64,14 +62,12 @@ export class InstitutionsController {
     );
   }
 
-  /** Active issuing banks directory for authenticated workspace forms. */
   @Get("issuers")
   @UseGuards(JwtAuthGuard)
   listIssuers(@Query("productCode") productCode?: string) {
     return this.institutions.listActiveIssuers(productCode);
   }
 
-  /** Active beneficiary directory for authenticated application forms. */
   @Get("beneficiaries")
   @UseGuards(JwtAuthGuard)
   listBeneficiaries() {

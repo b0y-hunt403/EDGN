@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Calendar, ChevronDown, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import {
   HighlightBarChart,
@@ -22,26 +22,14 @@ export interface BreakdownSegment {
 export function DashboardToolbar({
   title,
   subtitle,
-  periodLabel = "Last 30 days",
-  dateRange,
   secondaryAction,
   primaryAction,
 }: {
   title: string;
   subtitle?: string;
-  periodLabel?: string;
-  dateRange?: string;
   secondaryAction?: ReactNode;
   primaryAction?: ReactNode;
 }) {
-  const rangeText =
-    dateRange ??
-    new Date().toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-
   return (
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
@@ -53,20 +41,12 @@ export function DashboardToolbar({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex h-9 items-center divide-x divide-[#EAECF0] rounded-lg border border-[#EAECF0] bg-white text-[12.5px] font-medium text-[#344054]">
-          <span className="inline-flex items-center gap-1.5 px-3">
-            <Calendar className="size-3.5 text-[#667085]" />
-            <span>{rangeText}</span>
-          </span>
-          <span className="inline-flex items-center gap-1 px-2.5 text-[#475467]">
-            <span>{periodLabel}</span>
-            <ChevronDown className="size-3.5 text-[#98A2B3]" />
-          </span>
+      {secondaryAction || primaryAction ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {secondaryAction}
+          {primaryAction}
         </div>
-        {secondaryAction}
-        {primaryAction}
-      </div>
+      ) : null}
     </div>
   );
 }

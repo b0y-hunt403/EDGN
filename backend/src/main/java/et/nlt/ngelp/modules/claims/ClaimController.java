@@ -28,7 +28,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Claim submission, issuer examination and payment-status exchange (SRS 4.9, 10.6, WP-032). */
 @RestController
 @RequestMapping("/api/v1/claims")
 @Tag(name = "Claims", description = "Demand submission, issuer examination and settlement-status exchange")

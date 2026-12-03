@@ -18,10 +18,6 @@ public interface GuaranteeApplicationRepository
 
     boolean existsByExternalReferenceAndInstitutionId(String externalReference, UUID institutionId);
 
-    /**
-     * Open applications already routed to this issuer under the same configurable external reference.
-     * Configurable duplicate prevention (SRS 4.4).
-     */
     List<GuaranteeApplication> findByIssuerInstitutionIdAndExternalReferenceAndStatusNotIn(UUID issuerInstitutionId,
             String externalReference, java.util.Collection<ApplicationStatus> excludedStatuses);
 }

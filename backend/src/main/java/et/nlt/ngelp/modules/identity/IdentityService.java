@@ -12,14 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import et.nlt.ngelp.common.security.AuthenticatedActor;
 import et.nlt.ngelp.common.security.AuthorizationService;
 
-/**
- * Effective-authority resolution and role administration (SRS 4.1: delegated institution
- * administrators, separation of duties, institution-scoped access reviews).
- *
- * <p>The authoritative grant set is the intersection of the validated token claims and the
- * effective {@link UserRoleAssignment} rows. A stale Keycloak claim therefore cannot grant access
- * that has been revoked on the platform side.
- */
 @Service
 public class IdentityService {
 
@@ -36,7 +28,6 @@ public class IdentityService {
         this.authorizationService = authorizationService;
     }
 
-    /** Roles the caller currently holds inside {@code institutionId}. */
     @Transactional(readOnly = true)
     public Set<String> effectiveRoles(AuthenticatedActor actor, UUID institutionId) {
         UUID userId = userIdOf(actor);
@@ -57,7 +48,6 @@ public class IdentityService {
         return roles;
     }
 
-    /** True when the caller still holds at least one active role in the given institution. */
     @Transactional(readOnly = true)
     public boolean hasActiveMembership(UUID institutionId) {
         AuthenticatedActor actor = authorizationService.requireActor();

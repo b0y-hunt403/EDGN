@@ -3,6 +3,8 @@ import type { LucideIcon } from "lucide-react";
 export type DemoRoleId =
   | "super-admin"
   | "regulator"
+  | "support"
+  | "finance"
   | "bank-admin"
   | "bank-maker"
   | "bank-checker"
@@ -304,13 +306,19 @@ export interface Guarantee {
   bank: string;
   branch: string;
   type: string;
+  productCode?: string | null;
+  productName?: string | null;
   amount: number;
   currency: "ETB";
   issueDate: string;
   effectiveDate?: string;
   expiryDate: string;
+  remainingDays?: number | null;
   contractReference: string;
   contractTitle: string;
+  tenderReference?: string | null;
+  procurementReference?: string | null;
+  applicationPurpose?: string | null;
   status: GuaranteeStatus;
   registryStatus?: string;
   lifecycleStatus?: string;
@@ -395,6 +403,8 @@ export interface Claim {
   reason: string;
   submittedDate: string;
   status: ClaimStatus;
+  productCode?: string | null;
+  productName?: string | null;
   assignedOfficer: string;
   dueDate: string;
   documents: DocumentRecord[];
@@ -529,6 +539,7 @@ export interface NavItem {
   badge?: string;
   permission?: string;
   module?: string;
+  children?: NavItem[];
 }
 
 export interface NavSection {

@@ -1,9 +1,3 @@
--- ---------------------------------------------------------------------------
--- V3: identity, roles, permissions and time-bounded role grants
--- (SRS 4.1, 9.2, 7.1). No credential material is stored here: passwords and
--- client secrets remain owned by the identity provider (Keycloak).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE app_permission (
   code        VARCHAR(80) PRIMARY KEY,
   description VARCHAR(400),

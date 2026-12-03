@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Building2,
   ClipboardCheck,
   FileClock,
   ListChecks,
   ReceiptText,
   ShieldCheck,
   Stamp,
+  UserRound,
 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
@@ -23,11 +25,20 @@ import {
   TargetGaugeCard,
 } from "@/components/shared/dashboard-widgets";
 import { useDemo } from "@/store/demo-store";
+import { useAuth } from "@/store/auth-store";
 import { formatMoney } from "@/lib/utils";
 import type { Application } from "@/types";
 
+const BANK_ROLE_TITLES: Record<string, string> = {
+  "bank-admin": "Institution Admin",
+  "bank-maker": "Issuer Maker",
+  "bank-checker": "Issuer Checker",
+  "bank-approver": "Issuer Approver",
+};
+
 export function BankDashboard() {
-  const { role, applications, guarantees, claims, dashboardReport } = useDemo();
+  const { role, currentUser, myInstitution, applications, guarantees, claims, dashboardReport } = useDemo();
+  const { user } = useAuth();
   const router = useRouter();
 
   const roleConfig =
@@ -166,14 +177,90 @@ export function BankDashboard() {
       ? dashboardReport.monthlyTrend.map((m) => ({ label: m.label, value: m.count }))
       : [{ label: "Current", value: guarantees.length }];
 
+  const institutionTitle = myInstitution
+    ? myInstitution.code && !myInstitution.legal_name.includes(`(${myInstitution.code})`)
+      ? `${myInstitution.legal_name} (${myInstitution.code})`
+      : myInstitution.legal_name
+    : user?.organization
+      ? user.institutionCode && !user.organization.includes(`(${user.institutionCode})`)
+        ? `${user.organization} (${user.institutionCode})`
+        : user.organization
+      : currentUser.organization;
+
+  const institutionSubtext =
+    role === "bank-admin" ? "Institution Administration Portal" : roleConfig.title;
+  const adminRoleLabel = BANK_ROLE_TITLES[role] ?? currentUser.title;
+
   return (
     <div className="space-y-5">
+      <div className="rounded-xl border border-[#EAECF0] bg-white px-5 py-4 shadow-xs">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3.5">
+            <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#D5E1EE] bg-[#EEF4FA] text-[#093566]">
+              {myInstitution?.logo_url ? (
+                <img
+                  src={myInstitution.logo_url}
+                  alt={institutionTitle}
+                  className="size-full object-cover"
+                />
+              ) : (
+                <Building2 className="size-6" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-bold tracking-tight text-[#07182C] sm:text-xl">
+                  {institutionTitle}
+                </h1>
+                {myInstitution?.status ? <StatusBadge status={myInstitution.status} /> : null}
+              </div>
+              <p className="mt-0.5 text-xs font-medium text-[#475467]">
+                {institutionSubtext}
+                {myInstitution?.institution_type ? ` · ${myInstitution.institution_type.replaceAll("_", " ")}` : ""}
+                {myInstitution?.registration_number ? ` · Reg #${myInstitution.registration_number}` : ""}
+              </p>
+              {myInstitution?.city || myInstitution?.contact_email ? (
+                <p className="mt-1 text-[11.5px] text-[#667085]">
+                  {[myInstitution.city, myInstitution.region, myInstitution.contact_email, myInstitution.contact_phone]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-col items-start gap-2 rounded-lg border border-[#EAECF0] bg-[#F8FAFC] px-4 py-2.5 text-xs lg:items-end">
+            <div className="flex items-center gap-2 text-[#101828]">
+              <UserRound className="size-3.5 text-[#093566]" />
+              <span>
+                <span className="text-[#667085]">Logged in as:</span>{" "}
+                <strong className="font-semibold">{user?.name ?? currentUser.name}</strong>
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[#475467]">
+              <span>
+                <span className="text-[#667085]">Role:</span>{" "}
+                <strong className="font-semibold text-[#093566]">{adminRoleLabel}</strong>
+              </span>
+              {user?.branchName ? (
+                <span>· Branch: {user.branchName}</span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </div>
+
       <DashboardToolbar
-        title={roleConfig.title}
+        title={role === "bank-admin" ? "Institution overview" : roleConfig.title}
         secondaryAction={
-          <Link href="/bank/registry" className={buttonStyles("outline")}>
-            Registry
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href="/bank/profile" className={buttonStyles("outline")}>
+              Institution profile
+            </Link>
+            <Link href="/bank/registry" className={buttonStyles("outline")}>
+              Registry
+            </Link>
+          </div>
         }
         primaryAction={
           <Link href={roleConfig.queueHref} className={buttonStyles("primary")}>

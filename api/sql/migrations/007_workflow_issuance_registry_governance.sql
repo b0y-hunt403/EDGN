@@ -1,13 +1,8 @@
--- Migration 007: Workflow State Machine, Institution Onboarding, Invitations, Delegations,
--- Branch Memberships, Authoritative Issuance Confirmation, and National Guarantee Registry
-
--- 1. Concurrency-safe, non-reusable reference sequences
 CREATE SEQUENCE IF NOT EXISTS seq_ng_app_ref START WITH 1001 INCREMENT BY 1;
 CREATE SEQUENCE IF NOT EXISTS seq_ng_guar_ref START WITH 1001 INCREMENT BY 1;
 CREATE SEQUENCE IF NOT EXISTS seq_ng_verif_ref START WITH 1001 INCREMENT BY 1;
 CREATE SEQUENCE IF NOT EXISTS seq_ng_conf_ref START WITH 1001 INCREMENT BY 1;
 
--- 2. Institution onboarding history & branch memberships & invitations & delegations
 ALTER TABLE institution ADD COLUMN IF NOT EXISTS onboarding_status VARCHAR(40) NOT NULL DEFAULT 'ACTIVE';
 ALTER TABLE institution ADD COLUMN IF NOT EXISTS approved_by_user_id UUID REFERENCES platform_user(id);
 ALTER TABLE institution ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
@@ -36,7 +31,7 @@ CREATE TABLE IF NOT EXISTS user_invitation (
   role_code           VARCHAR(60) NOT NULL,
   branch_id           UUID REFERENCES institution_branch(id) ON DELETE SET NULL,
   token_hash          VARCHAR(128) UNIQUE NOT NULL,
-  status              VARCHAR(30) NOT NULL DEFAULT 'INVITED', -- INVITED | INVITATION_ACCEPTED | ACTIVE | EXPIRED | REVOKED
+  status              VARCHAR(30) NOT NULL DEFAULT 'INVITED',
   invited_by_user_id  UUID REFERENCES platform_user(id),
   accepted_by_user_id UUID REFERENCES platform_user(id),
   expires_at          TIMESTAMPTZ NOT NULL,
@@ -52,7 +47,7 @@ CREATE TABLE IF NOT EXISTS branch_membership (
   user_id        UUID NOT NULL REFERENCES platform_user(id) ON DELETE CASCADE,
   branch_id      UUID NOT NULL REFERENCES institution_branch(id) ON DELETE CASCADE,
   institution_id UUID NOT NULL REFERENCES institution(id) ON DELETE CASCADE,
-  branch_role    VARCHAR(60) NOT NULL DEFAULT 'BRANCH_MEMBER', -- BRANCH_ADMIN | BRANCH_MANAGER | BRANCH_MEMBER
+  branch_role    VARCHAR(60) NOT NULL DEFAULT 'BRANCH_MEMBER',
   is_primary     BOOLEAN NOT NULL DEFAULT FALSE,
   status         VARCHAR(30) NOT NULL DEFAULT 'ACTIVE',
   assigned_by    UUID REFERENCES platform_user(id),
@@ -74,7 +69,7 @@ CREATE TABLE IF NOT EXISTS user_delegation (
   currency          VARCHAR(3) NOT NULL DEFAULT 'ETB',
   valid_from        TIMESTAMPTZ NOT NULL,
   valid_to          TIMESTAMPTZ NOT NULL,
-  status            VARCHAR(30) NOT NULL DEFAULT 'ACTIVE', -- ACTIVE | REVOKED | EXPIRED
+  status            VARCHAR(30) NOT NULL DEFAULT 'ACTIVE',
   reason            VARCHAR(500) NOT NULL,
   created_by        UUID REFERENCES platform_user(id),
   revoked_by        UUID REFERENCES platform_user(id),
@@ -85,14 +80,12 @@ CREATE TABLE IF NOT EXISTS user_delegation (
 CREATE INDEX IF NOT EXISTS ix_user_delegation_inst ON user_delegation(institution_id, status);
 CREATE INDEX IF NOT EXISTS ix_user_delegation_delegate ON user_delegation(delegate_user_id, status);
 
--- Versioned approval matrix governance
 ALTER TABLE approval_matrix ADD COLUMN IF NOT EXISTS version_no INT NOT NULL DEFAULT 1;
 ALTER TABLE approval_matrix ADD COLUMN IF NOT EXISTS effective_from DATE NOT NULL DEFAULT CURRENT_DATE;
 ALTER TABLE approval_matrix ADD COLUMN IF NOT EXISTS effective_to DATE;
 ALTER TABLE approval_matrix ADD COLUMN IF NOT EXISTS approved_by_user_id UUID REFERENCES platform_user(id);
 ALTER TABLE approval_matrix ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
 
--- 3. Application workflow separation, optimistic concurrency, Bid Guarantee fields & immutable events
 ALTER TABLE guarantee_application ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
 ALTER TABLE guarantee_application ADD COLUMN IF NOT EXISTS issuer_decision_status VARCHAR(40) NOT NULL DEFAULT 'PENDING';
 ALTER TABLE guarantee_application ADD COLUMN IF NOT EXISTS issuance_confirmation_status VARCHAR(40) NOT NULL DEFAULT 'NOT_STARTED';
@@ -143,7 +136,6 @@ CREATE TRIGGER trg_app_event_immutable
   BEFORE UPDATE OR DELETE ON application_event
   FOR EACH ROW EXECUTE FUNCTION prevent_immutable_row_mutation();
 
--- 4. Authoritative Issuance Confirmation & National Guarantee Registry
 CREATE TABLE IF NOT EXISTS issuance_confirmation (
   id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   reference               VARCHAR(50) UNIQUE NOT NULL,
@@ -151,7 +143,7 @@ CREATE TABLE IF NOT EXISTS issuance_confirmation (
   institution_id          UUID NOT NULL REFERENCES institution(id),
   issuer_instrument_ref   VARCHAR(100) NOT NULL,
   confirmation_id         VARCHAR(120) NOT NULL,
-  source_channel          VARCHAR(40) NOT NULL DEFAULT 'SANDBOX_ADAPTER', -- INTEGRATION_API | SANDBOX_ADAPTER | AUTHORIZED_MANUAL_EXCEPTION
+  source_channel          VARCHAR(40) NOT NULL DEFAULT 'SANDBOX_ADAPTER',
   applicant_name          VARCHAR(250) NOT NULL,
   beneficiary_name        VARCHAR(250) NOT NULL,
   product_code            VARCHAR(60),
@@ -164,7 +156,7 @@ CREATE TABLE IF NOT EXISTS issuance_confirmation (
   document_digest         VARCHAR(64) NOT NULL,
   signature_evidence      JSONB NOT NULL DEFAULT '{}'::jsonb,
   auth_evidence           JSONB NOT NULL DEFAULT '{}'::jsonb,
-  validation_status       VARCHAR(40) NOT NULL DEFAULT 'PENDING_VALIDATION', -- PENDING_VALIDATION | VALIDATED | QUARANTINED | REJECTED
+  validation_status       VARCHAR(40) NOT NULL DEFAULT 'PENDING_VALIDATION',
   validation_errors       JSONB NOT NULL DEFAULT '[]'::jsonb,
   correlation_id          VARCHAR(80),
   idempotency_key         VARCHAR(120),
@@ -226,7 +218,6 @@ CREATE TABLE IF NOT EXISTS guarantee_supersession (
   created_at               TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Preserve immutability on guarantee_version as well
 DROP TRIGGER IF EXISTS trg_guarantee_version_immutable ON guarantee_version;
 CREATE TRIGGER trg_guarantee_version_immutable
   BEFORE UPDATE OR DELETE ON guarantee_version

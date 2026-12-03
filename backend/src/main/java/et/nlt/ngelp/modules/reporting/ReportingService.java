@@ -37,7 +37,6 @@ import et.nlt.ngelp.modules.reporting.ReportingController.ExpiringGuarantee;
 import et.nlt.ngelp.modules.reporting.ReportingController.PortfolioResponse;
 import jakarta.persistence.criteria.Predicate;
 
-/** Institution-scoped analytics computed on the same authorized record set as the list APIs. */
 @Service
 public class ReportingService {
 
@@ -161,7 +160,6 @@ public class ReportingService {
                 .toList();
     }
 
-    /** Authorized CSV export. Requires the explicit export permission and is itself audited. */
     @Transactional(readOnly = true)
     public String exportGuaranteesCsv(AuthenticatedActor actor, String reason) {
         authorizationService.assertPermission(AuthenticatedActor.Permissions.REPORT_EXPORT, actor);
@@ -184,8 +182,6 @@ public class ReportingService {
                 Outcome.SUCCESS);
         return csv.toString();
     }
-
-    // ---------------------------------------------------------------- scope helpers
 
     private UUID requireScope(AuthenticatedActor actor) {
         if (actor.institutionId() == null && !authorizationService.hasCrossTenantMandate(actor)) {
@@ -273,7 +269,6 @@ public class ReportingService {
                 : quoted;
     }
 
-    /** Thin wrapper so reporting depends on the registry repository type, not the registry service. */
     @org.springframework.stereotype.Component
     public static class GuaranteeRepositoryHolder {
 

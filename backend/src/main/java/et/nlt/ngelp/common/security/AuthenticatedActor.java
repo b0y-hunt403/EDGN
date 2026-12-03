@@ -5,20 +5,6 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Trusted, server-derived representation of the authenticated caller. Built only from validated
- * token claims (Keycloak OIDC access token, or the local development token issuer). Never populated
- * from request parameters, headers or body content.
- *
- * @param subject       stable user/service identifier (token {@code sub})
- * @param email         authenticated principal e-mail, may be absent for service identities
- * @param institutionId owning institution for institution-scoped identities; {@code null} only for
- *                       platform-level identities that carry an explicit operator mandate
- * @param roles         authoritative platform/institution roles
- * @param permissions   authorities granted to the caller ({@code module:action})
- * @param clientId      token {@code azp}/{@code client_id} - identifies human vs service callers
- * @param tokenId       token identifier for revocation/step-up correlation
- */
 public record AuthenticatedActor(
         String subject,
         String email,
@@ -59,11 +45,6 @@ public record AuthenticatedActor(
         return false;
     }
 
-    /**
-     * A platform operator is a NEXT-LEVEL TECHNOLOGIES PLC identity operating the technical service.
-     * The role grants cross-tenant <em>read and support</em> capability only; it never confers issuer
-     * underwriting, issuance, claim or settlement authority (SRS 2.3, 3.1).
-     */
     public boolean isPlatformOperator() {
         return roles.contains(Roles.PLATFORM_OPERATOR);
     }

@@ -1,21 +1,7 @@
--- Migration 011: Legal hold, evidence management, dispute workflow extension,
--- and judicial-case referral references.
---
--- Design notes:
---  * This migration extends the existing dispute/document tables. It does not duplicate
---    document storage or dispute records.
---  * Judicial cases are internal references to an external court matter. No court
---    decision, order, or outcome is fabricated by NDGP.
---  * Legal holds are append-only in history: every transition is written to
---    legal_hold_event and the immutable audit_event chain.
-
 CREATE SEQUENCE IF NOT EXISTS seq_legal_hold START WITH 1001 INCREMENT BY 1;
 CREATE SEQUENCE IF NOT EXISTS seq_evidence START WITH 1001 INCREMENT BY 1;
 CREATE SEQUENCE IF NOT EXISTS seq_judicial_case START WITH 1001 INCREMENT BY 1;
 
--- ---------------------------------------------------------------------------
--- Legal holds
--- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS legal_hold (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   reference             VARCHAR(50) UNIQUE NOT NULL,
@@ -60,7 +46,6 @@ CREATE INDEX IF NOT EXISTS ix_legal_hold_claim ON legal_hold(claim_id);
 CREATE INDEX IF NOT EXISTS ix_legal_hold_dispute ON legal_hold(dispute_id);
 CREATE INDEX IF NOT EXISTS ix_legal_hold_issuer ON legal_hold(issuer_institution_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_legal_hold_status ON legal_hold(status, created_at DESC);
--- Only one hold can be legally effective for a guarantee at a time.
 CREATE UNIQUE INDEX IF NOT EXISTS ux_legal_hold_active_guarantee
   ON legal_hold(guarantee_id)
   WHERE status IN ('ACTIVE','UNDER_REVIEW','RELEASE_REQUESTED');
@@ -77,11 +62,6 @@ CREATE TABLE IF NOT EXISTS legal_hold_event (
 );
 CREATE INDEX IF NOT EXISTS ix_legal_hold_event_hold ON legal_hold_event(legal_hold_id, created_at ASC);
 
--- ---------------------------------------------------------------------------
--- Evidence registry
---   Evidence binary content remains in private document storage. evidence_record
---   adds the legal evidence identity, links, retention and access history.
--- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS evidence_record (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   reference             VARCHAR(50) UNIQUE NOT NULL,
@@ -131,9 +111,6 @@ CREATE TABLE IF NOT EXISTS evidence_access_log (
 CREATE INDEX IF NOT EXISTS ix_evidence_access_evidence ON evidence_access_log(evidence_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_evidence_access_actor ON evidence_access_log(actor_user_id, created_at DESC);
 
--- ---------------------------------------------------------------------------
--- Judicial case references (court integration is external and not implemented)
--- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS judicial_case (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   reference             VARCHAR(50) UNIQUE NOT NULL,
@@ -169,9 +146,6 @@ ALTER TABLE evidence_record
   ADD CONSTRAINT fk_evidence_judicial_case
   FOREIGN KEY (judicial_case_id) REFERENCES judicial_case(id) ON DELETE RESTRICT;
 
--- ---------------------------------------------------------------------------
--- Dispute workflow extensions
--- ---------------------------------------------------------------------------
 ALTER TABLE dispute ADD COLUMN IF NOT EXISTS response_deadline TIMESTAMPTZ;
 ALTER TABLE dispute ADD COLUMN IF NOT EXISTS response_submitted_at TIMESTAMPTZ;
 ALTER TABLE dispute ADD COLUMN IF NOT EXISTS escalated_at TIMESTAMPTZ;
@@ -208,7 +182,6 @@ CREATE TABLE IF NOT EXISTS dispute_status_history (
 );
 CREATE INDEX IF NOT EXISTS ix_dispute_status_history ON dispute_status_history(dispute_id, created_at ASC);
 
--- Preserve history for existing disputes.
 INSERT INTO dispute_status_history (dispute_id, from_status, to_status, reason, created_at)
 SELECT d.id, NULL, d.status, 'Backfilled from existing dispute record', d.created_at
 FROM dispute d

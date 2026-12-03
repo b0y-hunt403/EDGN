@@ -25,10 +25,6 @@ import et.nlt.ngelp.testsupport.ActorContextRunner;
 import et.nlt.ngelp.testsupport.NgelpTestFixtures;
 import et.nlt.ngelp.testsupport.PostgresIntegrationTest;
 
-/**
- * Audit trail integrity tests (SRS 9.6, AC07): append-only behaviour is enforced by a database
- * trigger, so even privileged direct SQL cannot rewrite history.
- */
 @SpringBootTest
 @ActiveProfiles("test")
 class AuditTrailTest extends PostgresIntegrationTest {
@@ -102,7 +98,6 @@ class AuditTrailTest extends PostgresIntegrationTest {
     @Test
     @DisplayName("Deleting an audit row breaks hash-chain verification")
     void chainVerificationDetectsTampering() {
-        // Verify the chain is currently consistent, then confirm any mutation is impossible.
         assertThat(auditService.verifyIntegrity()).isZero();
         Long before = jdbcTemplate.queryForObject("select count(*) from audit_event", Long.class);
         assertThat(before).isPositive();

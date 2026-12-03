@@ -1,10 +1,3 @@
-/*
- * ROLE PERMISSIONS — DEMO ONLY
- *
- * Centralized frontend-only permission configuration.
- * Production must enforce real server-side authorization.
- */
-
 import type { DemoRoleId } from "@/types";
 
 export type Permission =
@@ -47,6 +40,17 @@ export const rolePermissions: Record<DemoRoleId, ModulePermissions> = {
     legalhold: ["read"],
     evidence: ["read"],
     judicial: ["read"],
+  },
+  support: {
+    support: ["read", "create", "update", "review"],
+    users: ["read"],
+    audit: ["read"],
+  },
+  finance: {
+    billing: ["read", "create", "update", "approve"],
+    tariffs: ["read", "create", "update", "approve"],
+    reports: ["read"],
+    audit: ["read"],
   },
   "bank-admin": {
     guarantees: ["create", "read", "update", "review"],

@@ -28,18 +28,6 @@ import et.nlt.ngelp.modules.identity.domain.UserRoleAssignment;
 import et.nlt.ngelp.modules.identity.domain.UserRoleAssignmentRepository;
 import io.swagger.v3.oas.annotations.Hidden;
 
-/**
- * Local development token issuer.
- *
- * <p>Registered only under the {@code dev} profile and only when
- * {@code ngep.security.dev-token-enabled=true}. It mints Keycloak-shaped access tokens so the whole
- * authorization path (claims -> roles -> permissions -> object-level checks) can be exercised
- * locally without running an identity provider.
- *
- * <p>This is <strong>not</strong> an authentication system: it never receives or verifies a
- * password, it resolves roles and permissions from the platform's own reference data, and it must
- * never be enabled outside local development.
- */
 @Hidden
 @Service
 @Profile("dev")

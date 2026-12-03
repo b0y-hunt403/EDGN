@@ -13,6 +13,7 @@ import { AuditService } from "../common/audit.service";
 import type { NgelpPrincipal } from "../common/jwt-auth.guard";
 import { NotificationService } from "../common/notification.service";
 import { PG_POOL } from "../database";
+import { resolveIssuanceFee } from "../billing/tariff";
 import {
   AcceptTermsDto,
   AcknowledgeReceiptDto,
@@ -80,7 +81,6 @@ export class IssuanceRegistryService {
     try {
       await client.query("BEGIN");
 
-      // Idempotency by (institution_id, confirmation_id)
       const existingConfRes = await client.query(
         `SELECT * FROM issuance_confirmation
          WHERE institution_id = $1 AND confirmation_id = $2
@@ -157,7 +157,6 @@ export class IssuanceRegistryService {
         });
       }
 
-      // Check if already registered for this application
       const alreadyGuarRes = await client.query(
         "SELECT * FROM guarantee WHERE application_id = $1 AND registry_status <> 'QUARANTINED' LIMIT 1",
         [app.id],
@@ -171,7 +170,6 @@ export class IssuanceRegistryService {
         };
       }
 
-      // Validate confirmation payload against authoritative application & signature rules
       const errors: Array<{ code: string; message: string }> = [];
       if (Math.abs(Number(input.amount) - Number(app.amount)) > 0.009) {
         errors.push({
@@ -380,7 +378,6 @@ export class IssuanceRegistryService {
         });
       }
 
-      // Valid confirmation -> persist confirmation, register guarantee, deliver to beneficiary
       const confInsertRes = await client.query(
         `INSERT INTO issuance_confirmation
            (reference, application_id, institution_id, issuer_instrument_ref, confirmation_id,
@@ -580,17 +577,30 @@ export class IssuanceRegistryService {
         correlationId,
       });
 
+      const exchangeFee = await resolveIssuanceFee(
+        client,
+        Number(app.amount),
+        confCurrency,
+        issueDate,
+      );
       await client.query(
         `INSERT INTO platform_fee_record
-           (reference, institution_id, guarantee_id, fee_type, amount, currency, billing_status, period_month)
-         VALUES ($1,$2,$3,'ISSUANCE_EXCHANGE_FEE',$4,$5,'PENDING',$6)`,
+           (reference, institution_id, guarantee_id, fee_type, amount, currency,
+            billing_status, period_month, tariff_id, tariff_code, tariff_version,
+            fee_source, calculation_note)
+         VALUES ($1,$2,$3,'ISSUANCE_EXCHANGE_FEE',$4,$5,'PENDING',$6,$7,$8,$9,$10,$11)`,
         [
           `FEE-${year}-${guarSeqRes.rows[0].seq.padStart(6, "0")}`,
           app.issuer_institution_id,
           guaranteeRow.id,
-          Math.max(250, Math.round(Number(app.amount) * 0.0005 * 100) / 100),
-          confCurrency,
+          exchangeFee.amount,
+          exchangeFee.currency,
           issueDate.slice(0, 7),
+          exchangeFee.tariffId,
+          exchangeFee.tariffCode,
+          exchangeFee.tariffVersion,
+          exchangeFee.source,
+          exchangeFee.note,
         ],
       );
 

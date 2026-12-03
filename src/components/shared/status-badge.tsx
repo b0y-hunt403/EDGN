@@ -41,7 +41,6 @@ const statusVariant: Record<string, Variant> = {
   Signed: "success",
   Pending: "warning",
   Superseded: "neutral",
-  // NGELP registry and workflow statuses served by the backend API.
   AMENDED: "info",
   EXTENDED: "info",
   UNDER_CLAIM: "danger",

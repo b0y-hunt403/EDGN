@@ -25,12 +25,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.persistence.criteria.Predicate;
 
-/**
- * Institution-scoped dashboards and portfolio reporting (SRS 4.14, WP-041).
- *
- * <p>Every aggregate is computed over the same institution-scoped record set used by the list
- * endpoints, so a cross-tenant total can never leak through a metric.
- */
 @RestController
 @RequestMapping("/api/v1/reports")
 @Tag(name = "Reporting", description = "Institution-scoped dashboards and portfolio reporting")

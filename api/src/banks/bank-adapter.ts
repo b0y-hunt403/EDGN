@@ -1,16 +1,6 @@
 import { ServiceUnavailableException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 
-/**
- * Bank core-banking adapter boundary.
- *
- * The platform must never fabricate a successful financial operation. Each issuer bank is
- * expected to provide its own approved API specification (OAuth2/mTLS, idempotency,
- * status inquiry). Until such an adapter is configured, the runtime uses an explicitly
- * labelled SANDBOX adapter in non-production, and refuses financial execution in
- * production with an UNAVAILABLE adapter.
- */
-
 export type BankAdapterEnvironment = "SANDBOX" | "PRODUCTION" | "UNAVAILABLE";
 
 export interface BankAdapterInfo {
@@ -94,10 +84,6 @@ function sandboxBalance(accountNumber: string): number {
   return 100_000 + last4 * 1_000;
 }
 
-/**
- * Deterministic sandbox adapter for local/demo/UAT environments. It performs no real
- * financial operation and is always reported as SANDBOX.
- */
 export class SandboxBankAdapter implements BankAdapter {
   readonly info: BankAdapterInfo = {
     code: "NDGP_SANDBOX_BANK",
@@ -226,10 +212,6 @@ export class SandboxBankAdapter implements BankAdapter {
   }
 }
 
-/**
- * Production guard used when no issuer-approved adapter has been configured. Financial
- * execution fails closed rather than pretending to succeed.
- */
 export class UnavailableBankAdapter implements BankAdapter {
   readonly info: BankAdapterInfo = {
     code: "UNAVAILABLE",
@@ -270,7 +252,6 @@ export class UnavailableBankAdapter implements BankAdapter {
 export function resolveBankAdapter(): BankAdapter {
   const mode = (process.env.BANK_INTEGRATION_MODE ?? "SANDBOX").trim().toUpperCase();
   if (mode === "PRODUCTION") {
-    // A real adapter is added here once an issuer-approved specification exists.
     return new UnavailableBankAdapter();
   }
   return new SandboxBankAdapter();

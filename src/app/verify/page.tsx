@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Public guarantee verification against the NGELP API.
- *
- * Privacy-safe by contract: the endpoint returns only the approved disclosure set and never
- * exposes confidential banking or customer information (SRS 4.7, 7.5).
- */
-
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 

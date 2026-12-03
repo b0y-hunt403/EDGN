@@ -5,7 +5,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Granted authority in {@code module:action} form. Referenced by {@link Role}. */
 @Entity
 @Table(name = "app_permission")
 public class Permission {

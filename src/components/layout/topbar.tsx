@@ -23,6 +23,8 @@ import type { DemoRoleId } from "@/types";
 const roleLabels: Record<DemoRoleId, string> = {
   "super-admin": "Platform Operator",
   regulator: "Regulator",
+  support: "Platform Support",
+  finance: "System Finance Manager",
   "bank-admin": "Institution Admin",
   "bank-maker": "Issuer Maker",
   "bank-checker": "Issuer Checker",
@@ -33,20 +35,26 @@ const roleLabels: Record<DemoRoleId, string> = {
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { currentUser, role, language, setLanguage } = useDemo();
-  const { logout, user } = useAuth();
+  const { logout, user, avatarObjectUrl } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const activeRole = user?.roleId ?? role;
   const activePortal = user?.portal ?? currentUser.portal;
   const roleLabel = roleLabels[activeRole] ?? activeRole;
+  const instName = user?.organization || "";
+  const institutionDisplay = instName
+    ? user?.institutionCode && !instName.includes(`(${user.institutionCode})`)
+      ? `${instName} (${user.institutionCode})`
+      : instName
+    : currentUser.organization;
   const identity = user
     ? {
         initials: user.initials,
         name: user.name,
         email: user.email,
         title: user.title || currentUser.title,
-        organization: user.organization,
+        organization: institutionDisplay,
       }
     : {
         initials: currentUser.initials,
@@ -93,6 +101,13 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <Brand />
       </Link>
       <GlobalSearch />
+      {identity.organization && activePortal === "bank" ? (
+        <div className="ml-3 hidden max-w-xs truncate rounded-lg border border-[#EAECF0] bg-[#F8FAFC] px-3 py-1.5 xl:flex xl:items-center xl:gap-2">
+          <span className="truncate text-[12px] font-semibold text-[#093566]">
+            {identity.organization}
+          </span>
+        </div>
+      ) : null}
       <div className="ml-auto flex items-center gap-2">
         <Link
           href="/verify"
@@ -123,9 +138,17 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
               menuOpen && "border-[#EAECF0] bg-[#F9FAFB]",
             )}
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#093566] text-xs font-semibold text-white ring-2 ring-[#EEF4FA]">
-              {identity.initials}
-            </span>
+            {avatarObjectUrl ? (
+              <img
+                src={avatarObjectUrl}
+                alt={identity.name}
+                className="size-9 shrink-0 rounded-full object-cover ring-2 ring-[#EEF4FA]"
+              />
+            ) : (
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#093566] text-xs font-semibold text-white ring-2 ring-[#EEF4FA]">
+                {identity.initials}
+              </span>
+            )}
             <span className="hidden max-w-36 text-left xl:block">
               <span className="block truncate text-[12.5px] font-semibold leading-tight text-[#101828]">
                 {identity.name}
@@ -157,19 +180,40 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
               >
                 <div className="border-b border-[#F2F4F7] px-4 py-3.5">
                   <div className="flex items-center gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#093566] text-xs font-semibold text-white">
-                      {identity.initials}
-                    </div>
+                    {avatarObjectUrl ? (
+                      <img
+                        src={avatarObjectUrl}
+                        alt={identity.name}
+                        className="size-10 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#093566] text-xs font-semibold text-white">
+                        {identity.initials}
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#667085]">
+                        Logged in as
+                      </p>
                       <p className="truncate text-[13px] font-semibold text-[#101828]">
                         {identity.name}
                       </p>
                       <p className="truncate text-[11.5px] text-[#667085]">
-                        {identity.email || identity.organization}
+                        {identity.email}
                       </p>
                     </div>
                   </div>
-                  <div className="mt-3 flex items-center justify-between rounded-lg bg-[#EEF4FA] px-2.5 py-1.5">
+                  {identity.organization ? (
+                    <div className="mt-2.5 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] px-2.5 py-1.5">
+                      <p className="text-[10px] font-medium uppercase tracking-wider text-[#667085]">
+                        Institution
+                      </p>
+                      <p className="truncate text-[11.5px] font-semibold text-[#101828]">
+                        {identity.organization}
+                      </p>
+                    </div>
+                  ) : null}
+                  <div className="mt-2 flex items-center justify-between rounded-lg bg-[#EEF4FA] px-2.5 py-1.5">
                     <span className="text-[11px] font-medium text-[#475467]">
                       Role
                     </span>

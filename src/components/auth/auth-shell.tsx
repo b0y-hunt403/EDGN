@@ -18,7 +18,6 @@ export function AuthShell({
 
   return (
     <div className="relative flex min-h-screen flex-col justify-between bg-[#E9EEF4] text-[#1E293B]">
-      {/* Clean Enterprise Top Bar */}
       <header className="w-full border-b border-[#E2E8F0] bg-white font-sans">
         <div className="flex h-16 w-full items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link
@@ -55,15 +54,10 @@ export function AuthShell({
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
         <div className={cn("w-full", maxWidth)}>{children}</div>
       </main>
 
-      {/* Institutional Footer */}
-      {/* <footer className="px-4 py-5 text-center text-xs text-[#64748B]">
-        © 2026 NGELP · National Guarantee Exchange and Lifecycle Platform. All rights reserved.
-      </footer> */}
     </div>
   );
 }

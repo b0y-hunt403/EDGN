@@ -25,14 +25,6 @@ import et.nlt.ngelp.modules.audit.AuditService.Outcome;
 import et.nlt.ngelp.modules.integrations.domain.IdempotencyRecord;
 import et.nlt.ngelp.modules.integrations.domain.IdempotencyRecordRepository;
 
-/**
- * Idempotent execution of state-changing operations (SRS 8.4, 11.6).
- *
- * <p>The caller must supply {@code Idempotency-Key} for every retryable mutating endpoint. An exact
- * duplicate replays the stored result; reuse of a key with a different payload is rejected. The
- * claim row is written in a separate transaction so that a concurrent duplicate is detected even
- * while the first request is still running.
- */
 @Service
 public class IdempotencyService {
 
@@ -51,19 +43,9 @@ public class IdempotencyService {
         this.auditService = auditService;
     }
 
-    /** Result of an idempotent command. */
     public record CommandResult<T>(T body, boolean replayed, String resourceReference) {
     }
 
-    /**
-     * Executes {@code action} at most once per (institution, operation, key).
-     *
-     * @param institutionId owning institution, taken from the authenticated context
-     * @param operation      stable operation name, e.g. {@code APPLICATION_SUBMIT}
-     * @param idempotencyKey client supplied key; must be non-blank
-     * @param payload        canonical request payload used to detect conflicting reuse
-     * @param action         the business operation, executed only on the first call
-     */
     public <T> CommandResult<T> execute(UUID institutionId, String operation, String idempotencyKey, String payload,
             Class<T> responseType, Supplier<T> action) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
@@ -77,7 +59,6 @@ public class IdempotencyService {
         }
 
         if (!tryClaim(institutionId, operation, idempotencyKey, payloadHash)) {
-            // A concurrent identical request won the race; replay or report its state.
             IdempotencyRecord winner = lookup(institutionId, operation, idempotencyKey)
                     .orElseThrow(() -> new NgelpException(ErrorCode.CONCURRENT_MODIFICATION,
                             "Idempotency key could not be acquired; retry shortly"));
@@ -95,10 +76,6 @@ public class IdempotencyService {
         return new CommandResult<>(result, false, extractReference(result));
     }
 
-    /**
-     * Replays a previously completed operation, or rejects the request when the key is being reused
-     * with a different payload or is still being processed.
-     */
     private <T> CommandResult<T> replay(IdempotencyRecord record, String payloadHash, UUID institutionId,
             Class<T> responseType) {
         if (!record.getPayloadHash().equals(payloadHash)) {
@@ -119,7 +96,6 @@ public class IdempotencyService {
                 record.getResourceReference());
     }
 
-    /** Attempts to claim the key. Returns {@code true} when this call inserted the claim row. */
     private boolean tryClaim(UUID institutionId, String operation, String key, String payloadHash) {
         try {
             requiresNew.executeWithoutResult(status -> {
@@ -138,7 +114,6 @@ public class IdempotencyService {
         }
     }
 
-    /** Reads the claim row in its own transaction so a rolled-back writer never leaks state. */
     private Optional<IdempotencyRecord> lookup(UUID institutionId, String operation, String key) {
         return requiresNew.execute(status -> repository
                 .findByInstitutionIdAndOperationAndIdempotencyKey(institutionId, operation, key));

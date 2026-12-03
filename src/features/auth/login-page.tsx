@@ -100,7 +100,6 @@ export function LoginPage() {
       addToast("Login Success", `Welcome back, ${user.name || user.email}.`, "success");
       router.replace(roleHome[user.roleId] ?? "/applicant");
     } catch (cause) {
-      // The auth store also renders the normalized message as an inline alert.
       if (cause instanceof ApiClientError && cause.status === 401) {
         addToast(
           "Incorrect email/phone or password",
@@ -127,7 +126,6 @@ export function LoginPage() {
     try {
       await beginLogin();
     } catch {
-      // Auth store exposes the normalized OIDC error message.
     } finally {
       setSsoBusy(false);
     }
@@ -145,7 +143,6 @@ export function LoginPage() {
 
         <div className="bg-white shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)]">
           <div className="grid md:min-h-[520px] md:grid-cols-2">
-            {/* Left Section: Sign In */}
             <div className="flex flex-col justify-center p-8 sm:px-12 sm:py-14 lg:px-14 lg:py-16">
               <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-[18px] font-semibold text-[#1E293B]">
@@ -373,7 +370,6 @@ export function LoginPage() {
               </form>
             </div>
 
-            {/* Right Section: Secondary Access & Verification (Equal Width & Height) */}
             <div className="flex flex-col justify-center bg-white p-8 sm:px-12 sm:py-14 lg:px-14 lg:py-16">
               <h2 className="text-[18px] font-semibold text-[#1E293B]">
                 Other access
@@ -426,7 +422,6 @@ export function LoginPage() {
           </div>
         </div>
 
-        {/* Single Create Account Prompt Below Cards */}
         <p className="text-center text-[13px] text-[#475569]">
           New here?{" "}
           <Link

@@ -1,23 +1,8 @@
-/**
- * Centralized runtime configuration for the NGELP frontend.
- *
- * The API base URL and feature switches are resolved from environment variables only. No
- * production URL, token or credential is ever compiled into the bundle.
- */
-
 export interface RuntimeConfig {
-  /** Base URL of the NGELP API, without a trailing slash. */
   apiBaseUrl: string;
-  /** OIDC issuer used for interactive login (Keycloak realm URL). */
   oidcIssuer: string;
-  /** OIDC client id of the portal application. */
   oidcClientId: string;
-  /**
-   * When true the application talks to a locally started backend that mints its own
-   * development tokens. Never enable in staging or production.
-   */
   useDevTokens: boolean;
-  /** Request timeout in milliseconds. */
   requestTimeoutMs: number;
 }
 

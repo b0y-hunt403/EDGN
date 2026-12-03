@@ -2,10 +2,6 @@ package et.nlt.ngelp.common.error;
 
 import org.springframework.http.HttpStatus;
 
-/**
- * Stable, machine-readable NGELP error codes (SRS 6.8, 7.4). Codes are part of the published API
- * contract and must not be renamed without a versioned change.
- */
 public enum ErrorCode {
 
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "Request validation failed"),

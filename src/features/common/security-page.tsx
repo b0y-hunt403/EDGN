@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  CheckCircle2,
   Fingerprint,
   KeyRound,
   Laptop,
@@ -84,12 +83,6 @@ export function SecurityPage() {
                 <LogOut className="size-4" />
                 Revoke
               </Button>
-            </div>
-            <div className="flex gap-3 rounded-lg bg-slate-50 p-4">
-              <CheckCircle2 className="mt-0.5 size-4 text-[#093566]" />
-              <p className="text-xs leading-5 text-slate-600">
-                Production authentication is intentionally not connected in this frontend demonstration.
-              </p>
             </div>
           </CardContent>
         </Card>

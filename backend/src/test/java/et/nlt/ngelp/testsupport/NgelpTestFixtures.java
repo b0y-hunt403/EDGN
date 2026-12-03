@@ -21,7 +21,6 @@ import et.nlt.ngelp.modules.products.domain.GuaranteeProductVersion;
 import et.nlt.ngelp.modules.products.domain.GuaranteeProductVersionRepository;
 import et.nlt.ngelp.modules.products.domain.GuaranteeType;
 
-/** Deterministic fixtures for integration tests. */
 @TestConfiguration
 public class NgelpTestFixtures {
 
@@ -56,7 +55,6 @@ public class NgelpTestFixtures {
                 productVersionRepository);
     }
 
-    /** Creates isolated institutions per test so tests never observe each other's data. */
     public static final class FixtureFactory {
 
         private final InstitutionRepository institutions;
@@ -83,7 +81,6 @@ public class NgelpTestFixtures {
             return institutions.save(institution);
         }
 
-        /** Activates the Bid Guarantee for the issuer, as required before routing an application. */
         public GuaranteeProductVersion activateBidGuarantee(Institution issuer) {
             GuaranteeProduct product = products.findByCode("BID-GUARANTEE").orElseThrow();
             GuaranteeProductVersion version = versions

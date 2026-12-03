@@ -158,6 +158,10 @@ export class UpdateInstitutionProfileDto {
   @IsOptional()
   @IsString()
   dataSharingScope?: string;
+
+  @IsOptional()
+  @IsString()
+  logoUrl?: string;
 }
 
 export class OnboardingTransitionDto {

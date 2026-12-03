@@ -1,8 +1,3 @@
--- ---------------------------------------------------------------------------
--- V2: tenant root - institutions, authorized contacts and per-institution
--- product activation (SRS 2.5, 4.2, 9.3).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE institution (
   id                    UUID PRIMARY KEY,
   code                  VARCHAR(40)  NOT NULL,

@@ -1,11 +1,3 @@
-/**
- * NGELP API service layer.
- *
- * Every network call in the application goes through these typed modules. They never invent data:
- * each method maps one-to-one onto a documented backend endpoint, and every mutating method
- * requires an idempotency key so a retry can never duplicate a business action.
- */
-
 import { ApiClient, newIdempotencyKey } from "@/lib/api-client";
 import type {
   ApplicationDto,
@@ -34,8 +26,6 @@ import type {
   ProductDto,
   PublicVerificationDto,
 } from "@/types/api";
-
-// --------------------------------------------------------------------------- institutions
 
 export type RegisterInstitutionInput = {
   code: string;
@@ -124,8 +114,6 @@ export const institutionApi = {
     }),
 };
 
-// --------------------------------------------------------------------------- products
-
 export const productApi = {
   list: (client: ApiClient, type?: string) =>
     client.get<ProductDto[]>("/api/v1/products", { query: { type } }),
@@ -156,8 +144,6 @@ export const productApi = {
       idempotencyKey: newIdempotencyKey("product-version"),
     }),
 };
-
-// --------------------------------------------------------------------------- applications
 
 export type CreateApplicationInput = {
   productId: string;
@@ -257,8 +243,6 @@ export const applicationApi = {
     client.get<CaseEventDto[]>(`/api/v1/applications/${id}/timeline`),
 };
 
-// --------------------------------------------------------------------------- guarantees
-
 export const guaranteeApi = {
   list: (
     client: ApiClient,
@@ -353,8 +337,6 @@ export const guaranteeApi = {
     client.post<GuaranteeDto>(`/api/v1/guarantees/${id}/quarantine`, { reason }),
 };
 
-// --------------------------------------------------------------------------- claims
-
 export const claimApi = {
   list: (client: ApiClient, guaranteeId?: string) =>
     client.get<ClaimDto[]>("/api/v1/claims", { query: { guaranteeId } }),
@@ -391,8 +373,6 @@ export const claimApi = {
     input: { paymentReference: string; paymentStatus: string; settledAmount?: string },
   ) => client.post<ClaimDto>(`/api/v1/claims/${id}/payment-status`, input),
 };
-
-// --------------------------------------------------------------------------- disputes
 
 export const disputeApi = {
   list: (client: ApiClient, guaranteeId?: string) =>
@@ -460,8 +440,6 @@ export const disputeApi = {
     client.post<DisputeDto>(`/api/v1/disputes/${id}/closure`, { reason }),
 };
 
-// --------------------------------------------------------------------------- approvals
-
 export const approvalApi = {
   list: (
     client: ApiClient,
@@ -485,8 +463,6 @@ export const approvalApi = {
   chain: (client: ApiClient, objectType: string, objectId: string) =>
     client.get<ApprovalTaskDto[]>(`/api/v1/approvals/chains/${objectType}/${objectId}`),
 };
-
-// --------------------------------------------------------------------------- reporting & audit
 
 export const reportingApi = {
   dashboard: (client: ApiClient) => client.get<DashboardDto>("/api/v1/reports/dashboard"),
@@ -525,10 +501,7 @@ export const auditApi = {
     client.get<{ intact: boolean; firstInvalidSequence: number; status: string }>("/api/v1/audit/integrity"),
 };
 
-// --------------------------------------------------------------------------- public verification
-
 export const verificationApi = {
-  /** Unauthenticated, privacy-safe public verification (SRS 4.7). */
   verify: (client: ApiClient, reference: string) =>
     client.get<PublicVerificationDto>(
       `/api/v1/public/verification/${encodeURIComponent(reference.trim())}`,

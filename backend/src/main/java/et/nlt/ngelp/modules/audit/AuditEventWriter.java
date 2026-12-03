@@ -26,14 +26,6 @@ import et.nlt.ngelp.common.util.CorrelationId;
 import et.nlt.ngelp.modules.audit.domain.AuditEvent;
 import et.nlt.ngelp.modules.audit.domain.AuditEventRepository;
 
-/**
- * Low-level writer that appends one tamper-evident audit row per call.
- *
- * <p>Isolated in its own component so that {@link Propagation#REQUIRES_NEW} is actually applied:
- * evidence of a business transaction must survive the rollback of that transaction. Writes are
- * serialized per JVM to keep the {@code previous_hash -> entry_hash} chain contiguous; the unique
- * constraint on {@code sequence_no} remains the authoritative guard.
- */
 @Component
 class AuditEventWriter {
 
@@ -57,7 +49,6 @@ class AuditEventWriter {
         event.setActorEmail(actor != null ? actor.email() : null);
         event.setActorRoles(actor != null ? String.join(",", actor.roles()) : "SYSTEM");
         event.setActorKind(kind);
-        // Truncate to the precision PostgreSQL preserves so the hash chain verifies after reload.
         event.setOccurredAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         event.setCreatedAt(event.getOccurredAt());
         event.setCorrelationId(CorrelationId.getOrCreate());
@@ -81,7 +72,6 @@ class AuditEventWriter {
         }
     }
 
-    /** Sequential (non-transactional) verification pass over the whole chain. */
     long verifyChain() {
         List<AuditEvent> events = repository.findAll(org.springframework.data.domain.Sort.by("sequenceNo"));
         String expectedPrevious = GENESIS_HASH;

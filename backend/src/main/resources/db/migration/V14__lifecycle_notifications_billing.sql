@@ -1,11 +1,3 @@
--- ---------------------------------------------------------------------------
--- V14: lifecycle requests (amendment/extension/release), notifications and
--- platform billing ledgers (SRS 4.8, 4.10, 4.11, 4.12).
---
--- Platform revenue, issuer commissions, guarantee face value and claim payments
--- are held in separate ledgers and never conflated (SRS 4.11).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE lifecycle_request (
   id                       UUID PRIMARY KEY,
   reference                VARCHAR(60)  NOT NULL,

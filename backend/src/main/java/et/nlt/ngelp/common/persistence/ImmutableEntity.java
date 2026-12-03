@@ -9,11 +9,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 
-/**
- * Base class for append-only / immutable records (audit trail, signed instrument versions, dispute
- * decisions). No optimistic-lock version and no update listeners: the corresponding tables are
- * protected by database triggers that reject {@code UPDATE} and {@code DELETE}.
- */
 @MappedSuperclass
 @EntityListeners(ImmutableStampListener.class)
 public abstract class ImmutableEntity {

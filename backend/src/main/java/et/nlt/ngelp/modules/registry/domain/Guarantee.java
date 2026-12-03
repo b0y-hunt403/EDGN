@@ -14,14 +14,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Structured digital guarantee record (SRS 7.1.1) - the authoritative platform object. Generated
- * documents are signed representations bound to this record and never replace it.
- *
- * <p>Tenant ownership is the issuing institution. Applicant and beneficiary institutions are recorded
- * separately and constitute the only other parties with access, plus authorized platform/oversight
- * identities.
- */
 @Entity
 @Table(name = "guarantee", indexes = {
         @Index(name = "ux_guarantee_reference", columnList = "reference", unique = true),
@@ -83,7 +75,6 @@ public class Guarantee extends TenantEntity {
     @Column(name = "currency", nullable = false, length = 3)
     private String currency;
 
-    /** Outstanding (legally effective) amount after issuer-confirmed amendments. */
     @Column(name = "outstanding_amount", nullable = false, precision = 19, scale = 4)
     private BigDecimal outstandingAmount;
 
@@ -152,7 +143,6 @@ public class Guarantee extends TenantEntity {
     @Column(name = "signature_verified_at")
     private Instant signatureVerifiedAt;
 
-    /** Public verification disclosure control: false hides the amount from anonymous verification. */
     @Column(name = "public_amount_visible", nullable = false)
     private boolean publicAmountVisible = true;
 

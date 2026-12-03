@@ -5,10 +5,6 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * RFC 9457 compatible error payload used for every non-2xx NGELP response (SRS 6.8: standardized
- * error codes and safe diagnostic messages).
- */
 @Schema(name = "ApiError", description = "Standard NGELP error response")
 public record ApiError(
         @Schema(example = "https://ngelp.gov.et/problems/invalid-state-transition") String type,

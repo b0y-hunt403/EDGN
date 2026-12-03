@@ -35,9 +35,6 @@ import et.nlt.ngelp.testsupport.ActorContextRunner;
 import et.nlt.ngelp.testsupport.NgelpTestFixtures;
 import et.nlt.ngelp.testsupport.PostgresIntegrationTest;
 
-/**
- * Registry lifecycle, issuer-authority and cross-tenant isolation tests (SRS 4.6, 4.8, 4.10, 9.3).
- */
 @SpringBootTest
 @ActiveProfiles("test")
 class GuaranteeRegistryServiceTest extends PostgresIntegrationTest {
@@ -197,7 +194,6 @@ class GuaranteeRegistryServiceTest extends PostgresIntegrationTest {
         assertThat(amended.getCurrentVersion()).isEqualTo(2);
         var versions = registryService.versions(guarantee.getId());
         assertThat(versions).hasSize(2);
-        // Signed versions are append-only, so the superseded row is preserved exactly as signed.
         assertThat(versions.get(0).getVersionNumber()).isEqualTo(1);
         assertThat(versions.get(0).getAmount()).isEqualByComparingTo("1500000");
         assertThat(versions.get(1).getVersionNumber()).isEqualTo(2);

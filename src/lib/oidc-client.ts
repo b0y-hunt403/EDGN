@@ -1,10 +1,3 @@
-/**
- * Minimal OIDC Authorization Code + PKCE client.
- *
- * NGELP delegates authentication to the approved identity provider (Keycloak). This module performs
- * only the standard browser-side authorization-code flow; it never handles or stores a password.
- */
-
 import { config } from "@/config/runtime";
 
 export interface OidcDiscovery {
@@ -65,7 +58,6 @@ export interface AuthorizationRequest {
   codeVerifier: string;
 }
 
-/** Builds the authorization redirect for an interactive login. */
 export async function buildAuthorizationRequest(
   redirectUri: string,
   scopes = ["openid", "profile", "email", "roles"],
@@ -103,7 +95,6 @@ async function tokenRequest(params: URLSearchParams): Promise<TokenSet> {
   return (await response.json()) as TokenSet;
 }
 
-/** Completes the callback by exchanging the authorization code for tokens. */
 export async function completeCallback(
   code: string,
   state: string,
@@ -161,10 +152,6 @@ export interface IdTokenClaims {
   permissions?: string[];
 }
 
-/**
- * Decodes the claims the portal needs from the ID token. The backend never trusts these values; it
- * derives authority from the validated access token. They are used only to shape the navigation.
- */
 export function decodeClaims(idToken?: string): IdTokenClaims | null {
   if (!idToken) return null;
   try {

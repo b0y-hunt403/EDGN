@@ -16,15 +16,6 @@ import et.nlt.ngelp.modules.registry.domain.GuaranteeStatus;
 import et.nlt.ngelp.modules.institutions.domain.Institution;
 import et.nlt.ngelp.modules.institutions.domain.InstitutionRepository;
 
-/**
- * Privacy-safe public guarantee verification (SRS 4.7, 7.5).
- *
- * <p>Answers contain only approved disclosure: registry reference, lifecycle status, guarantee type,
- * issuer, parties, validity dates and signature verification state. Amounts are returned only when
- * the instrument is configured for public disclosure. Confidential banking, customer and unrelated
- * transaction information is never exposed, and a technical delivery is never presented as legal
- * acceptance.
- */
 @Service
 public class PublicVerificationService {
 
@@ -74,10 +65,6 @@ public class PublicVerificationService {
         return institution == null ? "Not disclosed" : institution.getLegalName();
     }
 
-    /**
-     * SRS 4.7 disclosure vocabulary: Valid, Expired, Cancelled, Amended, Released, Claimed, Under
-     * Review.
-     */
     static String publicStatus(Guarantee guarantee) {
         return switch (guarantee.getStatus()) {
             case ISSUED, ACTIVE, EXTENDED -> "Valid";

@@ -1,10 +1,3 @@
-/**
- * Session-aware API client provider.
- *
- * Keeps a single `ApiClient` instance whose token provider reads from the auth store, so every
- * service module shares one client, one timeout policy and one unauthorized handler.
- */
-
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -15,7 +8,6 @@ import { useAuth } from "@/store/auth-store";
 
 interface NgelpApiContextValue {
   client: ApiClient;
-  /** True when the backend has never been reachable; the UI falls back to fixtures in dev only. */
   backendConfigured: boolean;
 }
 
@@ -44,7 +36,6 @@ export function NgelpApiProvider({ children }: { children: ReactNode }) {
       new ApiClient({
         getToken: () => session?.token ?? null,
         onUnauthorized: () => {
-          // An expired or invalid session must never leave a stale screen looking authorised.
           if (isAuthenticated) {
             logout();
           }

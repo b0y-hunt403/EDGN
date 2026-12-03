@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Download,
-  FileCheck2,
   FileLock2,
   FileSearch,
   RefreshCw,
@@ -14,7 +13,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/shared/states";
@@ -260,9 +259,7 @@ export function EvidencePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Legal & Compliance"
         title="Evidence Repository"
-        description="Immutable evidence records with SHA-256 integrity, controlled downloads, retention, and hold association."
         actions={
           <>
             <Button variant="outline" onClick={() => void load()} disabled={loading}>
@@ -354,11 +351,10 @@ export function EvidencePage() {
         </CardContent>
       </Card>
 
-      <Modal
+      <DetailDrawer
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         title="Register evidence"
-        description="Uploading always creates a new immutable record. Files are never overwritten."
         size="lg"
         footer={
           <>
@@ -432,9 +428,9 @@ export function EvidencePage() {
             />
           </Field>
         </div>
-      </Modal>
+      </DetailDrawer>
 
-      <Modal
+      <DetailDrawer
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
         title={selected ? `Evidence ${selected.reference}` : "Evidence"}
@@ -582,14 +578,9 @@ export function EvidencePage() {
                 </Button>
               </div>
             ) : null}
-
-            <p className="flex items-center gap-2 text-xs text-slate-500">
-              <FileCheck2 className="size-4" />
-              Evidence is immutable. The binary stays in private storage and is only served through short-lived authorized downloads.
-            </p>
           </div>
         ) : null}
-      </Modal>
+      </DetailDrawer>
     </>
   );
 }

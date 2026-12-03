@@ -1,18 +1,3 @@
-/**
- * Authentication service.
- *
- * Two flows are supported:
- *
- * 1. **Interactive OIDC authorization code + PKCE** (production, staging and any environment with a
- *    real identity provider). The browser never sees or transmits a password.
- * 2. **Local stakeholder demo** (only when `NEXT_PUBLIC_NGELP_USE_DEV_TOKENS=true`). The browser
- *    posts email and password to the NestJS API, which verifies the BCrypt hash and account status
- *    in Neon Postgres before issuing a signed access token. No credential is accepted locally.
- *
- * The credential form is deliberately gated by the demo flag and must never be enabled in a
- * deployed environment.
- */
-
 import { config } from "@/config/runtime";
 import { ApiClient } from "@/lib/api-client";
 import * as oidc from "@/lib/oidc-client";
@@ -29,7 +14,6 @@ import type {
 const SESSION_KEY = "ngelp-session-meta-v2";
 const TOKEN_KEY = "ngelp-access-token";
 
-// Clear any legacy persistent token key from localStorage so no secrets reside in localStorage.
 if (typeof window !== "undefined") {
   window.localStorage.removeItem("ngelp-access-token-persistent");
 }
@@ -46,7 +30,14 @@ interface BackendUser {
   permissions?: string[];
   institutionId?: string | null;
   institutionName?: string | null;
+  institutionShortName?: string | null;
+  institutionCode?: string | null;
   institutionType?: string | null;
+  institutionStatus?: string | null;
+  institutionRegistrationNumber?: string | null;
+  institutionLogoUrl?: string | null;
+  branchId?: string | null;
+  branchName?: string | null;
   avatarUrl?: string | null;
 }
 
@@ -73,6 +64,8 @@ const ROLE_PORTAL: Record<string, { roleId: UserRole; portal: PortalId }> = {
   PLATFORM_OPERATOR: { roleId: "super-admin", portal: "admin" },
   PLATFORM_AUDITOR: { roleId: "regulator", portal: "admin" },
   REGULATOR: { roleId: "regulator", portal: "admin" },
+  SUPPORT: { roleId: "support", portal: "admin" },
+  SYSTEM_FINANCE_MANAGER: { roleId: "finance", portal: "admin" },
   INSTITUTION_ADMIN: { roleId: "bank-admin", portal: "bank" },
   BRANCH_MANAGER: { roleId: "bank-admin", portal: "bank" },
   ISSUER_MAKER: { roleId: "bank-maker", portal: "bank" },
@@ -102,9 +95,6 @@ function isBrowser(): boolean {
 
 function persistSession(session: Session): void {
   if (!isBrowser()) return;
-  // Never store tokens or secrets in localStorage. Only non-sensitive display metadata
-  // is cached in sessionStorage alongside the short-lived access token; durable sessions
-  // rely on the backend's HTTP-only cookie (`ngelp_token`).
   const { token: _token, refreshToken: _refreshToken, ...metadata } = session;
   window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(metadata));
   if (session.token) {
@@ -127,7 +117,6 @@ export function currentAccessToken(): string | null {
 }
 
 function expiryFrom(expiresInSeconds: number, now = Date.now()): number {
-  // Refresh slightly early so an in-flight request never uses a token that expires mid-flight.
   return now + Math.max(expiresInSeconds - 30, 30) * 1000;
 }
 
@@ -185,7 +174,14 @@ function userFromBackend(backend: BackendUser): User {
     roles: backend.roles ?? [backend.roleCode],
     permissions: backend.permissions ?? [],
     institutionId: backend.institutionId ?? undefined,
+    institutionShortName: backend.institutionShortName ?? undefined,
+    institutionCode: backend.institutionCode ?? undefined,
     institutionType: backend.institutionType ?? undefined,
+    institutionStatus: backend.institutionStatus ?? undefined,
+    institutionRegistrationNumber: backend.institutionRegistrationNumber ?? undefined,
+    institutionLogoUrl: backend.institutionLogoUrl ?? null,
+    branchId: backend.branchId ?? undefined,
+    branchName: backend.branchName ?? undefined,
     status: backend.status,
     phone: backend.phone ?? undefined,
     emailVerified: true,
@@ -195,12 +191,10 @@ function userFromBackend(backend: BackendUser): User {
 }
 
 export const authService = {
-  /** True when the browser should use the identity-provider redirect flow. */
   usesIdentityProvider(): boolean {
     return !config.useDevTokens;
   },
 
-  /** Refreshes the current user from the backend (picks up profile / avatar changes). */
   async refreshUser(): Promise<User> {
     const client = new ApiClient({
       baseUrl: config.apiBaseUrl,
@@ -214,13 +208,11 @@ export const authService = {
         const parsed = JSON.parse(raw) as Session;
         persistSession({ ...parsed, user: mapped, token: currentAccessToken() ?? "" });
       } catch {
-        // ignore parse error
       }
     }
     return mapped;
   },
 
-  /** Fetches the current user's profile picture as a blob (same-origin object URL). */
   async getAvatar(userId: string): Promise<{ blob: Blob; mimeType: string } | null> {
     const client = new ApiClient({
       baseUrl: config.apiBaseUrl,
@@ -229,7 +221,6 @@ export const authService = {
     return client.getAvatar(userId);
   },
 
-  /** Uploads a profile picture (PNG/JPEG/WebP, max 5 MB) for the current user. */
   async uploadAvatar(file: File): Promise<BackendUser> {
     const client = new ApiClient({
       baseUrl: config.apiBaseUrl,
@@ -237,12 +228,9 @@ export const authService = {
     });
     const form = new FormData();
     form.append("file", file);
-    return client.post<BackendUser>("/api/v1/auth/avatar/upload", form, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
+    return client.post<BackendUser>("/api/v1/auth/avatar/upload", form);
   },
 
-  /** Removes the current user's profile picture. */
   async removeAvatar(): Promise<BackendUser> {
     const client = new ApiClient({
       baseUrl: config.apiBaseUrl,
@@ -251,16 +239,11 @@ export const authService = {
     return client.delete<BackendUser>("/api/v1/auth/avatar");
   },
 
-  /**
-   * Starts an interactive sign-in. Returns the URL the browser should navigate to; the caller is
-   * responsible for the redirect.
-   */
   async beginLogin(redirectUri: string): Promise<string> {
     const request = await oidc.buildAuthorizationRequest(redirectUri);
     return request.url;
   },
 
-  /** Completes the callback and establishes the session. */
   async completeCallback(
     code: string,
     state: string,
@@ -280,13 +263,6 @@ export const authService = {
     return { session, user: session.user };
   },
 
-  /**
-   * Credential sign-in against the NGELP API.
-   *
-   * Only enabled for the local demo (`NEXT_PUBLIC_NGELP_USE_DEV_TOKENS=true`). The API validates the
-   * password against its own BCrypt hash, checks the account and institution status, and returns a
-   * signed access token. No credential is ever accepted by the browser without server verification.
-   */
   async loginWithCredentials(
     identifier: string,
     password: string,
@@ -344,16 +320,11 @@ export const authService = {
         const parsed = JSON.parse(raw) as Session;
         persistSession({ ...parsed, user: mapped, token: currentAccessToken() ?? "" });
       } catch {
-        // ignore parse error
       }
     }
     return mapped;
   },
 
-  /**
-   * Local development sign-in. Exchanges a seeded identity for a signed access token issued by the
-   * backend. Never available when development tokens are disabled.
-   */
   async loginForDevelopment(identitySubject: string): Promise<LoginResponse> {
     if (!config.useDevTokens) {
       throw new Error("Development tokens are disabled. Use the identity provider sign-in.");
@@ -376,7 +347,6 @@ export const authService = {
     return { session, user: session.user };
   },
 
-  /** Lists the seeded identities available in local development. */
   async listDevelopmentIdentities(): Promise<
     Array<{ subject: string; institutionId?: string; roles: string[] }>
   > {
@@ -386,7 +356,6 @@ export const authService = {
     );
   },
 
-  /** Refreshes an expired access token using the stored refresh token or HTTP-only cookie. */
   async refresh(session: Session): Promise<Session> {
     if (config.useDevTokens) {
       try {
@@ -423,7 +392,6 @@ export const authService = {
     return next;
   },
 
-  /** Ends the local session and, when possible, the identity-provider session. */
   async logout(session: Session | null): Promise<void> {
     const idTokenHint = session?.token;
     clearSession();
@@ -431,19 +399,16 @@ export const authService = {
       const client = new ApiClient({ baseUrl: config.apiBaseUrl, anonymous: true });
       await client.post("/api/v1/auth/logout");
     } catch {
-      // Cookie clearing failure is non-fatal after clearing local state.
     }
     if (!config.useDevTokens && idTokenHint) {
       try {
         const url = await oidc.endSessionUrl(undefined, `${window.location.origin}/login`);
         if (url) window.location.assign(url);
       } catch {
-        // The local session is already cleared; a failed provider logout is not fatal.
       }
     }
   },
 
-  /** Restores a session via sessionStorage token or backend HTTP-only cookie. */
   async restoreSession(): Promise<Session | null> {
     if (!isBrowser()) return null;
     const raw = window.sessionStorage.getItem(SESSION_KEY);
@@ -455,7 +420,6 @@ export const authService = {
           return { ...session, token };
         }
       } catch {
-        // Fall through to cookie-backed /auth/me verification.
       }
     }
 
@@ -486,10 +450,6 @@ export const authService = {
     return null;
   },
 
-  /**
-   * Organization registration. NGELP records the registration request; the institution is activated
-   * only after verification and approval, never automatically.
-   */
   async register(request: RegistrationRequest): Promise<RegistrationResponse> {
     const client = new ApiClient({ baseUrl: config.apiBaseUrl, anonymous: true });
     const created = await client.post<{

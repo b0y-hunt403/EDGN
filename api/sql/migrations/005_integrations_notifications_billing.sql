@@ -1,10 +1,8 @@
--- Migration 005: Notifications, Integrations, Reconciliation, Billing/Fees, Idempotency
-
 CREATE TABLE IF NOT EXISTS notification (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id        UUID REFERENCES platform_user(id) ON DELETE CASCADE,
   institution_id UUID REFERENCES institution(id) ON DELETE CASCADE,
-  category       VARCHAR(30) NOT NULL DEFAULT 'workflow', -- workflow | security | expiry | integration
+  category       VARCHAR(30) NOT NULL DEFAULT 'workflow',
   title          VARCHAR(200) NOT NULL,
   message        VARCHAR(1000) NOT NULL,
   href           VARCHAR(300),
@@ -20,9 +18,9 @@ CREATE INDEX IF NOT EXISTS ix_notification_inst ON notification(institution_id, 
 CREATE TABLE IF NOT EXISTS integration_config (
   id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   institution_id       UUID REFERENCES institution(id) ON DELETE CASCADE,
-  adapter_type         VARCHAR(40) NOT NULL, -- BANK_CORE | INSURANCE | GUARANTEE_FUND | EGP | REGULATOR | IDENTITY | DIGITAL_SIGNATURE | PAYMENT
+  adapter_type         VARCHAR(40) NOT NULL,
   provider_name        VARCHAR(160) NOT NULL,
-  mode                 VARCHAR(30) NOT NULL DEFAULT 'NOT_CONFIGURED', -- NOT_CONFIGURED | SANDBOX | PRODUCTION
+  mode                 VARCHAR(30) NOT NULL DEFAULT 'NOT_CONFIGURED',
   endpoint_url         VARCHAR(400),
   auth_type            VARCHAR(40) NOT NULL DEFAULT 'OAUTH2_CLIENT_CREDENTIALS',
   timeout_ms           INT NOT NULL DEFAULT 10000,
@@ -39,13 +37,13 @@ CREATE TABLE IF NOT EXISTS integration_event (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   integration_config_id UUID REFERENCES integration_config(id) ON DELETE SET NULL,
   institution_id        UUID REFERENCES institution(id),
-  direction             VARCHAR(20) NOT NULL DEFAULT 'OUTBOUND', -- OUTBOUND | INBOUND
+  direction             VARCHAR(20) NOT NULL DEFAULT 'OUTBOUND',
   event_type            VARCHAR(80) NOT NULL,
   correlation_id        VARCHAR(80),
   idempotency_key       VARCHAR(120),
   request_summary       JSONB NOT NULL DEFAULT '{}'::jsonb,
   response_summary      JSONB NOT NULL DEFAULT '{}'::jsonb,
-  status                VARCHAR(30) NOT NULL, -- NOT_CONFIGURED | QUEUED | DELIVERED | FAILED | RETRYING
+  status                VARCHAR(30) NOT NULL,
   http_status           INT,
   attempt_count         INT NOT NULL DEFAULT 1,
   latency_ms            INT,
@@ -65,8 +63,8 @@ CREATE TABLE IF NOT EXISTS reconciliation_record (
   external_status     VARCHAR(40) NOT NULL,
   edgn_amount         NUMERIC(18,2),
   external_amount     NUMERIC(18,2),
-  mismatch_type       VARCHAR(60) NOT NULL, -- MATCHED | STATUS_MISMATCH | AMOUNT_MISMATCH | MISSING_EXTERNAL
-  resolution_status   VARCHAR(30) NOT NULL DEFAULT 'OPEN', -- MATCHED | OPEN | RESOLVED
+  mismatch_type       VARCHAR(60) NOT NULL,
+  resolution_status   VARCHAR(30) NOT NULL DEFAULT 'OPEN',
   resolution_note     VARCHAR(600),
   resolved_by_user_id UUID REFERENCES platform_user(id),
   resolved_at         TIMESTAMPTZ,
@@ -79,10 +77,10 @@ CREATE TABLE IF NOT EXISTS platform_fee_record (
   reference      VARCHAR(50) UNIQUE NOT NULL,
   institution_id UUID NOT NULL REFERENCES institution(id),
   guarantee_id   UUID REFERENCES guarantee(id),
-  fee_type       VARCHAR(60) NOT NULL, -- ISSUANCE_EXCHANGE_FEE | VERIFICATION_FEE | SUBSCRIPTION
+  fee_type       VARCHAR(60) NOT NULL,
   amount         NUMERIC(18,2) NOT NULL,
   currency       VARCHAR(3) NOT NULL DEFAULT 'ETB',
-  billing_status VARCHAR(30) NOT NULL DEFAULT 'PENDING', -- PENDING | INVOICED | SETTLED | WAIVED
+  billing_status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
   period_month   VARCHAR(7),
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()

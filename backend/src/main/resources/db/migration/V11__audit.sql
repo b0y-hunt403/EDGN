@@ -1,8 +1,3 @@
--- ---------------------------------------------------------------------------
--- V11: append-only, tamper-evident audit trail and case timelines
--- (SRS 4.1, 7.9, 9.6).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE audit_event (
   id                 UUID PRIMARY KEY,
   sequence_no        BIGINT       NOT NULL,
@@ -40,8 +35,6 @@ CREATE INDEX ix_audit_event_action ON audit_event(action);
 CREATE INDEX ix_audit_event_occurred ON audit_event(occurred_at);
 CREATE INDEX ix_audit_event_correlation ON audit_event(correlation_id);
 
--- Audit history may never be amended or deleted, even by a privileged operator
--- with direct database access (SRS 9.6, AC07).
 CREATE TRIGGER trg_audit_event_immutable BEFORE UPDATE OR DELETE ON audit_event
   FOR EACH ROW EXECUTE FUNCTION ngep_reject_immutable_change();
 

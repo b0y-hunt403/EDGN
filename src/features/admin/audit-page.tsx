@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, LockKeyhole, Search, ShieldCheck } from "lucide-react";
+import { Download, Search, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
@@ -78,10 +78,6 @@ export function AuditPage() {
           </Button>
         }
       />
-      <div className="mb-4 flex items-center gap-3 rounded-lg border border-[#C7D9EC] bg-[#EEF4FA] px-4 py-3 text-xs text-[#07182C]">
-        <LockKeyhole className="size-4 shrink-0 text-[#093566]" />
-        Audit records are append-only in the production architecture. Viewing and exporting them is also audited.
-      </div>
       <Card className="overflow-hidden">
         <SearchAndFilterBar
           query={query}

@@ -351,7 +351,6 @@ export function GuaranteeList({ portal }: { portal: PortalId }) {
         </div>
       </Card>
 
-      {/* PKI Attestation Drawer for Applicant */}
       <DetailDrawer
         open={signTarget !== null}
         onClose={() => {

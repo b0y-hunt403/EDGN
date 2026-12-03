@@ -6,7 +6,6 @@
 }
 
 @theme {
-  /* EDGN brand palette - Deep Blue */
   --color-edgn-950: #051933;
   --color-edgn-900: #062447;
   --color-edgn-800: #072C54;
@@ -15,7 +14,6 @@
   --color-edgn-100: #C7D9EC;
   --color-edgn-50: #EEF4FA;
 
-  /* Surface + foreground */
   --color-surface: #F7F8FA;
   --color-foreground: #101828;
   --color-card: #ffffff;
@@ -24,12 +22,10 @@
   --color-brd: #EAECF0;
   --color-ring: rgba(9, 53, 102, 0.25);
 
-  /* Brand accent */
   --color-primary: #093566;
   --color-primary-foreground: #ffffff;
   --color-primary-muted: #EEF4FA;
 
-  /* Status */
   --color-success: #027A48;
   --color-success-bg: #ECFDF3;
 
@@ -45,7 +41,6 @@
   --color-slatex: #667085;
   --color-slatex-bg: #F2F4F7;
 
-  /* Alias tokens used across components */
   --color-danger: #B42318;
   --color-amber: #B54708;
   --color-amber-bg: #FFFAEB;

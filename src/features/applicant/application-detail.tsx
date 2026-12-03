@@ -22,7 +22,7 @@ import { DetailGrid } from "@/components/shared/detail-grid";
 import { Timeline } from "@/components/shared/timeline";
 import { DocumentCard } from "@/components/shared/document-card";
 import { EmptyState } from "@/components/shared/states";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Textarea } from "@/components/ui/form-controls";
 import { ApiClient } from "@/lib/api-client";
 import { config } from "@/config/runtime";
@@ -376,7 +376,7 @@ export function ApplicantApplicationDetail({
       </div>
 
       {modalMode ? (
-        <Modal
+        <DetailDrawer
           open
           onClose={() => {
             setModalMode(null);
@@ -386,11 +386,6 @@ export function ApplicantApplicationDetail({
             modalMode === "withdraw"
               ? "Withdraw application"
               : "Respond to information request"
-          }
-          description={
-            modalMode === "withdraw"
-              ? "Record the reason for withdrawing this guarantee application."
-              : "Provide the requested clarification or information to return the application to the issuer Maker."
           }
           footer={
             <>
@@ -424,7 +419,7 @@ export function ApplicantApplicationDetail({
               placeholder="Enter details (minimum 3 characters)"
             />
           </Field>
-        </Modal>
+        </DetailDrawer>
       ) : null}
     </>
   );

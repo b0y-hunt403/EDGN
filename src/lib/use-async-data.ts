@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Data-loading hook for NGELP list and detail screens.
- *
- * Every screen wired to the API gets explicit loading, empty, error and success states, plus a
- * reload action. Errors are surfaced from the typed {@link ApiClientError}, so a denied permission
- * is never rendered as a generic failure.
- */
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiClientError } from "@/lib/api-client";
@@ -15,7 +7,6 @@ import { ApiClientError } from "@/lib/api-client";
 export interface AsyncState<T> {
   data: T | undefined;
   loading: boolean;
-  /** True only for the first load, so refreshes do not flash the skeleton. */
   initialLoading: boolean;
   error: ApiClientError | Error | undefined;
   reload: () => void;
@@ -70,7 +61,6 @@ export function useAsyncData<T>(
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, nonce, enabled]);
 
   const reload = useCallback(() => setNonce((value) => value + 1), []);
@@ -81,7 +71,6 @@ export function useAsyncData<T>(
   );
 }
 
-/** Stable idempotency key per logical operation, so retries never duplicate a business action. */
 export function useIdempotencyKey(prefix: string): () => string {
   return useCallback(() => {
     const random =

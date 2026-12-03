@@ -1,9 +1,3 @@
--- ---------------------------------------------------------------------------
--- Development seed data. Loaded only by the `dev` profile
--- (spring.flyway.locations includes db/seed). NEVER loaded in staging or
--- production. Contains synthetic institutions and identities for local use only.
--- ---------------------------------------------------------------------------
-
 INSERT INTO institution (id, code, legal_name, trading_name, institution_type, status, registration_number,
     licence_reference, country_code, region, city, contact_email, contact_phone, data_sharing_scope,
     integration_status, created_by)
@@ -21,8 +15,6 @@ VALUES
   'BENEFICIARY','ACTIVE','ERPA-REG-001',NULL,'ETH','Oromia','Addis Ababa',
   'guarantees@erpaexample.test','+251115000004','Synthetic demonstration data only.','SANDBOX','seed');
 
--- Every product is activated for the demonstration issuer so the local end-to-end
--- journey works out of the box.
 INSERT INTO institution_product_activation (id, institution_id, product_id, product_version_id, eligible, active,
     approved_by, approved_at, evidence_reference, decision_reason)
 SELECT gen_random_uuid(), '11111111-0000-0000-0000-000000000002', p.id, v.id, TRUE, TRUE,

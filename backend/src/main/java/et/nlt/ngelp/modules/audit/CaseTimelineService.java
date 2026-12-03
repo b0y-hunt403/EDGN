@@ -11,11 +11,6 @@ import et.nlt.ngelp.common.security.ActorResolver;
 import et.nlt.ngelp.modules.audit.domain.CaseEvent;
 import et.nlt.ngelp.modules.audit.domain.CaseEventRepository;
 
-/**
- * Case timeline writer. Timeline entries are a projection of real state changes and are always
- * written in the same transaction as the change itself, so a timeline entry can never claim an
- * outcome that was not persisted.
- */
 @Service
 public class CaseTimelineService {
 

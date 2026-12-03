@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Guarantee registry list, served by the NGELP API.
- *
- * Results are always institution-scoped on the server: the caller cannot widen the result set by
- * passing another institution identifier. Loading, empty, error and success states are explicit and
- * a denied permission is reported as a denial rather than as a generic failure.
- */
-
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, RefreshCw } from "lucide-react";

@@ -11,7 +11,6 @@ spring:
       connection-timeout: 10000
       pool-name: ngelp-pool
   jpa:
-    # Flyway owns the schema; Hibernate validates it and never creates or alters it.
     hibernate:
       ddl-auto: validate
     open-in-view: false
@@ -86,7 +85,6 @@ ngelp:
   documents:
     storage-root: ${NGELP_DOCUMENT_STORAGE:./var/ngelp-documents}
   security:
-    # Never enable the local development token issuer in staging or production.
     dev-token-enabled: ${NGELP_DEV_TOKEN_ENABLED:false}
     dev-token-secret: ${NGELP_DEV_TOKEN_SECRET:}
 

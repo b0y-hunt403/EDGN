@@ -30,15 +30,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-/**
- * Stateless resource-server security.
- *
- * <p>Identity is always established by a signed OIDC access token issued by the approved identity
- * provider (Keycloak). NGELP never stores or verifies user passwords. When the local development
- * token issuer is explicitly enabled (dev/test profiles only) tokens are validated by the same
- * {@link JwtDecoder} contract using a locally configured HMAC secret, so authorization behaviour is
- * identical in development and production.
- */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -59,14 +50,10 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Public surface: health, API documentation and privacy-safe public verification.
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
-                        // Development-only token issuer (bean absent outside dev/test profiles).
                         .requestMatchers("/api/v1/dev/**").permitAll()
-                        // Everything else requires an authenticated identity; object-level and
-                        // institution-level checks are enforced in the service layer.
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
@@ -114,10 +101,6 @@ public class SecurityConfig {
         return source;
     }
 
-    /**
-     * Token decoder. Uses Keycloak's JWKS when {@code spring.security.oauth2.resourceserver.jwt.*}
-     * is configured, otherwise the explicitly enabled local development HMAC secret.
-     */
     @Bean
     JwtDecoder jwtDecoder(@Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri:}") String jwkSetUri,
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri:}") String issuerUri) {
@@ -148,11 +131,6 @@ public class SecurityConfig {
                         + "development.");
     }
 
-    /**
-     * Maps NGELP token claims onto Spring Security authorities: {@code ROLE_<ROLE>} for platform and
-     * institution roles, {@code PERM_<module:action>} for granted permissions and {@code SCOPE_<scope>}
-     * for OAuth scopes.
-     */
     static final class NgelpClaimAuthoritiesConverter implements Converter<Jwt, Collection<GrantedAuthority>> {
 
         @Override

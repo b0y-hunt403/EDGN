@@ -222,7 +222,6 @@ export function SignupPage() {
         </div>
 
         <div className="bg-white p-8 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)] sm:px-12 sm:py-12 lg:px-14">
-          {/* Brand Logo */}
           <div className="flex justify-center">
             <img
               src="/ngelp-logo.png"
@@ -231,7 +230,6 @@ export function SignupPage() {
             />
           </div>
 
-        {/* 4-Step Indicator */}
         <div className="mt-5 flex items-center justify-center">
           {([1, 2, 3, 4] as Step[]).map((n, index) => {
             const isActive = step === n;
@@ -274,7 +272,6 @@ export function SignupPage() {
           })}
         </div>
 
-        {/* Step Header */}
         <div className="mt-6">
           <p className="text-[11px] font-bold tracking-[0.1em] text-[#093566] uppercase">
             Step {step} of 4
@@ -303,7 +300,6 @@ export function SignupPage() {
           noValidate
           className="mt-6"
         >
-          {/* STEP 1: SELECT ACCOUNT TYPE */}
           {step === 1 ? (
             <div className="space-y-3">
               {ACCOUNT_CATEGORIES.map((category) => {
@@ -363,7 +359,6 @@ export function SignupPage() {
             </div>
           ) : null}
 
-          {/* STEP 2: ACCOUNT INFORMATION */}
           {step === 2 ? (
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -570,7 +565,6 @@ export function SignupPage() {
             </div>
           ) : null}
 
-          {/* STEP 3: ORGANIZATION DETAILS */}
           {step === 3 ? (
             <div className="space-y-4">
               <div>
@@ -747,7 +741,6 @@ export function SignupPage() {
             </div>
           ) : null}
 
-          {/* STEP 4: VERIFICATION & CONSENT */}
           {step === 4 ? (
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -887,7 +880,6 @@ export function SignupPage() {
           ) : null}
         </form>
 
-        {/* Card Footer */}
         <div className="mt-6 border-t border-[#F1F5F9] pt-5 text-center text-xs text-[#64748B]">
           Already have an account?{" "}
           <Link

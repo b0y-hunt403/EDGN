@@ -15,15 +15,6 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-/**
- * Immutable, effective-dated product rule version (SRS 4.3: versioned product definitions, correct
- * effective version applied to new transactions without silently changing issued instruments).
- *
- * <p>{@code rulePayload} holds the configurable, versioned rule parameters (required evidence,
- * currency, amount constraints, validity, permitted lifecycle events, approval path, SBD/rule source
- * and effective date). Numerical thresholds, permitted security instruments and exceptions are
- * stored here as data so that later legal amendments never rewrite historical transactions.
- */
 @Entity
 @Table(name = "guarantee_product_version",
         uniqueConstraints = @UniqueConstraint(name = "ux_product_version", columnNames = { "product_id",
@@ -50,17 +41,14 @@ public class GuaranteeProductVersion extends BaseEntity {
     @Column(name = "effective_to")
     private LocalDate effectiveTo;
 
-    /** Configurable rule parameters as a JSON document; see {@code docs/erd.md}. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "rule_payload", columnDefinition = "jsonb", nullable = false)
     private String rulePayload = "{}";
 
-    /** Product-specific required data fields as a JSON document. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "required_fields", columnDefinition = "jsonb", nullable = false)
     private String requiredFields = "[]";
 
-    /** Required evidence/document types as a JSON document. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "required_evidence", columnDefinition = "jsonb", nullable = false)
     private String requiredEvidence = "[]";

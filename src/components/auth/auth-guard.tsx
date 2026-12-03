@@ -1,12 +1,5 @@
 "use client";
 
-/*
- * Frontend route guard.
- *
- * Keeps unauthenticated users out of the portals. It is a navigation convenience only: every API
- * call is independently authenticated and authorized by the backend.
- */
-
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useAuth } from "@/store/auth-store";
@@ -30,10 +23,6 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     }
   }, [isLoading, isAuthenticated, isPublicRoute, router]);
 
-  // Only block non-public routes while the session bootstraps. Public routes
-  // (login/signup) keep their children mounted during in-flight auth calls:
-  // otherwise isLoading flipping around a login attempt would unmount the form,
-  // wiping typed credentials and the error banner on remount.
   if (isLoading && !isPublicRoute) {
     return <LoadingState full />;
   }

@@ -1,6 +1,3 @@
--- NGELP demo schema (NestJS API + Neon Postgres).
--- Non-destructive: every statement is idempotent so the seed can be re-run safely.
-
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS institution (
@@ -111,7 +108,6 @@ CREATE TABLE IF NOT EXISTS audit_event (
 );
 CREATE INDEX IF NOT EXISTS ix_audit_created ON audit_event(created_at DESC);
 
--- Additive non-destructive columns & lifecycle table for complete workflow persistence.
 ALTER TABLE institution ADD COLUMN IF NOT EXISTS tin VARCHAR(40);
 ALTER TABLE guarantee_application ADD COLUMN IF NOT EXISTS branch VARCHAR(120);
 ALTER TABLE guarantee_application ADD COLUMN IF NOT EXISTS decision_note VARCHAR(500);

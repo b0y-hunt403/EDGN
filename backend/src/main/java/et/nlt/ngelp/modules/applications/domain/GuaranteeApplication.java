@@ -16,13 +16,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Guarantee application (SRS 4.4).
- *
- * <p>Tenant ownership ({@code institution_id}) is the submitting applicant organization. The
- * responsible issuer is recorded separately in {@code issuer_institution_id}; both parties - and
- * only those parties, plus authorized platform/oversight identities - may read the record.
- */
 @Entity
 @Table(name = "guarantee_application", indexes = {
         @Index(name = "ux_application_reference", columnList = "reference", unique = true),
@@ -134,7 +127,6 @@ public class GuaranteeApplication extends TenantEntity {
     @Column(name = "decision_reason", length = 1000)
     private String decisionReason;
 
-    /** Versioned validation outcome recorded at submission (SRS 4.4). */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "validation_outcome", columnDefinition = "jsonb")
     private String validationOutcome;
@@ -145,7 +137,6 @@ public class GuaranteeApplication extends TenantEntity {
     @Column(name = "sla_due_at")
     private Instant slaDueAt;
 
-    /** Configurable duplicate-prevention identifier supplied by the applicant/beneficiary. */
     @Column(name = "external_reference", length = 160)
     private String externalReference;
 

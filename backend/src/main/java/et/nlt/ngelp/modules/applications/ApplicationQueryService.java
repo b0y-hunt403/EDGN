@@ -23,12 +23,6 @@ import et.nlt.ngelp.modules.institutions.domain.Institution;
 import et.nlt.ngelp.modules.institutions.domain.InstitutionRepository;
 import jakarta.persistence.criteria.Predicate;
 
-/**
- * Institution-scoped application search and response mapping (SRS 4.14, 9.3).
- *
- * <p>Search is always restricted to the institutions the caller is a party to; a caller can never
- * widen the result set by passing another institution identifier, filter or page.
- */
 @Service
 public class ApplicationQueryService {
 

@@ -6,7 +6,6 @@ import java.util.UUID;
 import et.nlt.ngelp.common.util.CorrelationId;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Standard acknowledgement envelope for commands that produce no resource body. */
 @Schema(name = "AckResponse")
 public record AckResponse(
         @Schema(description = "True only when the operation was durably persisted") boolean acknowledged,

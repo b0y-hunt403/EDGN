@@ -1,7 +1,3 @@
--- ---------------------------------------------------------------------------
--- V8: secure documents with checksums and access policy (SRS 4.13, 8.5).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE document (
   id                 UUID PRIMARY KEY,
   reference          VARCHAR(60)  NOT NULL,
@@ -36,8 +32,6 @@ CREATE INDEX ix_document_checksum ON document(checksum);
 CREATE TRIGGER trg_document_touch BEFORE INSERT ON document
   FOR EACH ROW EXECUTE FUNCTION ngep_touch_audit();
 
--- A legally significant signed instrument may never be silently replaced
--- (SRS 4.13): the checksum is immutable once the document is validated.
 CREATE OR REPLACE FUNCTION ngep_protect_signed_document() RETURNS TRIGGER AS $$
 BEGIN
   IF OLD.status = 'VALIDATED' AND NEW.checksum IS DISTINCT FROM OLD.checksum THEN

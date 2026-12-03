@@ -35,10 +35,6 @@ export const CASH_MARGIN_ACTIONS = {
 export type CashMarginAction =
   (typeof CASH_MARGIN_ACTIONS)[keyof typeof CASH_MARGIN_ACTIONS];
 
-/**
- * Allowed transaction transitions. A transaction can never jump from INITIATED straight
- * to SUCCESS: authorization and an adapter execution confirmation are both mandatory.
- */
 export const CASH_MARGIN_TRANSITIONS: Record<string, string[]> = {
   INITIATED: ["PENDING_APPROVAL", "REJECTED", "FAILED"],
   PENDING_APPROVAL: ["APPROVED", "REJECTED", "FAILED"],
@@ -63,7 +59,6 @@ export function assertCashMarginTransition(current: string, target: string): voi
   }
 }
 
-/** Maker, checker and approver must be three distinct actors. */
 export function assertSeparationOfDuties(
   initiatedByUserId: string,
   approverUserId: string,
@@ -119,10 +114,6 @@ export function computeMarginAmount(
   return Math.round(amount * 100) / 100;
 }
 
-/**
- * Release/refund is blocked while any claim, open dispute, or legal hold is active.
- * Core Banking remains authoritative for the actual release.
- */
 export function assertReleaseAllowed(input: {
   guaranteeStatus: string | null | undefined;
   activeClaims: number;
@@ -156,7 +147,6 @@ export function assertReleaseAllowed(input: {
   }
 }
 
-/** Only expose the last four digits of an account number. */
 export function maskAccountNumber(accountNumber: string): string {
   const trimmed = (accountNumber ?? "").trim();
   if (trimmed.length <= 4) return "****";

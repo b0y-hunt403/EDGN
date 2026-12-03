@@ -12,14 +12,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * One decision step of a maker-checker-approver chain (SRS 3.7, 10.9).
- *
- * <p>The owning institution is the institution whose authority the decision exercises - normally the
- * responsible issuer. The object being decided is referenced by type/id/reference so a single task
- * table can serve applications, issuance, amendments, claims and disputes without duplicating the
- * workflow logic.
- */
 @Entity
 @Table(name = "approval_task", indexes = {
         @Index(name = "ix_approval_task_institution", columnList = "institution_id"),
@@ -54,11 +46,9 @@ public class ApprovalTask extends TenantEntity {
     @Column(name = "object_reference", length = 80)
     private String objectReference;
 
-    /** User that prepared the action. The preparer may never check or approve the same chain. */
     @Column(name = "prepared_by_user_id", length = 160)
     private String preparedByUserId;
 
-    /** Institutional user that prepared the action (stable platform user id). */
     @Column(name = "prepared_by_platform_user_id")
     private UUID preparedByPlatformUserId;
 

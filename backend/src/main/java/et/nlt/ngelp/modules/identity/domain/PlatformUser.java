@@ -11,12 +11,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Platform user projection of an identity held by the approved identity provider (Keycloak).
- *
- * <p>NGELP never stores passwords, password hashes or client secrets. This row mirrors only the
- * identity attributes needed for authorization decisions, evidence and audit (SRS 4.1, 9.2).
- */
 @Entity
 @Table(name = "platform_user", indexes = {
         @Index(name = "ux_platform_user_subject", columnList = "identity_subject", unique = true),
@@ -55,7 +49,6 @@ public class PlatformUser extends BaseEntity {
     @Column(name = "status_reason", length = 400)
     private String statusReason;
 
-    /** Identity provider the subject belongs to (Keycloak realm/issuer). */
     @Column(name = "identity_provider", length = 120)
     private String identityProvider;
 

@@ -23,7 +23,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, PriorityBadge } from "@/components/ui/status-badge";
 import { StatusProgress } from "@/components/shared/status-progress";
-import { Modal } from "@/components/ui/modal";
+import { DetailDrawer } from "@/components/shared/detail-drawer";
 import { Field, Input, Textarea } from "@/components/ui/form-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { DetailGrid } from "@/components/shared/detail-grid";
@@ -328,9 +328,6 @@ export function ApplicationReview({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-emerald-950">{completedMessage}</p>
-              <p className="mt-1 text-xs text-emerald-700">
-                Audit event and institutional notifications recorded in PostgreSQL.
-              </p>
             </div>
             {mode === "approver" ? (
               <Button onClick={() => router.push(`/bank/applications/${application.id}/sign`)}>
@@ -450,13 +447,6 @@ export function ApplicationReview({
                     ? "Checker actions"
                     : "Approver decision"
               }
-              description={
-                mode === "maker"
-                  ? "Prepare and submit to an independent Checker."
-                  : mode === "checker"
-                    ? "Verify Maker work; forward to Approver or return to Maker."
-                    : "Record bank-authorized decision within your delegated authority."
-              }
             />
             <CardContent className="space-y-2 p-4">
               {mode === "maker" ? (
@@ -537,11 +527,10 @@ export function ApplicationReview({
       </div>
 
       {activeAction ? (
-        <Modal
+        <DetailDrawer
           open
           onClose={() => setActiveAction(null)}
           title={MODAL_COPY[activeAction].title}
-          description={MODAL_COPY[activeAction].description}
           footer={
             <>
               <Button variant="outline" onClick={() => setActiveAction(null)}>
@@ -571,7 +560,6 @@ export function ApplicationReview({
             <Field
               label={MODAL_COPY[activeAction].reasonRequired ? "Reason / instruction" : "Review note"}
               required={MODAL_COPY[activeAction].reasonRequired}
-              hint="Recorded in the immutable application_event and audit_event ledgers."
             >
               <Textarea
                 value={reason}
@@ -580,7 +568,7 @@ export function ApplicationReview({
               />
             </Field>
           </div>
-        </Modal>
+        </DetailDrawer>
       ) : null}
     </>
   );

@@ -214,9 +214,6 @@ export default function ApplicantClaimsPage() {
                 <p><span className="text-slate-400">Issuing Bank:</span> <strong className="text-slate-800">Development Bank of Example</strong></p>
               </div>
             </div>
-            <div className="rounded-lg border border-[#C7D9EC] bg-[#EEF4FA] p-3 text-xs leading-5 text-[#093566]">
-              The issuing bank verifies claim conditions and documentation before settlement.
-            </div>
             <Checkbox
               checked={declared}
               onChange={setDeclared}

@@ -11,7 +11,6 @@ import org.springframework.data.jpa.repository.Query;
 
 import et.nlt.ngelp.modules.audit.domain.AuditEvent.ActorKind;
 
-/** Read access to the append-only audit trail. */
 public interface AuditEventRepository
         extends JpaRepository<AuditEvent, UUID>, JpaSpecificationExecutor<AuditEvent> {
 

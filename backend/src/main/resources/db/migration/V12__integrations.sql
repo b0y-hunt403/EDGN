@@ -1,9 +1,3 @@
--- ---------------------------------------------------------------------------
--- V12: integration reliability - idempotency records, transactional outbox,
--- integration transactions, exceptions and reconciliation cases
--- (SRS 8.4, 11.1, 11.4-11.9, AC10).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE idempotency_record (
   id                 UUID PRIMARY KEY,
   institution_id     UUID         NOT NULL,
@@ -79,7 +73,6 @@ CREATE TABLE integration_transaction (
 );
 CREATE INDEX ix_integration_tx_institution ON integration_transaction(institution_id);
 CREATE INDEX ix_integration_tx_state ON integration_transaction(state);
--- Duplicate inbound events from the same partner are suppressed here (SRS 6.9).
 CREATE UNIQUE INDEX ux_integration_event_id
   ON integration_transaction(adapter_code, external_event_id)
   WHERE external_event_id IS NOT NULL;

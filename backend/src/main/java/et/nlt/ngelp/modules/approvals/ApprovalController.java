@@ -30,7 +30,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Approval work queues and decisions (SRS 10.9, WP-022). */
 @RestController
 @RequestMapping("/api/v1/approvals")
 @Tag(name = "Approvals", description = "Maker-checker-approver work queues and decisions")

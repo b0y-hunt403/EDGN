@@ -9,10 +9,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-/**
- * Append-only guarantee status history (SRS 7.2, 7.9). Records the preceding state, the effective
- * time, the source and the authorized actor for every lifecycle transition.
- */
 @Entity
 @Table(name = "guarantee_status_history", indexes = {
         @Index(name = "ix_gsh_guarantee", columnList = "guarantee_id,occurred_at"),

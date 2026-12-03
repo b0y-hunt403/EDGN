@@ -30,7 +30,6 @@ import et.nlt.ngelp.testsupport.ActorContextRunner;
 import et.nlt.ngelp.testsupport.NgelpTestFixtures;
 import et.nlt.ngelp.testsupport.PostgresIntegrationTest;
 
-/** Application submission, validation and issuer-authority tests (SRS 4.4, 4.5, 10.3). */
 @SpringBootTest
 @ActiveProfiles("test")
 class ApplicationServiceTest extends PostgresIntegrationTest {
@@ -160,12 +159,10 @@ class ApplicationServiceTest extends PostgresIntegrationTest {
                 () -> applicationService.create(request(world, "EXT-APP6")));
         ActorContextRunner.asActor(world.applicantActor(), () -> applicationService.submit(draft.getId()));
 
-        // The applicant lacks the issuer review permission and the issuer identity, so review is denied.
         assertThatThrownBy(() -> ActorContextRunner.asActor(world.applicantActor(),
                 () -> applicationService.startReview(draft.getId())))
                 .isInstanceOf(NgelpException.class);
 
-        // A different institution that does hold the permission is still refused by issuer authority.
         Institution otherBank = fixtures.createActiveInstitution("APP6-OTHER", InstitutionType.ISSUER,
                 "Unrelated Bank");
         assertThatThrownBy(() -> ActorContextRunner.asActor(fixtures.issuerActor(otherBank, "intruder"),

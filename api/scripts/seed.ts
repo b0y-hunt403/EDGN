@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { Pool } from "pg";
 import { hashPassword } from "../src/auth/password.util";
 import { ROLE_DEFINITIONS } from "../src/common/permissions";
-import { buildPgSslOption } from "../src/database";
+import { buildPgSslOption, normalizePgConnectionString } from "../src/database";
 import { runMigrations } from "./migrate";
 
 if (process.env.NODE_ENV === "production" && !process.env.DEMO_SEED_PASSWORD) {
@@ -20,8 +20,9 @@ if (!connectionString) {
 }
 
 const pool = new Pool({
-  connectionString,
+  connectionString: normalizePgConnectionString(connectionString),
   ssl: buildPgSslOption(connectionString),
+  connectionTimeoutMillis: 30_000,
 });
 
 const SRS_PRODUCTS = [
@@ -112,6 +113,18 @@ const INSTITUTIONS = [
     region: "Addis Ababa",
     city: "Addis Ababa",
   },
+  {
+    code: "FED-COURT",
+    legalName: "Federal First Instance Court — Commercial Bench",
+    tradingName: "Federal First Instance Court",
+    type: "COURT",
+    registrationNumber: "FIFC-COURT-2026-01",
+    tin: "0060006006",
+    contactEmail: "registry@fedcourt.example.et",
+    contactPhone: "+251115000006",
+    region: "Addis Ababa",
+    city: "Addis Ababa",
+  },
 ];
 
 const USERS = [
@@ -121,6 +134,22 @@ const USERS = [
     fullName: "Platform Operator",
     jobTitle: "NGELP Operations Director",
     roleCode: "PLATFORM_OPERATOR",
+    institutionCode: "NLT-OPS",
+  },
+  {
+    email: "support@ngelp.local",
+    phone: "+251911000030",
+    fullName: "Platform Support Officer",
+    jobTitle: "Institution Support Lead",
+    roleCode: "SUPPORT",
+    institutionCode: "NLT-OPS",
+  },
+  {
+    email: "finance@ngelp.local",
+    phone: "+251911000031",
+    fullName: "System Finance Manager",
+    jobTitle: "Platform Finance Manager",
+    roleCode: "SYSTEM_FINANCE_MANAGER",
     institutionCode: "NLT-OPS",
   },
   {
@@ -211,13 +240,36 @@ const USERS = [
     roleCode: "REGULATOR",
     institutionCode: "DEMO-REGULATOR",
   },
+  {
+    email: "courtadmin@fedcourt.example.et",
+    phone: "+251911000021",
+    fullName: "Federal Court Administrator",
+    jobTitle: "Court Administrator",
+    roleCode: "COURT_ADMIN",
+    institutionCode: "FED-COURT",
+  },
+  {
+    email: "judge@fedcourt.example.et",
+    phone: "+251911000022",
+    fullName: "Commercial Bench Judge",
+    jobTitle: "Presiding Judge",
+    roleCode: "JUDGE",
+    institutionCode: "FED-COURT",
+  },
+  {
+    email: "clerk@fedcourt.example.et",
+    phone: "+251911000023",
+    fullName: "Court Registry Clerk",
+    jobTitle: "Court Clerk",
+    roleCode: "COURT_CLERK",
+    institutionCode: "FED-COURT",
+  },
 ];
 
 async function main(): Promise<void> {
   await runMigrations(pool);
   console.log("Migrations verified.");
 
-  // 1. Seed Roles & Permissions
   const roleIdByCode = new Map<string, string>();
   const permIdByCode = new Map<string, string>();
 
@@ -259,7 +311,6 @@ async function main(): Promise<void> {
   }
   console.log(`Seeded ${roleIdByCode.size} roles and ${permIdByCode.size} permissions.`);
 
-  // 2. Seed all 12 SRS Guarantee Products
   const productIds = new Map<string, string>();
   for (const p of SRS_PRODUCTS) {
     const { rows } = await pool.query<{ id: string }>(
@@ -285,7 +336,6 @@ async function main(): Promise<void> {
   }
   console.log(`Seeded ${SRS_PRODUCTS.length} guarantee products.`);
 
-  // 3. Seed Tenants & Institutions
   const institutionIds = new Map<string, string>();
   const tenantIds = new Map<string, string>();
 
@@ -340,6 +390,22 @@ async function main(): Promise<void> {
     );
   }
 
+  const courtId = institutionIds.get("FED-COURT")!;
+  await pool.query(
+    `INSERT INTO court_profile
+       (institution_id, court_code, court_level, jurisdiction, integration_mode,
+        contact_email, contact_phone, status)
+     VALUES ($1, 'FIFC-COMM-01', 'FEDERAL_FIRST_INSTANCE', 'Federal — Commercial Bench',
+             'MANUAL', 'registry@fedcourt.example.et', '+251115000006', 'ACTIVE')
+     ON CONFLICT (institution_id) DO UPDATE SET
+       court_level = EXCLUDED.court_level,
+       jurisdiction = EXCLUDED.jurisdiction,
+       integration_mode = EXCLUDED.integration_mode,
+       status = 'ACTIVE',
+       updated_at = now()`,
+    [courtId],
+  );
+
   const demoBankId = institutionIds.get("DEMO-BANK")!;
   const cbeId = institutionIds.get("CBE")!;
   for (const issuerId of [demoBankId, cbeId]) {
@@ -377,7 +443,6 @@ async function main(): Promise<void> {
     [demoBankId],
   );
 
-  // 4. Seed Users & Memberships with Argon2id
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const userIds = new Map<string, string>();
   for (const user of USERS) {
@@ -426,7 +491,6 @@ async function main(): Promise<void> {
   }
   console.log(`Seeded ${USERS.length} controlled demo accounts (Argon2id).`);
 
-  // 5. Seed Controlled Demo Guarantee Applications, Guarantees, Claims, Disputes, Integrations
   const applicantId = institutionIds.get("ABC-CONST")!;
   const beneficiaryId = institutionIds.get("DEMO-PROC")!;
   const applicantUserId = userIds.get("applicant@abcconstruction.et")!;
@@ -600,7 +664,6 @@ async function main(): Promise<void> {
     ],
   );
 
-  // Seed controlled integration adapter boundaries (honest NOT_CONFIGURED / SANDBOX status)
   const existingIntegrations = await pool.query<{ count: number }>(
     "SELECT count(*)::int AS count FROM integration_config",
   );
@@ -617,7 +680,6 @@ async function main(): Promise<void> {
     );
   }
 
-  // Seed notification & dispute demo
   const existingDispute = await pool.query(
     "SELECT id FROM dispute WHERE case_number = 'DSP-2026-DEMO01' LIMIT 1",
   );

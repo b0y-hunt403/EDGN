@@ -109,10 +109,6 @@ function iso(value: string | null | undefined): string | null {
   return value ?? null;
 }
 
-/**
- * When a release/refund request is rejected or fails, the ledger must return to its
- * pre-release state instead of becoming unusable.
- */
 function fallbackLedgerStatus(action: string): string {
   if (action === "RELEASE") return "BLOCKED";
   if (action === "REFUND") return "TRANSFERRED";
@@ -889,8 +885,6 @@ export class CashMarginService {
       });
     }
 
-    // Eligibility is re-checked inside the authorization transaction. Locking the
-    // guarantee row serializes this authorization against legal-hold activation.
     await this.withTransaction(async (client) => {
       if (txn.action === "RELEASE" || txn.action === "REFUND") {
         const ledgerRes = await client.query<{

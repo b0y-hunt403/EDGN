@@ -58,7 +58,6 @@ import { WorkspaceService } from "./workspace.service";
 export class PublicVerificationController {
   constructor(private readonly workspace: WorkspaceService) {}
 
-  /** Unauthenticated, privacy-safe public guarantee verification (SRS 4.7). */
   @Get("verification/:reference")
   verify(@Param("reference") reference: string, @Req() req: Request) {
     return this.workspace.verifyPublic(reference, req.ip);
@@ -579,6 +578,11 @@ export class WorkspaceController {
     @Req() request: AuthenticatedRequest,
     @Query("status") status?: string,
     @Query("guaranteeType") guaranteeType?: string,
+    @Query("productCode") productCode?: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("sortBy") sortBy?: string,
+    @Query("sortDir") sortDir?: string,
     @Query("search") search?: string,
     @Query("page") page?: string,
     @Query("size") size?: string,
@@ -586,6 +590,11 @@ export class WorkspaceController {
     return this.workspace.listGuarantees(request.user!, {
       status,
       guaranteeType,
+      productCode,
+      from,
+      to,
+      sortBy,
+      sortDir,
       search,
       page: page ? Number(page) : 0,
       size: size ? Number(size) : 50,
@@ -724,9 +733,26 @@ export class WorkspaceController {
   listClaims(
     @Req() request: AuthenticatedRequest,
     @Query("status") status?: string,
+    @Query("productCode") productCode?: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
     @Query("search") search?: string,
+    @Query("sortBy") sortBy?: string,
+    @Query("sortDir") sortDir?: string,
+    @Query("page") page?: string,
+    @Query("size") size?: string,
   ) {
-    return this.workspace.listClaims(request.user!, { status, search });
+    return this.workspace.listClaims(request.user!, {
+      status,
+      productCode,
+      from,
+      to,
+      search,
+      sortBy,
+      sortDir,
+      page: page ? Number(page) : 0,
+      size: size ? Number(size) : 50,
+    });
   }
 
   @Get("claims/:id")

@@ -28,10 +28,6 @@ import et.nlt.ngelp.common.util.CorrelationId;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 
-/**
- * Single consistent error contract for the whole API. Never leaks stack traces, SQL, secrets or
- * confidential institution data to the caller (SRS 7.4, 8.6).
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

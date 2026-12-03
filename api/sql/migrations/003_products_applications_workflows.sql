@@ -1,12 +1,10 @@
--- Migration 003: Guarantee Products (12 SRS Types), Applications, Reviews, Issuer Decisions & Collateral
-
 CREATE TABLE IF NOT EXISTS guarantee_product (
   id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   code                   VARCHAR(60) UNIQUE NOT NULL,
   name                   VARCHAR(160) NOT NULL,
   category               VARCHAR(80) NOT NULL,
   description            VARCHAR(600),
-  arrangement_type       VARCHAR(30) NOT NULL DEFAULT 'DIRECT', -- DIRECT | INDIRECT | COUNTER
+  arrangement_type       VARCHAR(30) NOT NULL DEFAULT 'DIRECT',
   default_currency       VARCHAR(3) NOT NULL DEFAULT 'ETB',
   required_documents     TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
   lifecycle_capabilities TEXT[] NOT NULL DEFAULT ARRAY['AMENDMENT','EXTENSION','CLAIM','RELEASE']::TEXT[],
@@ -106,9 +104,9 @@ CREATE TABLE IF NOT EXISTS application_review (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   application_id   UUID NOT NULL REFERENCES guarantee_application(id) ON DELETE CASCADE,
   institution_id   UUID NOT NULL REFERENCES institution(id),
-  stage            VARCHAR(30) NOT NULL, -- MAKER | CHECKER | APPROVER | SIGNATORY
+  stage            VARCHAR(30) NOT NULL,
   reviewer_user_id UUID NOT NULL REFERENCES platform_user(id),
-  decision         VARCHAR(40) NOT NULL, -- STARTED | VERIFIED | RETURNED | INFO_REQUESTED | FORWARDED | APPROVED | REJECTED
+  decision         VARCHAR(40) NOT NULL,
   comments         VARCHAR(1000),
   checklist_json   JSONB NOT NULL DEFAULT '{}'::jsonb,
   correlation_id   VARCHAR(80),
@@ -120,7 +118,7 @@ CREATE TABLE IF NOT EXISTS issuer_decision (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   application_id     UUID NOT NULL REFERENCES guarantee_application(id) ON DELETE CASCADE,
   institution_id     UUID NOT NULL REFERENCES institution(id),
-  decision           VARCHAR(30) NOT NULL, -- APPROVED | REJECTED | RETURNED
+  decision           VARCHAR(30) NOT NULL,
   decided_by_user_id UUID NOT NULL REFERENCES platform_user(id),
   decision_reference VARCHAR(80) UNIQUE NOT NULL,
   approved_amount    NUMERIC(18,2),

@@ -34,7 +34,6 @@ export const APPLICATION_STATES = {
 export type ApplicationWorkflowState =
   (typeof APPLICATION_STATES)[keyof typeof APPLICATION_STATES];
 
-/** Maps legacy status names onto canonical workflow states for backward compatibility. */
 export function normalizeApplicationStatus(raw: string): string {
   switch (raw) {
     case "UNDER_REVIEW":
@@ -511,7 +510,6 @@ export function validateWorkflowGraph(graph: WorkflowGraphInput): void {
     if (t.toCanonicalStatus === APPLICATION_STATES.ISSUER_REJECTED) {
       hasRejectionOutcome = true;
     }
-    // Enforce core NGELP invariant: no workflow transition can skip directly to REGISTERED or DELIVERED_TO_BENEFICIARY
     if (
       t.toCanonicalStatus === APPLICATION_STATES.REGISTERED ||
       t.toCanonicalStatus === APPLICATION_STATES.DELIVERED_TO_BENEFICIARY ||

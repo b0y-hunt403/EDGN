@@ -27,10 +27,6 @@ import et.nlt.ngelp.testsupport.ActorContextRunner;
 import et.nlt.ngelp.testsupport.NgelpTestFixtures;
 import et.nlt.ngelp.testsupport.PostgresIntegrationTest;
 
-/**
- * Separation-of-duties and workflow-transition tests against a real PostgreSQL schema, including the
- * database-level trigger that rejects a preparer deciding their own task (AC04).
- */
 @SpringBootTest
 @ActiveProfiles("test")
 class ApprovalServiceTest extends PostgresIntegrationTest {
@@ -76,7 +72,6 @@ class ApprovalServiceTest extends PostgresIntegrationTest {
                         "GUARANTEE_APPLICATION", objectId, "NGE-APP-TEST2", ApprovalStage.MAKER, "ISSUER_MAKER",
                         makerSubject, BigDecimal.valueOf(500), "ETB", "v1", null));
 
-        // A lead user decides the maker stage, then the same lead tries to decide the checker stage.
         String leadSubject = "lead-" + UUID.randomUUID();
         ActorContextRunner.asActor(fixtures.issuerActor(issuer, leadSubject),
                 () -> approvalService.decide(makerTask.getId(), ApprovalDecisionType.APPROVE, "maker stage done"));

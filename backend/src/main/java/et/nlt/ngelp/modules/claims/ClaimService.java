@@ -24,12 +24,6 @@ import et.nlt.ngelp.modules.registry.domain.Guarantee;
 import et.nlt.ngelp.modules.registry.domain.GuaranteeStatus;
 import et.nlt.ngelp.modules.registry.domain.GuaranteeTransitions;
 
-/**
- * Claim submission, issuer examination and payment-status exchange (SRS 4.9, 10.6, 11.8).
- *
- * <p>NGELP records demands, issuer examination outcomes and issuer-reported settlement status. It
- * never decides a claim and never executes or holds issuer funds.
- */
 @Service
 public class ClaimService {
 
@@ -53,7 +47,6 @@ public class ClaimService {
         this.guaranteeAccess = guaranteeAccess;
     }
 
-    /** Registers a demand against a specific instrument version. */
     @Transactional
     public Claim submit(UUID guaranteeId, BigDecimal amount, String currency, String reason, boolean partial,
             Instant presentationDeadline) {
@@ -113,7 +106,6 @@ public class ClaimService {
         return saved;
     }
 
-    /** Issuer-side examination lifecycle. */
     @Transactional
     public Claim transition(UUID claimId, ClaimStatus target, String note) {
         AuthenticatedActor actor = authorizationService.requireActor(AuthenticatedActor.Permissions.CLAIM_DECIDE);
@@ -137,7 +129,6 @@ public class ClaimService {
         return saved;
     }
 
-    /** Records the issuer's authoritative claim decision. */
     @Transactional
     public Claim decide(UUID claimId, String decision, BigDecimal approvedAmount, BigDecimal rejectedAmount,
             String reason) {
@@ -173,10 +164,6 @@ public class ClaimService {
         return saved;
     }
 
-    /**
-     * Records an issuer-reported payment/settlement status. NGELP records the reference and status
-     * only; it never executes payment (SRS 6.6, 11.8).
-     */
     @Transactional
     public Claim recordPaymentStatus(UUID claimId, String paymentReference, String paymentStatus,
             BigDecimal settledAmount) {

@@ -14,7 +14,6 @@ import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 
-/** Development-only endpoints that mint local access tokens for the seeded identities. */
 @Hidden
 @RestController
 @RequestMapping("/api/v1/dev/tokens")

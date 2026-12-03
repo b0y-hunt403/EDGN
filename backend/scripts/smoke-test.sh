@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# ---------------------------------------------------------------------------
-# End-to-end smoke test against a locally running NGELP stack.
-#
-# Verifies the full journey: dev token -> product catalogue -> application ->
-# submit -> issuer review -> approval -> issuance -> public verification.
-#
-# Usage:  cd backend && ./scripts/smoke-test.sh [BASE_URL]
-# Requires the backend running with the `dev` profile and seeded data.
-# ---------------------------------------------------------------------------
 set -euo pipefail
 
 BASE_URL="${1:-http://localhost:8080}"
@@ -145,13 +136,11 @@ step "Institution-scoped dashboard and cross-tenant isolation"
 DASH=$(curl -fsS "${BASE_URL}/api/v1/reports/dashboard" -H "Authorization: Bearer ${MAKER_TOKEN}")
 [ "$(echo "$DASH" | jq -r '.guaranteeCount')" != "null" ] && ok "issuer dashboard returned" || fail "dashboard failed"
 
-# An applicant has no reporting mandate; the portal role must not be widened by the API.
 DASH_CODE=$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL}/api/v1/reports/dashboard" \
   -H "Authorization: Bearer ${APPLICANT_TOKEN}")
 [ "$DASH_CODE" = "403" ] && ok "applicant is denied institution reporting (403)" \
   || fail "applicant dashboard returned ${DASH_CODE}"
 
-# A random identifier from another institution must not be readable.
 STRAY=$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL}/api/v1/guarantees/00000000-0000-0000-0000-000000000000" \
   -H "Authorization: Bearer ${APPLICANT_TOKEN}")
 [ "$STRAY" = "403" ] || [ "$STRAY" = "404" ] && ok "unrelated guarantee id is not disclosed (${STRAY})" \

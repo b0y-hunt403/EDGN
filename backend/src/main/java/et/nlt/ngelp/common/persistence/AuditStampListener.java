@@ -8,7 +8,6 @@ import et.nlt.ngelp.common.util.CorrelationId;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 
-/** Stamps creation/update actor and correlation metadata from the trusted request context. */
 public class AuditStampListener {
 
     @PrePersist
@@ -44,7 +43,6 @@ public class AuditStampListener {
             AuthenticatedActor actor = ActorResolver.current();
             return actor.subject();
         } catch (RuntimeException ex) {
-            // Scheduled jobs and migration tooling run without an authentication context.
             return null;
         }
     }

@@ -1,5 +1,3 @@
--- Migration 004: Guarantees, Versions, Amendments, Extensions, Claims, Settlements, Discharge, Verification, Disputes, Documents
-
 CREATE TABLE IF NOT EXISTS guarantee (
   id                           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   reference                    VARCHAR(40) UNIQUE NOT NULL,
@@ -66,7 +64,7 @@ CREATE TABLE IF NOT EXISTS guarantee_version (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   guarantee_id      UUID NOT NULL REFERENCES guarantee(id) ON DELETE CASCADE,
   version_no        INT NOT NULL,
-  change_type       VARCHAR(40) NOT NULL, -- ISSUANCE | AMENDMENT | EXTENSION | REDUCTION | DISCHARGE
+  change_type       VARCHAR(40) NOT NULL,
   amount            NUMERIC(18,2) NOT NULL,
   effective_date    DATE NOT NULL,
   expiry_date       DATE NOT NULL,
@@ -182,7 +180,7 @@ CREATE TABLE IF NOT EXISTS claim_decision (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   claim_id           UUID NOT NULL REFERENCES claim(id) ON DELETE CASCADE,
   institution_id     UUID NOT NULL REFERENCES institution(id),
-  decision           VARCHAR(40) NOT NULL, -- APPROVED | PARTIALLY_APPROVED | REJECTED | RETURNED
+  decision           VARCHAR(40) NOT NULL,
   approved_amount    NUMERIC(18,2),
   rejected_amount    NUMERIC(18,2),
   reason             VARCHAR(1000) NOT NULL,
@@ -198,7 +196,7 @@ CREATE TABLE IF NOT EXISTS payment_settlement (
   guarantee_id          UUID NOT NULL REFERENCES guarantee(id),
   institution_id        UUID NOT NULL REFERENCES institution(id),
   payment_reference     VARCHAR(100) NOT NULL,
-  payment_status        VARCHAR(40) NOT NULL, -- PENDING | PROCESSING | SETTLED | FAILED | PARTIAL
+  payment_status        VARCHAR(40) NOT NULL,
   amount                NUMERIC(18,2) NOT NULL,
   currency              VARCHAR(3) NOT NULL DEFAULT 'ETB',
   settlement_date       DATE,
@@ -213,7 +211,7 @@ CREATE TABLE IF NOT EXISTS discharge_record (
   reference               VARCHAR(50) UNIQUE NOT NULL,
   guarantee_id            UUID NOT NULL REFERENCES guarantee(id),
   institution_id          UUID NOT NULL REFERENCES institution(id),
-  discharge_type          VARCHAR(40) NOT NULL, -- RELEASE | EXPIRY_DISCHARGE | FULL_SETTLEMENT
+  discharge_type          VARCHAR(40) NOT NULL,
   reason                  VARCHAR(1000) NOT NULL,
   issuer_confirmation_ref VARCHAR(80) NOT NULL,
   collateral_released     BOOLEAN NOT NULL DEFAULT FALSE,
@@ -227,7 +225,7 @@ CREATE TABLE IF NOT EXISTS beneficiary_verification_log (
   guarantee_id         UUID REFERENCES guarantee(id),
   reference_queried    VARCHAR(60) NOT NULL,
   verification_channel VARCHAR(30) NOT NULL DEFAULT 'WEB_PORTAL',
-  outcome              VARCHAR(30) NOT NULL, -- VERIFIED | NOT_FOUND | INVALID
+  outcome              VARCHAR(30) NOT NULL,
   verifier_ip          VARCHAR(64),
   verifier_user_id     UUID REFERENCES platform_user(id),
   verified_at          TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -244,7 +242,7 @@ CREATE TABLE IF NOT EXISTS dispute (
   dispute_type        VARCHAR(60) NOT NULL,
   subject             VARCHAR(250) NOT NULL,
   description         VARCHAR(2000),
-  status              VARCHAR(40) NOT NULL DEFAULT 'OPEN', -- OPEN | UNDER_REVIEW | DECISION_ISSUED | APPEALED | CLOSED
+  status              VARCHAR(40) NOT NULL DEFAULT 'OPEN',
   priority            VARCHAR(20) NOT NULL DEFAULT 'NORMAL',
   assigned_to_user_id UUID REFERENCES platform_user(id),
   resolution_summary  VARCHAR(1000),
@@ -256,7 +254,7 @@ CREATE INDEX IF NOT EXISTS ix_dispute_guarantee ON dispute(guarantee_id);
 CREATE TABLE IF NOT EXISTS document (
   id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_institution_id UUID REFERENCES institution(id),
-  entity_type          VARCHAR(40) NOT NULL, -- APPLICATION | GUARANTEE | CLAIM | DISPUTE | ONBOARDING
+  entity_type          VARCHAR(40) NOT NULL,
   entity_id            UUID NOT NULL,
   category             VARCHAR(60) NOT NULL,
   original_filename    VARCHAR(260) NOT NULL,

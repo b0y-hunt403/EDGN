@@ -1,6 +1,5 @@
 package et.nlt.ngelp.modules.approvals.domain;
 
-/** Controlled actions that require maker-checker-approver authorization. */
 public enum ApprovalTaskType {
     APPLICATION_REVIEW,
     GUARANTEE_ISSUANCE,

@@ -1,7 +1,3 @@
--- ---------------------------------------------------------------------------
--- V6: maker-checker-approver tasks (SRS 3.7, 10.9, AC04).
--- ---------------------------------------------------------------------------
-
 CREATE TABLE approval_task (
   id                       UUID PRIMARY KEY,
   reference                VARCHAR(60)  NOT NULL,
@@ -49,7 +45,6 @@ CREATE INDEX ix_approval_task_assigned ON approval_task(assigned_user_id);
 CREATE TRIGGER trg_approval_task_touch BEFORE INSERT ON approval_task
   FOR EACH ROW EXECUTE FUNCTION ngep_touch_audit();
 
--- Database-level separation of duties: the preparer of a task can never decide it.
 CREATE OR REPLACE FUNCTION ngep_enforce_separation_of_duties() RETURNS TRIGGER AS $$
 BEGIN
   IF OLD.decision IS NOT NULL THEN

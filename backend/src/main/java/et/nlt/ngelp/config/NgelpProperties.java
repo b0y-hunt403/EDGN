@@ -6,10 +6,6 @@ import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/**
- * Environment-driven NGELP configuration. No secret has a default value; missing secrets must
- * fail fast at startup outside of explicitly declared development profiles.
- */
 @ConfigurationProperties(prefix = "ngelp")
 public class NgelpProperties {
 
@@ -40,7 +36,6 @@ public class NgelpProperties {
     }
 
     public static class Cors {
-        /** Allowed browser origins. Empty list disables cross-origin browser access. */
         private List<String> allowedOrigins = new ArrayList<>();
 
         public List<String> getAllowedOrigins() {
@@ -53,11 +48,8 @@ public class NgelpProperties {
     }
 
     public static class Registry {
-        /** Prefix for the non-reusable national registry reference. */
         private String referencePrefix = "NGE-GT";
-        /** Prefix for application references. */
         private String applicationPrefix = "NGE-APP";
-        /** Prefix for dispute case references (SRS 4.20, format DR-YYYY-NNNNNN). */
         private String disputePrefix = "DR";
 
         public String getReferencePrefix() {
@@ -86,7 +78,6 @@ public class NgelpProperties {
     }
 
     public static class Expiry {
-        /** Alert thresholds in days before instrument expiry (SRS 4.10). */
         private List<Integer> alertDaysBefore = List.of(30, 15, 7, 3, 1);
 
         public List<Integer> getAlertDaysBefore() {
@@ -99,7 +90,6 @@ public class NgelpProperties {
     }
 
     public static class Verification {
-        /** Maximum number of public verification lookups per IP per minute. */
         private int publicLookupsPerMinute = 30;
 
         public int getPublicLookupsPerMinute() {
@@ -112,16 +102,8 @@ public class NgelpProperties {
     }
 
     public static class Security {
-        /**
-         * Enables locally signed development tokens. MUST remain false outside dev/test so that
-         * only Keycloak-issued tokens are accepted in staging and production.
-         */
         private boolean devTokenEnabled = false;
 
-        /**
-         * Secret used only when {@link #devTokenEnabled} is true. No default; startup fails
-         * when the dev token issuer is enabled without an explicit secret.
-         */
         private String devTokenSecret;
 
         private Duration accessTokenTtl = Duration.ofMinutes(15);

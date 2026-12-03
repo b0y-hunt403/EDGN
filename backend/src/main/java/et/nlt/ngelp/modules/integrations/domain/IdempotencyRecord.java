@@ -10,13 +10,6 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-/**
- * Durable record of a retried state-changing operation (SRS 8.4, 11.6).
- *
- * <p>Idempotency is scoped to institution + operation + key. The stored payload digest detects
- * conflicting reuse of a key, and the stored response is replayed verbatim for an exact duplicate so
- * no duplicate guarantee, claim or lifecycle action is ever created.
- */
 @Entity
 @Table(name = "idempotency_record",
         uniqueConstraints = @UniqueConstraint(name = "ux_idempotency_scope",

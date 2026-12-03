@@ -9,11 +9,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 import et.nlt.ngelp.common.security.AuthenticatedActor;
 
-/**
- * Runs a block of code as a specific authenticated actor using a Keycloak-shaped JWT, so that the
- * production authorization path (validated token claims -> {@link AuthenticatedActor}) is exercised
- * in tests rather than a test-only shortcut.
- */
 public final class ActorContextRunner {
 
     private ActorContextRunner() {
@@ -57,7 +52,6 @@ public final class ActorContextRunner {
         SecurityContextHolder.setContext(context);
     }
 
-    /** Builds a JWT authentication directly, for controller-level MockMvc tests. */
     public static JwtAuthenticationToken tokenFor(AuthenticatedActor actor) {
         return TestTokens.user(actor.subject(), actor.institutionId(), List.copyOf(actor.roles()),
                 List.copyOf(actor.permissions())).build();

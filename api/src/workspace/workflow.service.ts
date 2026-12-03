@@ -89,7 +89,6 @@ export class WorkflowService {
     const isSubmit = input.initialStatus !== "DRAFT";
     const riskLevel = input.amount >= 10_000_000 ? "HIGH" : input.amount >= 3_000_000 ? "MEDIUM" : "LOW";
 
-    // Duplicate detection (SRS 4.18)
     const dupConditions: string[] = [];
     const dupValues: unknown[] = [user.institutionId, input.guaranteeType, input.amount];
     if (input.contractReference?.trim()) {
@@ -401,7 +400,6 @@ export class WorkflowService {
         );
       }
 
-      // Duplicate submission guard
       const refCheck = app.contract_reference || app.tender_reference;
       if (refCheck) {
         const dup = await client.query<{ reference: string }>(
@@ -602,10 +600,6 @@ export class WorkflowService {
       client.release();
     }
   }
-
-  // ---------------------------------------------------------------------------
-  // Issuer Inbox, Assignment & Maker-Checker-Approver Stages
-  // ---------------------------------------------------------------------------
 
   async listIssuerInbox(
     user: NgelpPrincipal,
@@ -1040,7 +1034,6 @@ export class WorkflowService {
       const app = await this.lockIssuerApp(client, user, id, input.expectedVersion);
 
       if (!isDirectApprover) {
-        // Check if user holds an active, valid delegation for ISSUER_APPROVER within amount bounds
         const delRes = await client.query<{ max_amount: string | null }>(
           `SELECT max_amount FROM user_delegation
            WHERE institution_id = $1
@@ -1067,7 +1060,6 @@ export class WorkflowService {
         checkerUserId: app.checker_user_id,
       });
 
-      // Check configured approval_matrix bounds if institution configured them
       const matrixRes = await client.query<{ min_amount: string; max_amount: string | null; required_stages: string }>(
         `SELECT min_amount, max_amount, required_stages FROM approval_matrix
          WHERE institution_id = $1
@@ -1299,10 +1291,6 @@ export class WorkflowService {
     );
     return { content: rows, totalElements: rows.length };
   }
-
-  // ---------------------------------------------------------------------------
-  // Real Role-Scoped Reporting & Dashboard Aggregations
-  // ---------------------------------------------------------------------------
 
   async reportingDashboard(user: NgelpPrincipal) {
     const inst = await this.institutionFor(user.institutionId);
@@ -1545,10 +1533,6 @@ export class WorkflowService {
     return { content: rows, totalElements: rows.length };
   }
 
-  // ---------------------------------------------------------------------------
-  // Internal Helpers
-  // ---------------------------------------------------------------------------
-
   private async lockIssuerApp(
     client: PoolClient,
     user: NgelpPrincipal,
@@ -1637,7 +1621,6 @@ export class WorkflowService {
       "SELECT count(*)::int AS count FROM institution_product_activation WHERE institution_id = $1",
       [issuerId],
     );
-    // If the issuer has explicit product activations configured, enforce them strictly
     if ((anyRows.rows[0]?.count ?? 0) > 0) {
       const act = await this.pool.query<{ eligible: boolean; active: boolean }>(
         `SELECT eligible, active FROM institution_product_activation
@@ -1774,7 +1757,6 @@ export class WorkflowService {
   }
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 export function mapAppRow(row: any) {
   return {
     id: row.id,

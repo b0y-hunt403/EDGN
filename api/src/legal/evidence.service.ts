@@ -34,6 +34,10 @@ const EVIDENCE_WRITE_ROLES = new Set([
   "ISSUER_SIGNATORY",
   "INSTITUTION_ADMIN",
   "PLATFORM_OPERATOR",
+  "COURT_ADMIN",
+  "JUDGE",
+  "COURT_CLERK",
+  "COURT_REGISTRY",
 ]);
 
 const EVIDENCE_MANAGE_ROLES = new Set([
@@ -183,6 +187,11 @@ export class EvidenceService {
         WHERE dp.id = e.dispute_id
           AND (g4.applicant_institution_id = $2 OR g4.issuer_institution_id = $2 OR g4.beneficiary_institution_id = $2)
       )
+      OR EXISTS (
+        SELECT 1 FROM judicial_case jc
+        WHERE jc.id = e.judicial_case_id
+          AND (jc.court_institution_id = $2 OR jc.issuer_institution_id = $2)
+      )
     )`;
   }
 
@@ -307,14 +316,29 @@ export class EvidenceService {
     }
 
     if (input.judicialCaseId) {
-      const { rows } = await this.pool.query<{ guarantee_id: string }>(
-        "SELECT guarantee_id FROM judicial_case WHERE id = $1 LIMIT 1",
+      const { rows } = await this.pool.query<{
+        guarantee_id: string;
+        court_institution_id: string | null;
+        issuer_institution_id: string;
+      }>(
+        `SELECT guarantee_id, court_institution_id, issuer_institution_id
+         FROM judicial_case WHERE id = $1 LIMIT 1`,
         [input.judicialCaseId],
       );
       if (!rows[0]) {
         throw new NotFoundException({
           code: "JUDICIAL_CASE_NOT_FOUND",
           detail: "Judicial case not found.",
+        });
+      }
+      const allowed =
+        global ||
+        rows[0].court_institution_id === institutionId ||
+        rows[0].issuer_institution_id === institutionId;
+      if (!allowed) {
+        throw new ForbiddenException({
+          code: "CROSS_TENANT_DENIED",
+          detail: "The judicial case is outside your institution or court scope.",
         });
       }
       if (guaranteeId && guaranteeId !== rows[0].guarantee_id) {

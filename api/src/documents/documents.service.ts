@@ -39,7 +39,7 @@ function matchesMagicSignature(buffer: Buffer, mimeType: string): boolean {
     return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   }
   if (mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
-    return buffer[0] === 0x50 && buffer[1] === 0x4b; // ZIP container
+    return buffer[0] === 0x50 && buffer[1] === 0x4b;
   }
   return mimeType === "text/plain";
 }
@@ -144,10 +144,6 @@ export class DocumentsService {
     return Number(this.config.get<string>("MAX_UPLOAD_BYTES") ?? 10 * 1024 * 1024);
   }
 
-  /**
-   * Legal holds suspend prohibited modification. New evidence may still be added during a
-   * hold, but an existing document cannot be replaced by a new version.
-   */
   private async assertNoHoldForVersioning(entityType: string, entityId: string): Promise<void> {
     const upper = entityType.toUpperCase();
     let query: string | null = null;
@@ -558,7 +554,6 @@ export class DocumentsService {
   }
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 function mapDocument(row: any) {
   return {
     id: row.id,
